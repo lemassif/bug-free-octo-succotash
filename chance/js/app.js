@@ -34,6 +34,7 @@ window.App = (function () {
   function go(name, arg) {
     if (name === 'home' && reloadPending) { location.reload(); return; }
     if (name !== 'rocket' && window.Rocket && Rocket.inGame()) Rocket.stopGame();
+    if (name !== 'stories' && window.Stories) Stories.stop();     // the microphone and the reading buddy
     currentScreen = name;
     Voice.stop();
     hideCoach();
@@ -50,6 +51,7 @@ window.App = (function () {
     if (name === 'hwedit') HWUI.renderEditor($('hwEditBody'));
     if (name === 'rocket') Rocket.render($('rocketBody'));
     if (name === 'body') BodyLab.render($('bodyBody'));
+    if (name === 'stories') Stories.render($('storiesBody'));
     if (name === 'mission' && arg) Stations.run(arg.day, arg.station);
   }
 
@@ -566,7 +568,7 @@ window.App = (function () {
   }
 
   function boot() {
-    ['home', 'mission', 'map', 'rewards', 'wordwall', 'grownup', 'studio', 'homework', 'hwedit', 'rocket', 'body'].forEach(function (k) {
+    ['home', 'mission', 'map', 'rewards', 'wordwall', 'grownup', 'studio', 'homework', 'hwedit', 'rocket', 'body', 'stories'].forEach(function (k) {
       screens[k] = $('screen-' + k);
     });
 

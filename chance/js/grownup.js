@@ -38,7 +38,10 @@ window.Grownup = (function () {
     'homework-spelling': 'Homework spelling (from school)',
     'homework-question': 'Homework questions (from school)',
     'rocket-find': 'Spelling Rocket: finding the word',
-    'rocket-spelling': 'Spelling Rocket: typing the spelling'
+    'rocket-spelling': 'Spelling Rocket: typing the spelling',
+    'story-read': 'Story Time: reading a page aloud',
+    'story-follow': 'Story Time: finger following along',
+    'story-find': 'Story Time: "show me the word"'
   };
 
   function render(body) {
@@ -168,6 +171,33 @@ window.Grownup = (function () {
       body.appendChild(item(missed.length ? 'watch' : 'good',
         (rocketWords.length - missed.length) + ' of ' + rocketWords.length + ' words spelled right on the first try',
         missed.length ? 'Practice these: ' + missed.join(', ') : 'Every word right the first time.'));
+    }
+
+    /* -------------------------- story time -------------------------- */
+    var stRead = log.filter(function (e) { return e.domain === 'story-read'; }),
+        stFollow = log.filter(function (e) { return e.domain === 'story-follow'; }),
+        stFind = log.filter(function (e) { return e.domain === 'story-find' && e.attempt === 1; }),
+        stHelp = {};
+    log.forEach(function (e) { if (e.domain === 'story-help' && e.word) stHelp[e.word] = (stHelp[e.word] || 0) + 1; });
+    if (stRead.length || stFollow.length || stFind.length) {
+      body.appendChild(el('div', 'week-title', 'STORY TIME'));
+      if (stRead.length) {
+        var helpWords = Object.keys(stHelp).sort(function (a, b) { return stHelp[b] - stHelp[a]; });
+        body.appendChild(item(helpWords.length ? 'watch' : 'good', stRead.length + ' page' + (stRead.length === 1 ? '' : 's') + ' read out loud',
+          helpWords.length ? 'Words he tapped for help: ' + helpWords.slice(0, 12).join(', ') : 'He did not need help with a single word.'));
+      }
+      if (stFollow.length) {
+        var avg = Math.round(stFollow.reduce(function (a, e) { return a + (e.pct || 0); }, 0) / stFollow.length);
+        body.appendChild(item(avg >= 55 ? 'good' : 'watch', 'Following along with his finger: ' + avg + '%',
+          'How often his finger was on the word (or right next to it) as the reading buddy said it.'));
+      }
+      if (stFind.length) {
+        var okF = stFind.filter(function (e) { return e.correct; }).length;
+        var missF = stFind.filter(function (e) { return !e.correct; }).map(function (e) { return e.word; })
+          .filter(function (w, i, a) { return a.indexOf(w) === i; });
+        body.appendChild(item(missF.length ? 'watch' : 'good', '"Show me the word": ' + okF + ' of ' + stFind.length + ' found first try',
+          missF.length ? 'Missed: ' + missF.slice(0, 12).join(', ') : 'Found every word the first time.'));
+      }
     }
 
     /* --------------------------- last 7 days ------------------------- */

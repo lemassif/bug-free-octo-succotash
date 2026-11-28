@@ -48,6 +48,8 @@ const SCRIPTS = [
   'js/rocket.js',
   'data/body-photos.js',
   'js/body.js',
+  'data/stories.js',
+  'js/stories.js',
   'js/app.js'
 ];
 

@@ -172,7 +172,8 @@ window.Recordings = (function () {
   /* play() resolves true when a real recording was played, false
      when there is nothing recorded for this line (so the caller
      falls back to the synthesized voice). */
-  function play(text, kind) {
+  function play(text, kind, opts) {
+    opts = opts || {};
     var id = keyFor(text, kind);
     if (!known[id]) return Promise.resolve(false);
     return load(id).then(function (blob) {
@@ -185,6 +186,11 @@ window.Recordings = (function () {
         function finish(v) { if (!done) { done = true; resolve(v); } }
         player.onended = function () { finish(true); };
         player.onerror = function () { finish(false); };
+        // tell the caller how long the clip is, so it can light up each word in time
+        player.onplaying = function () {
+          player.onplaying = null;
+          if (opts.onStart) { try { opts.onStart(isFinite(player.duration) ? player.duration : null); } catch (e) {} }
+        };
         player.src = currentUrl;
         var pr = player.play();
         if (pr && pr.catch) pr.catch(function () { finish(false); });
@@ -306,6 +312,16 @@ window.Recordings = (function () {
      twenty minutes records the lines that matter and stops. */
   function inventory() {
     var groups = [];
+
+    // 0. Story Time: the reading buddy, best recorded by a real child
+    if (window.Stories && Stories.voiceLines) {
+      groups.push({
+        id: 'stories', em: '📚', name: 'Story Time: a kid\'s voice',
+        blurb: 'For a child aged 7 to 10 to record: Riley the reading buddy\'s lines and every sentence of every story. ' +
+               'Read slowly and clearly, one sentence at a time. Recorded lines play instead of the computer\'s pitched-up voice.',
+        lines: Stories.voiceLines()
+      });
+    }
 
     // 0. My Body: the blood and tonsil books, read in your voice
     if (window.BodyLab && BodyLab.voiceLines) {

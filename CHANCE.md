@@ -60,7 +60,8 @@ is still the obvious thing to tap. The little 🏠 in the top corner asks the sa
 question.
 
 The other tiles: **Spelling Rocket** (this week's spelling words as a space game,
-see below), **My Body** (blood under a microscope, tonsils, and a story about a
+see below), **Story Time** (short stories to read aloud, or to follow along with a kid
+reading buddy, see below), **My Body** (blood under a microscope, tonsils, and a story about a
 boy getting his tonsils out, see below), **Mission Map** (all 60 days, jump to any one), **My Rewards**
 (badges, goals, and the share button), **Word Wall** (all 180 phonics words,
 tap any one to hear it sounded out), **Scan Homework** (turn a worksheet photo
@@ -208,6 +209,38 @@ it on paper, and taps "I finished it". Sometimes that is all you have time for.
 
 Homework earns stars and feeds the report, but it does **not** consume a day of
 the 60-day course — it is extra, not a substitute.
+
+---
+
+## 📚 Story Time: read it, or follow along with a reading buddy
+
+Tap **📚 Story Time** on the home screen. Twelve short stories at a second-grade
+level, starring Chance (fishing with Grandpa, a soccer final, a snow day, a lost
+dog, a cardboard rocket, a wrestling match, pancakes for Mom, a frog, skiing, a
+wiggly tooth, Thanksgiving pie, tennis with Dad). Four pages each, and **every
+paragraph is four sentences or fewer**.
+
+Each story can be read two ways:
+
+| Mode | What happens |
+|---|---|
+| **📖 I read it** | Chance reads the page out loud with his finger under the words. The word under his finger lights up yellow and the words his finger has passed are underlined, so he (and you) can see him tracking. Tap **🎤 Read** and the microphone follows along: each word he says turns green, in order. A word he skips stays black. Stuck on a word? A quick tap on it reads it to him, and it is noted for the report. No microphone? He reads it, then taps **👍 I read it**. |
+| **👂 Read to me** | **Riley**, a kid reading buddy, says hello and asks him to put his finger under the first word, and waits until he does. Then Riley reads the page while each word lights up as it is said. Chance follows along with his finger, and the app checks it keeps up (on the word, or one either side), shown as three stars. Then Riley tests him: *"Can you show me the word 'sled'?"* He taps it. A wrong tap gets *"That word says 'snow'. Try again"*; after three tries Riley shows him. Two words a page. |
+
+A star for each mode of each story.
+
+**Riley's voice.** The iPad has no true child's voice, so Riley is the iPad's
+lightest voice pitched up to sound about 7 to 10. Under Grown-ups on the Story
+Time screen, a slider makes Riley younger or older, and **Hear Riley** plays a
+sample. **For a real child's voice**, have a child (a cousin, a friend) record
+Riley's lines and every sentence of every story in the recording booth
+(Grown-Ups → Use your own voice → **📚 Story Time: a kid's voice**, about 200
+short lines). Recorded lines always play instead of the computer, and the words
+still light up in time with the recording.
+
+**In the report:** a STORY TIME section with how many pages he read aloud and
+the words he tapped for help, how well his finger followed along, and how many
+"show me the word" questions he got first try (and which words he missed).
 
 ---
 
@@ -690,6 +723,8 @@ kind.
 | `chance/js/homework.js` | homework photos, the question generator, realistic misspellings, and building a lesson from scanned words |
 | `chance/js/scan.js` | reads the words and math off a homework photo, on the device |
 | `chance/js/hwui.js` | the homework screens: camera, the grown-up word check, the hand-built editor |
+| `chance/js/stories.js` | Story Time: finger tracking, the read-along microphone, Riley the reading buddy and the "show me the word" game |
+| `chance/data/stories.js` | the twelve stories |
 | `chance/js/body.js` | My Body: the blood and tonsil books, Finn's Tonsil Adventure, the microscope taps, the mouth picture and the healing calendar |
 | `chance/data/body-photos.js` | the real microscope photos, embedded, with the dataset's cell positions |
 | `chance/js/rocket.js` | the Spelling Rocket: the week's word list, the space game, the spelling boxes and the soccer break |
@@ -705,6 +740,7 @@ kind.
 | `chance/js/app.js` | icon home screen, routing, sheets |
 | `chance/test/regress.js` | the regression suite — see below |
 | `chance/test/scan.js` | photo → words → lesson, end to end |
+| `chance/test/stories.js` | Story Time, end to end: paragraph length, finger tracking, the microphone, the reading buddy, "show me", report and booth |
 | `chance/test/body.js` | My Body, end to end: tapping real cells, the detective game, the mouth, the operating room, the calendar, stars and the booth |
 | `chance/test/sheet.js` | a real take-home spelling sheet photo (`test/fixtures/`): exactly its ten words come back, then contractions in the rocket |
 | `chance/test/rocket.js` | the Spelling Rocket, end to end: tapping planets, microphone, keyboard, rocket pieces, all 4 stops, soccer, your-voice recordings, report |
@@ -719,6 +755,7 @@ node chance/test/scan.js            # scan a worksheet photo into a lesson
 node chance/test/rocket.js          # the Spelling Rocket, Venus to beyond the galaxy
 node chance/test/sheet.js           # a school spelling sheet photo, and contractions
 node chance/test/body.js            # My Body: blood, tonsils and Finn
+node chance/test/stories.js         # Story Time: read aloud, and the reading buddy
 BASE=http://127.0.0.1:8099/dist/chance-academy.html node chance/test/regress.js
 ```
 

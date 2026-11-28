@@ -25,7 +25,7 @@
    pre-cached on install; they are saved the first time a homework
    photo is read. */
 
-const CACHE = 'chance-academy-v1.10.0';
+const CACHE = 'chance-academy-v1.11.0';
 const ASSETS = [
   './',
   './index.html',
@@ -54,6 +54,8 @@ const ASSETS = [
   './js/rocket.js',
   './data/body-photos.js',
   './js/body.js',
+  './data/stories.js',
+  './js/stories.js',
   './js/app.js'
 ];
 

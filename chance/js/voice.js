@@ -226,7 +226,7 @@ window.Voice = (function () {
       if (gen !== generation) return;          // Stop was tapped after this was queued
       var kind = opts.kind || 'say';
       if (window.Recordings && Recordings.has(text, kind)) {
-        return Recordings.play(text, kind).then(function (played) {
+        return Recordings.play(text, kind, { onStart: opts.onStart }).then(function (played) {
           if (!played && gen === generation) return speak(text, opts);
         });
       }
@@ -253,12 +253,23 @@ window.Voice = (function () {
           var u = new SpeechSynthesisUtterance(String(text));
           // A voice object can go stale after the app is backgrounded
           // and iOS reloads its voice list; fall back rather than throw.
-          try { if (chosen) { u.voice = chosen; u.lang = chosen.lang || 'en-US'; } else u.lang = 'en-US'; }
+          var use = chosen;
+          // opts.prefer: voice names to try first (the story reader's younger-sounding voice)
+          if (opts.prefer) {
+            var vs = (synth.getVoices && synth.getVoices()) || [];
+            for (var k = 0; k < opts.prefer.length && use === chosen; k++) {
+              var hit = vs.filter(function (v) { return v.name.indexOf(opts.prefer[k]) === 0 && /^en/i.test(v.lang || ''); })[0];
+              if (hit) use = hit;
+            }
+          }
+          try { if (use) { u.voice = use; u.lang = use.lang || 'en-US'; } else u.lang = 'en-US'; }
           catch (e) { u.lang = 'en-US'; }
+          // word-by-word timing, for highlighting each word as it is said
+          if (opts.onBoundary) u.onboundary = function (e) { if (!e.name || e.name === 'word') { try { opts.onBoundary(e.charIndex); } catch (x) {} } };
           u.rate = opts.rate != null ? opts.rate : settings.rate;
           u.pitch = opts.pitch != null ? opts.pitch : settings.pitch;
           u.volume = opts.volume != null ? opts.volume : settings.volume;
-          u.onstart = function () { started = true; stalls = 0; };
+          u.onstart = function () { started = true; stalls = 0; if (opts.onStart) { try { opts.onStart(null); } catch (x) {} } };
           u.onend = finish;
           u.onerror = finish;
           // Safety net: if the engine silently drops an utterance we keep moving.
@@ -448,7 +459,7 @@ window.Voice = (function () {
     say: say, sayLines: sayLines, sayPhoneme: sayPhoneme, sayChunk: sayChunk, soundOut: soundOut,
     stop: stop, unlock: unlock, pause: pause, repair: repair, diagnose: diagnose,
     onTalking: onTalking, isTalking: function () { return inFlight > 0; },
-    listen: listen, abortListen: abortListen, canListen: canListen, match: match, norm: norm,
+    listen: listen, abortListen: abortListen, canListen: canListen, match: match, norm: norm, lev: lev,
     get settings() { return settings; },
     setMuted: function (m) { muted = !!m; if (muted) stop(); },
     isMuted: function () { return muted; },

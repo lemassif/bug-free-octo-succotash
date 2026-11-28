@@ -1,0 +1,552 @@
+/* ============================================================
+   stories.js — 📚 Story Time
+
+   Short stories (data/stories.js), every paragraph four sentences
+   or fewer, read two ways:
+
+   📖 I read it      Chance reads the page out loud with his finger
+                     under the words. The word under his finger
+                     lights up; the microphone follows along and
+                     turns each word green as he says it. Stuck on a
+                     word? A quick tap on it reads it to him.
+
+   👂 Read to me     A reading buddy, a child's voice (age 7 to 10),
+                     reads the page while each word lights up as it
+                     is said. Chance follows along with his finger,
+                     and the app checks his finger keeps up. Then the
+                     buddy tests him: "Can you show me the word
+                     'sled'?" and he taps it.
+
+   The reading buddy's voice: the iPad has no true child voice, so
+   by default it is the device's lightest voice pitched up to sound
+   like a 7-to-10-year-old (adjustable under Grown-ups). For a real
+   child's voice, a child can record every line in the recording
+   booth (Grown-ups -> Use your own voice -> 📚 Story Time: a kid's
+   voice); recorded lines always play instead of the computer.
+   ============================================================ */
+
+window.Stories = (function () {
+
+  var KEY = 'chance.stories.v1';
+  var state = { kidPitch: 1.65, kidRate: .92 };
+  try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  /* The lightest-sounding voices first: on an iPad, Nicky sounds the
+     youngest. Pitched up, it reads as a child. */
+  var KID_VOICES = ['Nicky', 'Samantha', 'Ava', 'Allison', 'Susan', 'Google US English', 'Microsoft Ana', 'Microsoft Jenny'];
+  var BUDDY = 'Riley';
+  var KID = {
+    hello: 'Hi! My name is Riley. I love stories! Let\'s read together.',
+    finger: 'Put your finger under the first word, and follow along with me.',
+    ready: 'Ready? Here we go!',
+    keepUp: 'Keep your finger on the words with me!',
+    great: 'You followed along really well!',
+    showMe: 'Can you show me the word',
+    yes: 'Yes! You found it!',
+    saysWord: 'That word says',
+    tryAgain: 'Try again. Show me',
+    hereItIs: 'Here it is. This word says',
+    nextPage: 'Great job! Let\'s turn the page.',
+    theEnd: 'The end! You were a super reading buddy!'
+  };
+  var SELF = {
+    start: 'Put your finger under the first word, and read it out loud.',
+    great: ['Great reading!', 'Wow, you read the whole page!', 'Awesome reading!'],
+    done: 'You read the whole story! You earned a star.'
+  };
+  /* words not worth a "show me" question */
+  var STOP = {};
+  ('a an the and but or so to of in on at it is was his her he she i we you they them me my our your be as with for up out ' +
+   'not no did do does had has have can could will would said says then than that this there their what when who from ' +
+   'into onto all one two some just very too are were him us its am went got let let\'s').split(' ').forEach(function (w) { STOP[w] = 1; });
+  var NUMWORDS = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
+
+  function el(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+  function name() { return (window.Progress && Progress.data && Progress.data.name) || 'Chance'; }
+  function stories() { return window.STORIES || []; }
+  function find(id) { return stories().filter(function (s) { return s.id === id; })[0]; }
+  function key(t) { return String(t || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z']/g, '').replace(/^'+|'+$/g, ''); }
+
+  /* A page becomes tokens (one per word, punctuation attached for
+     display) and sentences (ranges of tokens, read one at a time). */
+  function build(page) {
+    var spoken = page.text.replace(/\{name\}/g, name()), tokens = [], m, re = /\S+/g;
+    while ((m = re.exec(spoken))) tokens.push({ disp: m[0], key: key(m[0]), start: m.index, end: m.index + m[0].length });
+    var sentences = [], a = 0;
+    tokens.forEach(function (t, i) {
+      var next = tokens[i + 1];
+      var ends = /[.!?]["”’']?$/.test(t.disp) && (!next || !/^[a-z]/.test(next.disp.replace(/^["“'‘]/, '')));
+      if (ends || !next) { sentences.push({ a: a, b: i, text: spoken.slice(tokens[a].start, t.end) }); a = i + 1; }
+    });
+    return { spoken: spoken, tokens: tokens, sentences: sentences };
+  }
+
+  /* ============================ LIBRARY ============================ */
+  var bodyEl = null, R = null;
+
+  function render(body) {
+    bodyEl = body;
+    stopAll();
+    R = null;
+    body.innerHTML = '';
+    App.setActions([]);
+    var ban = el('div', 'st-banner');
+    ban.appendChild(el('div', 'st-banner-em', '📚'));
+    var t = el('div');
+    t.appendChild(el('h3', null, 'Story Time'));
+    t.appendChild(el('p', null, 'Read a story out loud with your finger under the words, or follow along while ' + BUDDY + ' reads to you.'));
+    ban.appendChild(t);
+    body.appendChild(ban);
+
+    var grid = el('div', 'st-grid');
+    stories().forEach(function (s) {
+      var c = el('div', 'st-card');
+      var top = el('div', 'st-card-top');
+      top.appendChild(el('span', 'st-card-em', s.em));
+      var tt = el('div');
+      tt.appendChild(el('b', null, s.title));
+      var stars = (Progress.stationDone('story-' + s.id, 'read') ? '⭐' : '☆') + (Progress.stationDone('story-' + s.id, 'buddy') ? '⭐' : '☆');
+      tt.appendChild(el('span', 'st-card-sub', s.pages.length + ' pages · ' + stars));
+      top.appendChild(tt);
+      c.appendChild(top);
+      var r = el('div', 'st-card-btns');
+      var a = el('button', 'st-mode self'); a.appendChild(el('span', null, '📖')); a.appendChild(el('span', null, 'I read it'));
+      a.addEventListener('click', function () { open(s.id, 'self'); });
+      var b = el('button', 'st-mode buddy'); b.appendChild(el('span', null, '👂')); b.appendChild(el('span', null, 'Read to me'));
+      b.addEventListener('click', function () { open(s.id, 'buddy'); });
+      r.appendChild(a); r.appendChild(b);
+      c.appendChild(r);
+      grid.appendChild(c);
+    });
+    body.appendChild(grid);
+
+    // grown-ups: the reading buddy's voice
+    body.appendChild(el('div', 'week-title', 'GROWN-UPS'));
+    body.appendChild(el('p', 'rk-note', 'The reading buddy\'s voice: the iPad has no real child voice, so ' + BUDDY + ' is the device\'s lightest voice pitched up ' +
+      'to sound about 7 to 10. Slide to make it younger or older. For a real child\'s voice, have a child record the lines in the recording booth; ' +
+      'recorded lines always play instead of the computer voice.'));
+    var pr = el('label', 'st-pitch');
+    pr.appendChild(el('span', null, '🧑 Older'));
+    var sl = document.createElement('input');
+    sl.type = 'range'; sl.min = '1.2'; sl.max = '2'; sl.step = '0.05'; sl.value = String(state.kidPitch);
+    sl.addEventListener('change', function () { state.kidPitch = parseFloat(sl.value); save(); kidSay('Hi! My name is ' + BUDDY + '. Let\'s read together!'); });
+    // left = older (lower pitch), right = younger (higher)
+    pr.appendChild(sl);
+    pr.appendChild(el('span', null, '🧒 Younger'));
+    body.appendChild(pr);
+    var g = el('div', 'row');
+    g.appendChild(App.ui.btn('👂', 'Hear ' + BUDDY, function () { Voice.stop(); kidSay(KID.hello); }));
+    g.appendChild(App.ui.btn('🎙️', 'Record a kid\'s voice', function () { App.go('studio', { group: 'stories' }); }));
+    body.appendChild(g);
+    if (window.Recordings) {
+      var lines = voiceLines(), have = lines.filter(function (l) { return Recordings.has(l.text, l.kind); }).length;
+      body.appendChild(el('p', 'rk-note', '🎙️ ' + have + ' of ' + lines.length + ' reading-buddy lines are recorded.'));
+    }
+  }
+
+  /* ============================ A PAGE ============================ */
+  function open(id, mode) {
+    var s = find(id);
+    if (!s) return;
+    stopAll();
+    R = { story: s, mode: mode, page: 0, gen: 0, helped: [], follow: { on: 0, all: 0 }, finds: { ok: 0, all: 0 } };
+    showPage();
+  }
+
+  function showPage() {
+    stopAll();
+    var body = bodyEl, s = R.story, pg = s.pages[R.page];
+    R.gen++;
+    R.built = build(pg);
+    R.heard = {}; R.cur = -1; R.finger = -1; R.done = false; R.quiz = null; R.pageFollow = { on: 0, all: 0 };
+    body.innerHTML = '';
+    window.scrollTo(0, 0);
+
+    var head = el('div', 'bd-head');
+    var back = el('button', 'icon-btn', '📚'); back.setAttribute('aria-label', 'All the stories');
+    back.addEventListener('click', function () { stopAll(); render(body); });
+    head.appendChild(back);
+    head.appendChild(el('span', 'bd-head-title', s.em + ' ' + s.title + (R.mode === 'buddy' ? ' · 👂 with ' + BUDDY : ' · 📖 I read it')));
+    var dots = el('span', 'bd-dots');
+    s.pages.forEach(function (_, i) { dots.appendChild(el('i', i === R.page ? 'on' : (i < R.page ? 'past' : ''))); });
+    head.appendChild(dots);
+    body.appendChild(head);
+
+    var card = el('div', 'st-page' + (R.mode === 'buddy' ? ' buddy' : ''));
+    card.appendChild(el('div', 'st-art', pg.art));
+    var txt = el('div', 'st-text');
+    R.spans = R.built.tokens.map(function (t, i) {
+      var w = el('span', 'st-w', t.disp);
+      w.setAttribute('data-i', i);
+      txt.appendChild(w);
+      txt.appendChild(document.createTextNode(' '));
+      return w;
+    });
+    card.appendChild(txt);
+    R.status = el('div', 'st-status');
+    card.appendChild(R.status);
+    body.appendChild(card);
+    R.textEl = txt;
+    wireFinger(txt);
+
+    if (R.mode === 'self') selfStart(); else buddyStart();
+  }
+
+  function setStatus(html) { if (R && R.status) R.status.innerHTML = html; }
+  function cls(i, c, on) { if (R.spans[i]) R.spans[i].classList.toggle(c, on !== false); }
+
+  /* ------------------------ the finger ------------------------
+     Wherever his finger is on the words, that word lights up. A
+     quick tap (no sliding) is a tap on the word instead. */
+  function wordAt(x, y) {
+    var n = document.elementFromPoint(x, y);
+    var w = n && n.closest && n.closest('.st-w');
+    if (w && R.textEl.contains(w)) return +w.getAttribute('data-i');
+    // between words: the nearest word on the same line
+    var best = -1, bd = 1e9;
+    R.spans.forEach(function (s, i) {
+      var r = s.getBoundingClientRect();
+      if (y < r.top - 14 || y > r.bottom + 22) return;
+      var dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (dx < bd) { bd = dx; best = i; }
+    });
+    return bd < 60 ? best : -1;
+  }
+  function setFinger(i) {
+    if (R.finger === i) return;
+    if (R.finger >= 0) cls(R.finger, 'finger', false);
+    R.finger = i;
+    if (i >= 0) { cls(i, 'finger'); if (R.mode === 'self') cls(i, 'traced'); }
+  }
+  function wireFinger(txt) {
+    var down = null, liftT = null;
+    txt.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { txt.setPointerCapture(e.pointerId); } catch (x) {}
+      clearTimeout(liftT);
+      down = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
+      setFinger(wordAt(e.clientX, e.clientY));
+    });
+    txt.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14) down.moved = true;
+      setFinger(wordAt(e.clientX, e.clientY));
+    });
+    var up = function (e) {
+      if (!down) return;
+      var tap = !down.moved && Date.now() - down.t < 450, i = wordAt(e.clientX, e.clientY);
+      down = null;
+      if (tap && i >= 0) onTap(i);
+      // a lifted finger keeps its place for a moment (fingers hop)
+      liftT = setTimeout(function () { if (R) setFinger(-1); }, 700);
+    };
+    txt.addEventListener('pointerup', up);
+    txt.addEventListener('pointercancel', up);
+  }
+  function onTap(i) {
+    if (R.mode === 'self') return helpWord(i);
+    if (R.quiz) return answer(i);
+  }
+
+  /* ======================== 📖 I READ IT ======================== */
+  function selfStart() {
+    var can = Voice.canListen();
+    setStatus(can ? '👆 Finger under the first word. Tap <b>🎤 Read</b> and read it out loud.' : '👆 Finger under the first word. Read it out loud, then tap <b>👍 I read it</b>.');
+    selfActions();
+    if (R.page === 0) Voice.say(SELF.start);
+  }
+  function selfActions() {
+    var last = R.page === R.story.pages.length - 1, acts = [{ em: '⬅️', label: 'Back', cls: 'ghost compact', fn: goBack }];
+    if (R.done) acts.push(last ? { em: '⭐', label: 'Finish', fn: finishStory } : { em: '➡️', label: 'Next page', fn: nextPage });
+    else if (Voice.canListen()) acts.push(R.listening ? { em: '⏹', label: 'Stop', cls: 'ghost', fn: function () { stopListening(); selfActions(); } } : { em: '🎤', label: 'Read', fn: startListening });
+    if (!R.done) acts.push({ em: '👍', label: 'I read it', cls: Voice.canListen() ? 'ghost compact' : '', fn: function () { pageRead(true); } });
+    App.setActions(acts);
+  }
+  function helpWord(i) {
+    var t = R.built.tokens[i];
+    Voice.stop();
+    cls(i, 'helped');
+    if (R.helped.indexOf(t.key) === -1) R.helped.push(t.key);
+    Voice.say(t.disp.replace(/[^A-Za-z']/g, ''), { rate: .72 });
+    Progress.logEvent({ t: Date.now(), dayId: 'stories', itemId: 'story-help-' + t.key, station: 'stories', domain: 'story-help', correct: false, attempt: 1, ms: 0, flags: [], word: t.key });
+  }
+
+  /* The microphone, kept open for the whole page (iOS stops listening
+     after a pause, so it restarts until the page is read). */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var rec = null;
+  function startListening() {
+    if (!SR || !R || R.done) return;
+    Voice.stop();
+    R.listening = true; R.heardText = ''; R.finals = '';
+    var gen = R.gen;
+    selfActions();
+    setStatus('🎤 <b>I\'m listening…</b> read with your finger under the words.');
+    R.textEl.classList.add('listening');
+    var begin = function () {
+      if (!R || R.gen !== gen || !R.listening) return;
+      try { rec = new SR(); } catch (e) { return; }
+      rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onresult = function (ev) {
+        var interim = '';
+        for (var k = ev.resultIndex; k < ev.results.length; k++) {
+          var r = ev.results[k];
+          if (r.isFinal) R.finals += ' ' + r[0].transcript; else interim += ' ' + r[0].transcript;
+        }
+        align(R.finals + ' ' + interim);
+      };
+      rec.onerror = function (ev) {
+        if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
+          R.listening = false; R.textEl.classList.remove('listening');
+          setStatus('The microphone is off. Read it out loud, then tap <b>👍 I read it</b>.'); selfActions();
+        }
+      };
+      rec.onend = function () { if (R && R.gen === gen && R.listening && !R.done) setTimeout(begin, 120); };
+      try { rec.start(); } catch (e) { /* already started */ }
+    };
+    begin();
+  }
+  function stopListening() {
+    if (R) { R.listening = false; if (R.textEl) R.textEl.classList.remove('listening'); }
+    if (rec) { try { rec.onend = null; rec.abort(); } catch (e) {} rec = null; }
+  }
+  /* Match what he has said so far to the words on the page, in order:
+     each heard word may be the next word or a few words on (a word he
+     skipped or mumbled stays unlit). */
+  function align(transcript) {
+    if (!R || R.done) return;
+    var heard = Voice.norm(transcript).split(' ').filter(Boolean).map(function (h) { return NUMWORDS[h] || h; });
+    var toks = R.built.tokens, p = 0, lit = {};
+    heard.forEach(function (h) {
+      for (var j = p; j < Math.min(toks.length, p + 4); j++) {
+        var k = toks[j].key.replace(/'/g, '');
+        if (!k) continue;
+        if (k === h || Voice.match(k, h) >= .75 || (k.length > 3 && h.length > 2 && k.indexOf(h) === 0)) { lit[j] = 1; p = j + 1; return; }
+      }
+    });
+    Object.keys(lit).forEach(function (j) { if (!R.heard[j]) { R.heard[j] = 1; cls(+j, 'said'); } });
+    var n = Object.keys(R.heard).length, lastHeard = R.heard[toks.length - 1] || R.heard[toks.length - 2];
+    if (lastHeard && n >= toks.length * .8) pageRead(false);
+  }
+  function pageRead(byButton) {
+    if (!R || R.done) return;
+    R.done = true;
+    stopListening();
+    var toks = R.built.tokens, n = Object.keys(R.heard).length;
+    Progress.logEvent({ t: Date.now(), dayId: 'stories', itemId: 'story-read-' + R.story.id + '-' + R.page, station: 'stories', domain: 'story-read',
+      correct: byButton || n >= toks.length * .8, attempt: 1, ms: 0, flags: byButton ? ['self-reported'] : [], heard: n, of: toks.length });
+    toks.forEach(function (_, i) { if (!R.heard[i]) cls(i, byButton ? 'said' : 'missed'); });
+    App.burst(8);
+    var praise = SELF.great[Math.floor(Math.random() * SELF.great.length)];
+    setStatus('🎉 <b>' + praise + '</b>' + (byButton ? '' : ' You read ' + n + ' of ' + toks.length + ' words.'));
+    Voice.say(praise);
+    selfActions();
+  }
+
+  /* ======================== 👂 READ TO ME ======================== */
+  function kidSay(text, extra) {
+    return Voice.say(text, Object.assign({ kind: 'kid', pitch: state.kidPitch, rate: state.kidRate, prefer: KID_VOICES }, extra || {}));
+  }
+  function buddyActions() {
+    var last = R.page === R.story.pages.length - 1, acts = [{ em: '⬅️', label: 'Back', cls: 'ghost compact', fn: goBack },
+      { em: '🔁', label: 'Read it again', cls: 'ghost compact', fn: function () { showPage(); } }];
+    if (R.done) acts.push(last ? { em: '⭐', label: 'Finish', fn: finishStory } : { em: '➡️', label: 'Next page', fn: nextPage });
+    App.setActions(acts);
+  }
+  function buddyStart() {
+    var gen = R.gen, first = R.page === 0;
+    buddyActions();
+    setStatus('👆 Put your finger under the first word.');
+    cls(0, 'start');
+    Voice.stop();
+    var p = Promise.resolve();
+    if (first) p = p.then(function () { return kidSay(KID.hello); });
+    p.then(function () { if (alive(gen)) return kidSay(KID.finger); })
+      .then(function () { return waitForFinger(gen, 7000); })
+      .then(function () { if (alive(gen)) { cls(0, 'start', false); return kidSay(KID.ready); } })
+      .then(function () { return readPage(gen); })
+      .then(function () { if (alive(gen)) return afterReading(gen); });
+  }
+  function alive(gen) { return R && R.gen === gen; }
+  /* wait (up to ms) for his finger to be on one of the first two words */
+  function waitForFinger(gen, ms) {
+    return new Promise(function (done) {
+      var t0 = Date.now();
+      (function check() {
+        if (!alive(gen)) return done();
+        if (R.finger === 0 || R.finger === 1 || Date.now() - t0 > ms) return done();
+        setTimeout(check, 120);
+      })();
+    });
+  }
+  function readPage(gen) {
+    var p = Promise.resolve();
+    R.built.sentences.forEach(function (snt) {
+      p = p.then(function () { if (alive(gen)) return readSentence(snt, gen); });
+    });
+    return p.then(function () { if (alive(gen)) setReading(-1); });
+  }
+  function setReading(i) {
+    if (R.cur >= 0) { cls(R.cur, 'reading', false); cls(R.cur, 'read'); }
+    R.cur = i;
+    if (i < 0) return;
+    cls(i, 'reading');
+    // is his finger keeping up? (on the word, or one either side)
+    R.pageFollow.all++; R.follow.all++;
+    if (R.finger >= 0 && Math.abs(R.finger - i) <= 1) { R.pageFollow.on++; R.follow.on++; cls(i, 'followed'); }
+    var pct = R.pageFollow.all ? R.pageFollow.on / R.pageFollow.all : 0;
+    setStatus('👆 Follow along with your finger · ' + meter(pct));
+  }
+  function meter(p) { return '<span class="st-meter">' + ['☆☆☆', '⭐☆☆', '⭐⭐☆', '⭐⭐⭐'][p >= .8 ? 3 : p >= .55 ? 2 : p >= .3 ? 1 : 0] + '</span>'; }
+  /* Read one sentence in the buddy's voice, lighting each word as it
+     is said: from the speech engine's word timing when it gives it,
+     otherwise from the clip length (a recording) or an estimate. */
+  function readSentence(snt, gen) {
+    var toks = R.built.tokens, base = toks[snt.a].start, timers = [], gotBoundary = false;
+    function idxAtChar(ci) { var abs = base + ci, best = snt.a; for (var i = snt.a; i <= snt.b; i++) if (toks[i].start <= abs + 1) best = i; return best; }
+    function schedule(totalMs) {
+      var chars = 0, i; for (i = snt.a; i <= snt.b; i++) chars += toks[i].disp.length + 1;
+      var t = 0;
+      for (i = snt.a; i <= snt.b; i++) {
+        (function (k, at) { timers.push(setTimeout(function () { if (alive(gen)) setReading(k); }, at)); })(i, t);
+        t += totalMs * (toks[i].disp.length + 1) / chars;
+      }
+    }
+    return kidSay(snt.text, {
+      onBoundary: function (ci) {
+        if (!alive(gen)) return;
+        if (!gotBoundary) { gotBoundary = true; timers.forEach(clearTimeout); timers = []; }
+        var i = idxAtChar(ci); if (i !== R.cur) setReading(i);
+      },
+      onStart: function (dur) {
+        if (!alive(gen)) return;
+        if (dur) return schedule(dur * 1000 * .94);                       // a recorded clip
+        setReading(snt.a);
+        timers.push(setTimeout(function () {                                // no word timing from this engine
+          if (!gotBoundary && alive(gen)) schedule(snt.text.length * 72 / state.kidRate);
+        }, 380));
+      }
+    }).then(function () { timers.forEach(clearTimeout); if (alive(gen)) { for (var i = snt.a; i <= snt.b; i++) { if (i !== R.cur) cls(i, 'read'); } } });
+  }
+  function afterReading(gen) {
+    var f = R.pageFollow, pct = f.all ? f.on / f.all : 0;
+    Progress.logEvent({ t: Date.now(), dayId: 'stories', itemId: 'story-follow-' + R.story.id + '-' + R.page, station: 'stories', domain: 'story-follow',
+      correct: pct >= .55, attempt: 1, ms: 0, flags: [], pct: Math.round(pct * 100) });
+    return kidSay(pct >= .55 ? KID.great : KID.keepUp).then(function () { if (alive(gen)) startQuiz(gen); });
+  }
+
+  /* "Can you show me the word ___?" Two words a page. */
+  function quizWords() {
+    var toks = R.built.tokens, seen = {}, pool = [];
+    toks.forEach(function (t) {
+      var k = t.key;
+      if (k.length < 3 || STOP[k] || seen[k] || k === name().toLowerCase()) return;
+      seen[k] = 1; pool.push(k);
+    });
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
+    return pool.slice(0, 2);
+  }
+  function startQuiz(gen) {
+    R.quizList = quizWords(); R.quizAt = 0;
+    nextQuestion(gen);
+  }
+  function nextQuestion(gen) {
+    if (!alive(gen)) return;
+    var w = R.quizList[R.quizAt];
+    if (!w) {
+      R.quiz = null; R.done = true;
+      setStatus('🎉 <b>Great job!</b> ' + meter(R.pageFollow.all ? R.pageFollow.on / R.pageFollow.all : 0));
+      buddyActions();
+      if (R.page < R.story.pages.length - 1) kidSay(KID.nextPage);
+      return;
+    }
+    R.quiz = { word: w, tries: 0, t0: Date.now() };
+    R.spans.forEach(function (s) { s.classList.remove('found', 'nope', 'show'); });
+    setStatus('🔍 ' + BUDDY + ' says: <b>Show me the word “' + w + '”</b>');
+    kidSay(KID.showMe).then(function () { if (alive(gen) && R.quiz && R.quiz.word === w) return kidSay(w); });
+  }
+  function answer(i) {
+    var q = R.quiz, gen = R.gen, t = R.built.tokens[i];
+    if (!q || q.busy) return;
+    q.tries++;
+    var ok = t.key === q.word;
+    Voice.stop();
+    if (q.tries === 1 || ok) {
+      R.finds.all += q.tries === 1 ? 1 : 0;
+      if (ok && q.tries === 1) R.finds.ok++;
+      Progress.logEvent({ t: Date.now(), dayId: 'stories', itemId: 'story-find-' + q.word, station: 'stories', domain: 'story-find',
+        correct: ok, attempt: q.tries, ms: Date.now() - q.t0, flags: [], word: q.word, tapped: t.key });
+    }
+    if (ok) {
+      q.busy = true;
+      cls(i, 'found');
+      App.burst(6);
+      setStatus('✅ <b>Yes! That says “' + q.word + '”.</b>');
+      kidSay(KID.yes).then(function () { if (!alive(gen)) return; R.quizAt++; nextQuestion(gen); });
+      return;
+    }
+    cls(i, 'nope');
+    setTimeout(function () { if (R && R.spans[i]) R.spans[i].classList.remove('nope'); }, 600);
+    if (q.tries >= 3) {
+      // show him, then move on
+      q.busy = true;
+      R.spans.forEach(function (s, k) { if (R.built.tokens[k].key === q.word) s.classList.add('show'); });
+      setStatus('👀 Here it is: <b>“' + q.word + '”</b>');
+      kidSay(KID.hereItIs).then(function () { return kidSay(q.word); })
+        .then(function () { if (!alive(gen)) return; setTimeout(function () { if (!alive(gen)) return; R.quizAt++; nextQuestion(gen); }, 900); });
+      return;
+    }
+    setStatus('That word says <b>“' + t.key + '”</b>. Try again: find <b>“' + q.word + '”</b>.');
+    kidSay(KID.saysWord).then(function () { return kidSay(t.key); })
+      .then(function () { return kidSay(KID.tryAgain); }).then(function () { return kidSay(q.word); });
+  }
+
+  /* ========================= MOVING ON ========================= */
+  function nextPage() { stopAll(); R.page++; showPage(); }
+  function goBack() { stopAll(); if (R.page > 0) { R.page--; showPage(); } else render(bodyEl); }
+  function finishStory() {
+    stopAll();
+    var st = R.mode === 'self' ? 'read' : 'buddy', res = Progress.completeStation('story-' + R.story.id, st);
+    if (res.star && Progress.checkBadges) Progress.checkBadges();
+    App.burst(24);
+    var said = R.mode === 'self' ? SELF.done : KID.theEnd;
+    if (R.mode === 'self') Voice.say(said); else kidSay(said);
+    var u = App.ui, f = R.follow, d = R.finds;
+    var note = R.mode === 'self'
+      ? (R.helped.length ? 'Words you asked for: ' + R.helped.join(', ') + '.' : 'You read it all by yourself!')
+      : 'Finger following: ' + (f.all ? Math.round(100 * f.on / f.all) : 0) + '%. Words found first try: ' + d.ok + ' of ' + d.all + '.';
+    var story = R.story, other = R.mode === 'self' ? 'buddy' : 'self';
+    App.sheet([u.big(res.star ? '⭐' : '📚'), u.h3((res.star ? 'You earned a star! ' : '') + 'The end of “' + story.title + '”.'), u.p(note), u.row([
+      u.btn(other === 'self' ? '📖' : '👂', other === 'self' ? 'Now I read it' : 'Read it to me', function () { App.closeSheet(); open(story.id, other); }),
+      u.btn('📚', 'More stories', function () { App.closeSheet(); render(bodyEl); })
+    ])]);
+  }
+  function stopAll() {
+    stopListening();
+    if (R) R.gen++;
+    try { Voice.stop(); } catch (e) {}
+  }
+
+  /* ===================== THE RECORDING BOOTH ===================== */
+  function voiceLines() {
+    var out = [];
+    function add(t, note) { if (t && !out.some(function (x) { return x.text === t; })) out.push({ text: t, kind: 'kid', note: note }); }
+    Object.keys(KID).forEach(function (k) { add(KID[k], 'Riley'); });
+    stories().forEach(function (s) {
+      s.pages.forEach(function (pg, i) { build(pg).sentences.forEach(function (snt) { add(snt.text, s.title + ', page ' + (i + 1)); }); });
+    });
+    return out;
+  }
+
+  return {
+    render: render, open: open, voiceLines: voiceLines, stop: stopAll, KID: KID,
+    // for the tests
+    _R: function () { return R; }, _build: build, _align: function (t) { align(t); }, _state: state
+  };
+})();
