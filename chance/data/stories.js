@@ -7,9 +7,9 @@ window.STORIES = [
   {
     id: 'big-fish', title: 'The Big Fish', em: '🎣',
     pages: [
-      { art: '🧒 👴 🌅', text: '{name} and Grandpa went to the lake. The sun was up, and the water was still. Grandpa got the rods and the bait. "Let\'s catch a big one," he said.' },
+      { art: '🧒 👴 🌅', text: '{name} and Papa went to the lake. The sun was up, and the water was still. Papa got the rods and the bait. "Let\'s catch a big one," he said.' },
       { art: '🎣 🌊 ⏳', text: '{name} cast his line far out. He sat and he waited. Then the rod gave a big tug! "I got one!" he yelled.' },
-      { art: '🐟 💦 🙌', text: 'He pulled and pulled with all his might. A big fish jumped up out of the water. It was as long as his arm! Grandpa gave him a high five.' },
+      { art: '🐟 💦 🙌', text: 'He pulled and pulled with all his might. A big fish jumped up out of the water. It was as long as his arm! Papa gave him a high five.' },
       { art: '📸 🐟 👋', text: 'They took a picture of the fish. Then {name} let it swim away. "Grow bigger," he said with a smile. "We will be back to catch you!"' }
     ]
   },

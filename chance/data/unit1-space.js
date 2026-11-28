@@ -318,7 +318,7 @@
           show: '4 miles ÷ 2 miles each hour = 2 hours. Distance divided by speed gives you time.'
         },
         {
-          story: 'Chance walks 2 miles an hour. Grandpa\'s truck goes 30 miles an hour.',
+          story: 'Chance walks 2 miles an hour. Papa\'s truck goes 30 miles an hour.',
           q: 'Who takes MORE time to reach the same creek?',
           choices: [C('Chance walking', 1), C('The truck, because 30 is bigger', 'bigger-number-bias'), C('They take the same time', 'reversed-relation')],
           hint: 'Faster means you get there sooner. Slower means it takes longer.',
@@ -519,7 +519,7 @@
           show: 'Doubling the fall TIME more than doubles the height, because the stone is moving faster in those later seconds.'
         },
         {
-          story: 'Chance and Grandpa each drop 5 acorns off the porch. Every acorn takes 1 second to land.',
+          story: 'Chance and Papa each drop 5 acorns off the porch. Every acorn takes 1 second to land.',
           q: 'How many acorns fell in all?',
           choices: [C('10 acorns', 1), C('5 acorns', 'part-whole-mixup'), C('25 acorns', 'additive-for-multiplicative')],
           hint: 'Two people, 5 each.',
@@ -645,8 +645,8 @@
           show: '1 × 6 = 6 feet. Six times taller than the doorway you walk through.'
         },
         {
-          story: 'Grandpa jumps 2 feet high on Earth.',
-          q: 'How high would Grandpa jump on the Moon?',
+          story: 'Papa jumps 2 feet high on Earth.',
+          q: 'How high would Papa jump on the Moon?',
           choices: [C('12 feet', 1), C('8 feet', 'additive-for-multiplicative'), C('3 feet', 'guess-plausible')],
           hint: 'Multiply his jump by 6.',
           show: '2 × 6 = 12 feet. The rule stays the same; only the starting number changed. That is a function.'

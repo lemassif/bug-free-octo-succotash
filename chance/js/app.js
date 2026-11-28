@@ -511,7 +511,7 @@ window.App = (function () {
      plus plain text and email fallbacks. */
   function shareSheet(badge, stats) {
     var canvas = Rewards.drawCard(badge, stats);
-    var status = el('p', null, 'Send this to Grandpa, Mom, or anybody you want.');
+    var status = el('p', null, 'Send this to Papa, Mom, or anybody you want.');
     var nodes = [
       h3('Share your reward'),
       canvas,

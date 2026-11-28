@@ -986,8 +986,8 @@
       domain: 'physics',
       problems: [
         {
-          story: 'Chance casts 20 feet. Grandpa casts 60 feet.',
-          q: 'How many times farther does Grandpa cast?',
+          story: 'Chance casts 20 feet. Papa casts 60 feet.',
+          q: 'How many times farther does Papa cast?',
           multiStep: 1,
           choices: [C('3 times farther', 1), C('40 times farther', 'additive-for-multiplicative'), C('80 times farther', 'additive-for-multiplicative')],
           hint: 'How many 20-foot casts fit in 60 feet?',

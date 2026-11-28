@@ -36,17 +36,17 @@
       domain: 'physics',
       problems: [
         {
-          story: 'Chance pulls a wagon with 10 pounds of force. Grandpa pulls the other way with 10 pounds.',
+          story: 'Chance pulls a wagon with 10 pounds of force. Papa pulls the other way with 10 pounds.',
           q: 'What happens to the wagon?',
           choices: [C('It stays still — the pulls cancel', 1), C('It moves toward Chance', 'guess-plausible'), C('It moves 20 pounds worth', 'additive-for-multiplicative')],
           hint: 'Equal pulls in opposite directions. Which way could it possibly go?',
           show: '10 against 10 cancels to zero. Direction matters as much as size with forces.'
         },
         {
-          story: 'Now Chance pulls with 10 pounds and Grandpa pulls the other way with 6 pounds.',
+          story: 'Now Chance pulls with 10 pounds and Papa pulls the other way with 6 pounds.',
           q: 'How much force is left over, and which way?',
           multiStep: 1,
-          choices: [C('4 pounds toward Chance', 1), C('16 pounds toward Chance', 'additive-for-multiplicative'), C('4 pounds toward Grandpa', 'reversed-relation')],
+          choices: [C('4 pounds toward Chance', 1), C('16 pounds toward Chance', 'additive-for-multiplicative'), C('4 pounds toward Papa', 'reversed-relation')],
           hint: 'Take the smaller pull away from the bigger pull. The winner is the bigger one.',
           show: '10 − 6 = 4 pounds, and it goes toward the stronger pull — Chance.'
         },

@@ -75,7 +75,7 @@ function check(name, ok, detail) {
   const content = await page.evaluate(() => STORIES.map(s => ({ id: s.id, n: s.pages.length, worst: Math.max(...s.pages.map(p => Stories._build(p).sentences.length)), leftover: s.pages.some(p => /\{|\}/.test(Stories._build(p).spoken)) })));
   check('twelve stories', content.length === 12, content.length + '');
   check('every paragraph is four sentences or fewer', content.every(c => c.worst <= 4), content.filter(c => c.worst > 4).map(c => c.id + ':' + c.worst).join(' '));
-  check('his name is in the stories', await page.evaluate(() => Stories._build(STORIES[0].pages[0]).spoken.startsWith('Chance and Grandpa')));
+  check('his name is in the stories', await page.evaluate(() => Stories._build(STORIES[0].pages[0]).spoken.startsWith('Chance and Papa')));
 
   console.log('LIBRARY');
   check('home has a Story Time tile', !!(await page.$('[data-go="stories"]')));
@@ -95,7 +95,7 @@ function check(name, ok, detail) {
   await page.mouse.up();
   await action('Read'); await wait(100);
   check('the microphone is listening', await page.evaluate(() => Stories._R().listening === true));
-  await page.evaluate(() => window.__hear('chance and grandpa went to the lake the sun was up'));
+  await page.evaluate(() => window.__hear('chance and papa went to the lake the sun was up'));
   const heard1 = await page.evaluate(() => Object.keys(Stories._R().heard).length);
   check('each word he reads turns green', heard1 >= 10 && heard1 < 14, heard1 + ' words');
   check('the page is not done halfway', await page.evaluate(() => !Stories._R().done));

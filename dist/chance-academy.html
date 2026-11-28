@@ -956,7 +956,7 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
    attention already is and pull the math and reading through it.
 
    ---------------------------------------------------------------
-   AUTHORING NOTES (for whoever edits this next — hi, Grandpa)
+   AUTHORING NOTES (for whoever edits this next — hi, Papa)
 
    Every WRONG choice must carry a tag naming the thinking error
    that leads a kid to it. The tag is what makes the real-time
@@ -1439,7 +1439,7 @@ window.Curriculum = (function () {
           show: '4 miles ÷ 2 miles each hour = 2 hours. Distance divided by speed gives you time.'
         },
         {
-          story: 'Chance walks 2 miles an hour. Grandpa\'s truck goes 30 miles an hour.',
+          story: 'Chance walks 2 miles an hour. Papa\'s truck goes 30 miles an hour.',
           q: 'Who takes MORE time to reach the same creek?',
           choices: [C('Chance walking', 1), C('The truck, because 30 is bigger', 'bigger-number-bias'), C('They take the same time', 'reversed-relation')],
           hint: 'Faster means you get there sooner. Slower means it takes longer.',
@@ -1640,7 +1640,7 @@ window.Curriculum = (function () {
           show: 'Doubling the fall TIME more than doubles the height, because the stone is moving faster in those later seconds.'
         },
         {
-          story: 'Chance and Grandpa each drop 5 acorns off the porch. Every acorn takes 1 second to land.',
+          story: 'Chance and Papa each drop 5 acorns off the porch. Every acorn takes 1 second to land.',
           q: 'How many acorns fell in all?',
           choices: [C('10 acorns', 1), C('5 acorns', 'part-whole-mixup'), C('25 acorns', 'additive-for-multiplicative')],
           hint: 'Two people, 5 each.',
@@ -1766,8 +1766,8 @@ window.Curriculum = (function () {
           show: '1 × 6 = 6 feet. Six times taller than the doorway you walk through.'
         },
         {
-          story: 'Grandpa jumps 2 feet high on Earth.',
-          q: 'How high would Grandpa jump on the Moon?',
+          story: 'Papa jumps 2 feet high on Earth.',
+          q: 'How high would Papa jump on the Moon?',
           choices: [C('12 feet', 1), C('8 feet', 'additive-for-multiplicative'), C('3 feet', 'guess-plausible')],
           hint: 'Multiply his jump by 6.',
           show: '2 × 6 = 12 feet. The rule stays the same; only the starting number changed. That is a function.'
@@ -3464,8 +3464,8 @@ window.Curriculum = (function () {
       domain: 'physics',
       problems: [
         {
-          story: 'Chance casts 20 feet. Grandpa casts 60 feet.',
-          q: 'How many times farther does Grandpa cast?',
+          story: 'Chance casts 20 feet. Papa casts 60 feet.',
+          q: 'How many times farther does Papa cast?',
           multiStep: 1,
           choices: [C('3 times farther', 1), C('40 times farther', 'additive-for-multiplicative'), C('80 times farther', 'additive-for-multiplicative')],
           hint: 'How many 20-foot casts fit in 60 feet?',
@@ -3889,17 +3889,17 @@ window.Curriculum = (function () {
       domain: 'physics',
       problems: [
         {
-          story: 'Chance pulls a wagon with 10 pounds of force. Grandpa pulls the other way with 10 pounds.',
+          story: 'Chance pulls a wagon with 10 pounds of force. Papa pulls the other way with 10 pounds.',
           q: 'What happens to the wagon?',
           choices: [C('It stays still — the pulls cancel', 1), C('It moves toward Chance', 'guess-plausible'), C('It moves 20 pounds worth', 'additive-for-multiplicative')],
           hint: 'Equal pulls in opposite directions. Which way could it possibly go?',
           show: '10 against 10 cancels to zero. Direction matters as much as size with forces.'
         },
         {
-          story: 'Now Chance pulls with 10 pounds and Grandpa pulls the other way with 6 pounds.',
+          story: 'Now Chance pulls with 10 pounds and Papa pulls the other way with 6 pounds.',
           q: 'How much force is left over, and which way?',
           multiStep: 1,
-          choices: [C('4 pounds toward Chance', 1), C('16 pounds toward Chance', 'additive-for-multiplicative'), C('4 pounds toward Grandpa', 'reversed-relation')],
+          choices: [C('4 pounds toward Chance', 1), C('16 pounds toward Chance', 'additive-for-multiplicative'), C('4 pounds toward Papa', 'reversed-relation')],
           hint: 'Take the smaller pull away from the bigger pull. The winner is the bigger one.',
           show: '10 − 6 = 4 pounds, and it goes toward the stronger pull — Chance.'
         },
@@ -5262,7 +5262,7 @@ window.Curriculum = (function () {
    THE UPGRADE PATH
    A recorded human voice CAN say a true isolated phoneme, and the
    recording booth stores clips against these same chunk keys. So
-   when Grandpa has recorded /f/, his /f/ plays instead of the "f,
+   when Papa has recorded /f/, his /f/ plays instead of the "f,
    like in fan" script — and because the key is the letter chunk
    and not the word, recording the ~90 letter sounds once covers
    all 180 words in the course.
@@ -5668,7 +5668,7 @@ window.Updater = (function () {
 
   /* Bumped by the build. Compared against the copy on the server to
      decide whether there is anything to get. */
-  var VERSION = '1.11.1';
+  var VERSION = '1.11.2';
   var BUILT = '2026-11-28';
 
   function current() { return { version: VERSION, built: BUILT }; }
@@ -5778,7 +5778,7 @@ window.Updater = (function () {
 /* ============================================================
    homework.js — photograph the real homework, study it in the app
 
-   The idea: Chance's actual worksheet comes home, Grandpa snaps a
+   The idea: Chance's actual worksheet comes home, Papa snaps a
    photo of it, and the app turns it into practice he can do with
    the same owl, the same coaching and the same report as the
    built-in curriculum.
@@ -6730,7 +6730,7 @@ window.Scan = (function () {
 
 /* ===== js/recordings.js ===== */
 /* ============================================================
-   recordings.js — Grandpa's voice instead of the robot's
+   recordings.js — Papa's voice instead of the robot's
 
    The synthesized voice is fine as a fallback, but it is not the
    voice that matters to him. This lets a real person record any
@@ -8269,7 +8269,7 @@ window.Progress = (function () {
 /* ============================================================
    rewards.js — draws the reward card and gets it off the iPad
 
-   Grandpa's ask: when Chance earns something, he should be able to
+   Papa's ask: when Chance earns something, he should be able to
    send it to family. So every badge becomes a real PNG image drawn
    here on a canvas, and then:
 
@@ -8793,7 +8793,7 @@ window.Stations = (function () {
       c.addEventListener('click', function () {
         Voice.stop();
         light(idx);
-        // "f, like in fan" — or Grandpa's recorded /f/ if it exists
+        // "f, like in fan" — or Papa's recorded /f/ if it exists
         Voice.sayChunk(p, o.word, idx).then(function () { light(-1); });
       });
       wordRow.appendChild(c);
@@ -10548,7 +10548,7 @@ window.HWUI = (function () {
    Every direction and every bit of praise is a fixed line in LINES
    below, and they all appear in the recording booth (Grown-ups ->
    Use your own voice -> Spelling Rocket), together with this
-   week's words. Record them and Grandpa's real voice gives every
+   week's words. Record them and Papa's real voice gives every
    instruction; anything not recorded uses the computer voice.
    ============================================================ */
 
@@ -10703,7 +10703,7 @@ window.Rocket = (function () {
     return state.order[state.pos];
   }
 
-  /* ---------------------- talking, in Grandpa's voice ------------------
+  /* ---------------------- talking, in Papa's voice ------------------
      Voice.say plays a recording of the exact line when one exists and
      falls back to the computer voice otherwise. */
   function talk(line) { return Voice.say(line); }
@@ -13820,9 +13820,9 @@ window.STORIES = [
   {
     id: 'big-fish', title: 'The Big Fish', em: '🎣',
     pages: [
-      { art: '🧒 👴 🌅', text: '{name} and Grandpa went to the lake. The sun was up, and the water was still. Grandpa got the rods and the bait. "Let\'s catch a big one," he said.' },
+      { art: '🧒 👴 🌅', text: '{name} and Papa went to the lake. The sun was up, and the water was still. Papa got the rods and the bait. "Let\'s catch a big one," he said.' },
       { art: '🎣 🌊 ⏳', text: '{name} cast his line far out. He sat and he waited. Then the rod gave a big tug! "I got one!" he yelled.' },
-      { art: '🐟 💦 🙌', text: 'He pulled and pulled with all his might. A big fish jumped up out of the water. It was as long as his arm! Grandpa gave him a high five.' },
+      { art: '🐟 💦 🙌', text: 'He pulled and pulled with all his might. A big fish jumped up out of the water. It was as long as his arm! Papa gave him a high five.' },
       { art: '📸 🐟 👋', text: 'They took a picture of the fish. Then {name} let it swim away. "Grow bigger," he said with a smile. "We will be back to catch you!"' }
     ]
   },
@@ -15020,7 +15020,7 @@ window.App = (function () {
      plus plain text and email fallbacks. */
   function shareSheet(badge, stats) {
     var canvas = Rewards.drawCard(badge, stats);
-    var status = el('p', null, 'Send this to Grandpa, Mom, or anybody you want.');
+    var status = el('p', null, 'Send this to Papa, Mom, or anybody you want.');
     var nodes = [
       h3('Share your reward'),
       canvas,

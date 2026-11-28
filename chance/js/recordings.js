@@ -1,5 +1,5 @@
 /* ============================================================
-   recordings.js — Grandpa's voice instead of the robot's
+   recordings.js — Papa's voice instead of the robot's
 
    The synthesized voice is fine as a fallback, but it is not the
    voice that matters to him. This lets a real person record any

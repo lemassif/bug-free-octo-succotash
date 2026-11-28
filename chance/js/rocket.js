@@ -25,7 +25,7 @@
    Every direction and every bit of praise is a fixed line in LINES
    below, and they all appear in the recording booth (Grown-ups ->
    Use your own voice -> Spelling Rocket), together with this
-   week's words. Record them and Grandpa's real voice gives every
+   week's words. Record them and Papa's real voice gives every
    instruction; anything not recorded uses the computer voice.
    ============================================================ */
 
@@ -180,7 +180,7 @@ window.Rocket = (function () {
     return state.order[state.pos];
   }
 
-  /* ---------------------- talking, in Grandpa's voice ------------------
+  /* ---------------------- talking, in Papa's voice ------------------
      Voice.say plays a recording of the exact line when one exists and
      falls back to the computer voice otherwise. */
   function talk(line) { return Voice.say(line); }

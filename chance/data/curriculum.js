@@ -18,7 +18,7 @@
    attention already is and pull the math and reading through it.
 
    ---------------------------------------------------------------
-   AUTHORING NOTES (for whoever edits this next — hi, Grandpa)
+   AUTHORING NOTES (for whoever edits this next — hi, Papa)
 
    Every WRONG choice must carry a tag naming the thinking error
    that leads a kid to it. The tag is what makes the real-time

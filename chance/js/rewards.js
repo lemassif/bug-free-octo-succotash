@@ -1,7 +1,7 @@
 /* ============================================================
    rewards.js — draws the reward card and gets it off the iPad
 
-   Grandpa's ask: when Chance earns something, he should be able to
+   Papa's ask: when Chance earns something, he should be able to
    send it to family. So every badge becomes a real PNG image drawn
    here on a canvas, and then:
 

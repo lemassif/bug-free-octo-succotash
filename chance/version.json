@@ -1,5 +1,5 @@
 {
-  "version": "1.11.1",
+  "version": "1.11.2",
   "built": "2026-11-28",
-  "notes": "Story Time sound fix: Riley now uses the app's own voice (pitched up), any line that does not start is said again in the plain voice, the microphone pauses whenever a word is read out, and each story page has a 🔊 sound check."
+  "notes": "Grandpa is Papa now: in the stories, the math problems and the share message."
 }

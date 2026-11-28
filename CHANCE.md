@@ -215,7 +215,7 @@ the 60-day course — it is extra, not a substitute.
 ## 📚 Story Time: read it, or follow along with a reading buddy
 
 Tap **📚 Story Time** on the home screen. Twelve short stories at a second-grade
-level, starring Chance (fishing with Grandpa, a soccer final, a snow day, a lost
+level, starring Chance (fishing with Papa, a soccer final, a snow day, a lost
 dog, a cardboard rocket, a wrestling match, pancakes for Mom, a frog, skiing, a
 wiggly tooth, Thanksgiving pie, tennis with Dad). Four pages each, and **every
 paragraph is four sentences or fewer**.
@@ -449,7 +449,7 @@ either nag forever or never notice an update.
 
 The synthesized voice is a fallback, not the goal. For a kid this age the
 voice *is* the teacher, and a robot reading a lesson about salamanders is not
-the same as Grandpa reading it.
+the same as Papa reading it.
 
 **Grown-ups → 🎙️ Use your own voice** opens a recording booth. It shows one
 line at a time in large type; you tap ⏺, read it, tap ⏹, and it saves and

@@ -26,7 +26,7 @@
    THE UPGRADE PATH
    A recorded human voice CAN say a true isolated phoneme, and the
    recording booth stores clips against these same chunk keys. So
-   when Grandpa has recorded /f/, his /f/ plays instead of the "f,
+   when Papa has recorded /f/, his /f/ plays instead of the "f,
    like in fan" script — and because the key is the letter chunk
    and not the word, recording the ~90 letter sounds once covers
    all 180 words in the course.

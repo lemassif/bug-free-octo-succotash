@@ -1,7 +1,7 @@
 /* ============================================================
    homework.js — photograph the real homework, study it in the app
 
-   The idea: Chance's actual worksheet comes home, Grandpa snaps a
+   The idea: Chance's actual worksheet comes home, Papa snaps a
    photo of it, and the app turns it into practice he can do with
    the same owl, the same coaching and the same report as the
    built-in curriculum.

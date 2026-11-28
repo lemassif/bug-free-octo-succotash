@@ -134,7 +134,7 @@ function check(name, ok, detail) {
   check('the old rocket phrases are gone from the app group', await page.evaluate(() =>
     !Recordings.inventory().find(x => x.id === 'app').lines.some(l => /Amazing flying|Back to space for more/.test(l.text))));
 
-  /* Pretend Grandpa recorded the "find" line: from now on it must
+  /* Pretend Papa recorded the "find" line: from now on it must
      come from the recording, not the computer voice. */
   await page.evaluate(() => {
     window.__played = [];
@@ -159,7 +159,7 @@ function check(name, ok, detail) {
   check('the floating Stop stays out of the game', await page.evaluate(() => {
     const f = document.querySelector('.float-stop'); return !f || f.hidden;
   }));
-  check('"Find this word" played from Grandpa\'s recording', await until(() => window.__played.length > 0, null, 6000));
+  check('"Find this word" played from Papa\'s recording', await until(() => window.__played.length > 0, null, 6000));
   check('the pad shows 0 of 5 pieces', (await built()) === 0 &&
     await page.evaluate(() => document.querySelectorAll('.rk-pips i.off').length + document.querySelectorAll('.rk-pips i.now').length === 5));
 

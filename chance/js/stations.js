@@ -273,7 +273,7 @@ window.Stations = (function () {
       c.addEventListener('click', function () {
         Voice.stop();
         light(idx);
-        // "f, like in fan" — or Grandpa's recorded /f/ if it exists
+        // "f, like in fan" — or Papa's recorded /f/ if it exists
         Voice.sayChunk(p, o.word, idx).then(function () { light(-1); });
       });
       wordRow.appendChild(c);
