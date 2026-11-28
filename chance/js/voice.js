@@ -289,7 +289,9 @@ window.Voice = (function () {
           u.onerror = function () { if (!retry()) finish(); };
           if (opts.retryPlain) setTimeout(retry, 1300);
           // Safety net: if the engine silently drops an utterance we keep moving.
-          var safety = Math.min(20000, 1400 + String(text).length * 95);
+          // (a slow rate stretches the line, so the net stretches with it)
+          var slow = Math.max(1, (settings.rate || 1) / Math.max(.3, u.rate || 1));
+          var safety = Math.min(30000, 1400 + String(text).length * 95 * slow);
           // Never started at all: the engine is wedged — fix it before the
           // next line. This must run BEFORE the safety net, or a short line
           // gets quietly "finished" and the wedge is never noticed.

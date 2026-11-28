@@ -423,7 +423,16 @@ window.Recordings = (function () {
     return { done: done, total: group.lines.length, pct: Math.round(100 * done / (group.lines.length || 1)) };
   }
 
-  init();
+  /* Papa asked (Nov 2026) for every recording made so far to be
+     deleted, so the computer voices play everywhere again. This runs
+     once per device; recordings made after it are kept. */
+  var WIPE = 'chance.recordings.wiped.v1';
+  init().then(function () {
+    var done = false;
+    try { done = !!localStorage.getItem(WIPE); } catch (e) { done = true; }
+    if (done) return;
+    return clearAll().then(function (ok) { if (ok) { try { localStorage.setItem(WIPE, String(Date.now())); } catch (e) {} } });
+  });
 
   return {
     isReady: function () { return ready; },

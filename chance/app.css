@@ -695,6 +695,15 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
 .st-mode:active { transform: translateY(2px); }
 .st-mode.self { background: linear-gradient(180deg, #4fd08a, #26a862); }
 .st-mode.buddy { background: linear-gradient(180deg, #7aa8ff, #4a72e0); }
+.st-pick { background: #fff; border: 2px solid #c7dbff; border-radius: 18px; padding: 10px 12px; margin: 0 0 14px; }
+.st-page .st-pick { margin: 12px 0 0; padding: 8px 10px; border-style: dashed; }
+.st-pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+.st-pick-row > b { min-width: 92px; font-size: 16px; }
+.st-chip { font: inherit; font-weight: 800; font-size: 15px; padding: 9px 13px; border-radius: 999px; border: 2px solid #c7dbff;
+  background: #f4f8ff; color: var(--ink); }
+.st-chip.on { background: #4a72e0; border-color: #4a72e0; color: #fff; }
+.st-chip:active { transform: translateY(1px); }
+.st-pick-note { margin: 6px 0 0; }
 .st-pitch { display: flex; align-items: center; gap: 10px; font-weight: 700; margin: 6px 0; }
 .st-pitch input { flex: 1; max-width: 320px; }
 

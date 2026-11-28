@@ -225,22 +225,40 @@ Each story can be read two ways:
 | Mode | What happens |
 |---|---|
 | **📖 I read it** | Chance reads the page out loud with his finger under the words. The word under his finger lights up yellow and the words his finger has passed are underlined, so he (and you) can see him tracking. Tap **🎤 Read** and the microphone follows along: each word he says turns green, in order. A word he skips stays black. Stuck on a word? A quick tap on it reads it to him, and it is noted for the report. No microphone? He reads it, then taps **👍 I read it**. |
-| **👂 Read to me** | **Riley**, a kid reading buddy, says hello and asks him to put his finger under the first word, and waits until he does. Then Riley reads the page while each word lights up as it is said. Chance follows along with his finger, and the app checks it keeps up (on the word, or one either side), shown as three stars. Then Riley tests him: *"Can you show me the word 'sled'?"* He taps it. A wrong tap gets *"That word says 'snow'. Try again"*; after three tries Riley shows him. Two words a page. |
+| **👂 Read to me** | The reading buddy (**Riley** or **Bubbles**, see below) says hello and asks him to put his finger under the first word, and waits until he does. Then the buddy reads the page while each word lights up as it is said. Chance follows along with his finger, and the app checks it keeps up (on the word, or one either side), shown as three stars. Then the buddy tests him: *"Can you show me the word 'sled'?"* He taps it. A wrong tap gets *"That word says 'snow'. Try again"*; after three tries the buddy shows him. Two words a page. |
 
 A star for each mode of each story.
 
-**Riley's voice.** The iPad has no true child's voice, so Riley is the app's
-own voice pitched up to sound about 7 to 10. If a line ever fails to start, it
-is said again in the plain voice rather than lost. **No sound?** Tap 🔊 at the
-top of the story page: it resets the speech and says "Can you hear me?" The
-microphone pauses whenever a word is read out, because an iPad turns its
-speaker down while the microphone is open. Under Grown-ups on the Story
-Time screen, a slider makes Riley younger or older, and **Hear Riley** plays a
-sample. **For a real child's voice**, have a child (a cousin, a friend) record
-Riley's lines and every sentence of every story in the recording booth
+**Who reads, and how fast.** The top of the Story Time screen (and the bottom
+of every Read-to-me page) has two choices:
+
+- **Who reads:** 🧒 **Riley** (the app's own voice pitched up to sound about 7
+  to 10) or 🫧 **Bubbles** (Apple's fun "Bubbles" voice). Tapping one plays a
+  sample. If the iPad doesn't have Bubbles, the screen says so and Riley reads
+  until it's added (Settings → Accessibility → Spoken Content → Voices →
+  English → Bubbles, in the Novelty list; then close and reopen the app).
+- **Speed:** 🐢 **One word at a time** (each word said by itself, and the next
+  word waits up to about 2.5 seconds for his finger to get there; if his finger
+  isn't on the page it waits half that, so the story never stalls), 🐌 **Slow**
+  (the starting choice), 🚶 **Medium** or 🏃 **Normal**. At every speed, each
+  new sentence waits a moment for his finger to catch up. Changing either one
+  on a story page starts that page again.
+
+If a line ever fails to start, it is said again in the plain voice rather than
+lost. **No sound?** Tap 🔊 at the top of the story page: it resets the speech
+and says "Can you hear me?" The microphone pauses whenever a word is read out,
+because an iPad turns its speaker down while the microphone is open. Under
+Grown-ups on the Story Time screen, a slider makes Riley younger or older.
+**For a real child's voice**, have a child (a cousin, a friend) record the
+buddy's lines and every sentence of every story in the recording booth
 (Grown-Ups → Use your own voice → **📚 Story Time: a kid's voice**, about 200
 short lines). Recorded lines always play instead of the computer, and the words
 still light up in time with the recording.
+
+**Papa's recordings were deleted in 1.11.4.** The first time each iPad opens
+version 1.11.4, every recording made before it is deleted, so the computer
+voices play everywhere again. This happens once; anything recorded afterwards
+is kept. (The recording booth also has a **🗑️ Delete all recordings** button.)
 
 **In the report:** a STORY TIME section with how many pages he read aloud and
 the words he tapped for help, how well his finger followed along, and how many
@@ -727,7 +745,7 @@ kind.
 | `chance/js/homework.js` | homework photos, the question generator, realistic misspellings, and building a lesson from scanned words |
 | `chance/js/scan.js` | reads the words and math off a homework photo, on the device |
 | `chance/js/hwui.js` | the homework screens: camera, the grown-up word check, the hand-built editor |
-| `chance/js/stories.js` | Story Time: finger tracking, the read-along microphone, Riley the reading buddy and the "show me the word" game |
+| `chance/js/stories.js` | Story Time: finger tracking, the read-along microphone, the reading buddy (Riley or Bubbles), the speeds and the "show me the word" game |
 | `chance/data/stories.js` | the twelve stories |
 | `chance/js/body.js` | My Body: the blood and tonsil books, Finn's Tonsil Adventure, the microscope taps, the mouth picture and the healing calendar |
 | `chance/data/body-photos.js` | the real microscope photos, embedded, with the dataset's cell positions |

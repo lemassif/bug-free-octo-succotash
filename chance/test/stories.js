@@ -54,12 +54,12 @@ function check(name, ok, detail) {
     window.__spoken = [];
     const fake = {
       speaking: false, pending: false, paused: false,
-      getVoices: () => [{ name: 'Samantha', lang: 'en-US' }, { name: 'Nicky', lang: 'en-US' }],
+      getVoices: () => window.__voices || [{ name: 'Samantha', lang: 'en-US' }, { name: 'Nicky', lang: 'en-US' }],
       cancel() { fake.q = []; }, pause() {}, resume() {},
       speak(u) {
         // window.__deadPitched: a voice the iPad lists but has not downloaded: pitched lines never start
         if (window.__deadPitched && u.pitch > 1.3) { window.__dropped = (window.__dropped || 0) + 1; return; }
-        window.__spoken.push({ text: u.text, pitch: u.pitch, voice: u.voice && u.voice.name, micOn: !!(window.__rec && !window.__rec.dead) });
+        window.__spoken.push({ text: u.text, pitch: u.pitch, rate: u.rate, voice: u.voice && u.voice.name, micOn: !!(window.__rec && !window.__rec.dead) });
         const words = []; const re = /\S+/g; let m; while ((m = re.exec(u.text))) words.push(m.index);
         setTimeout(() => { u.onstart && u.onstart(); words.forEach((ci, k) => setTimeout(() => u.onboundary && u.onboundary({ name: 'word', charIndex: ci }), 30 + k * 150)); setTimeout(() => u.onend && u.onend(), 60 + words.length * 150); }, 5);
       }
@@ -81,6 +81,20 @@ function check(name, ok, detail) {
   check('home has a Story Time tile', !!(await page.$('[data-go="stories"]')));
   await page.click('[data-go="stories"]'); await wait(150);
   check('twelve story cards, each with both modes', await page.evaluate(() => document.querySelectorAll('.st-card').length === 12 && document.querySelectorAll('.st-mode.self').length === 12 && document.querySelectorAll('.st-mode.buddy').length === 12));
+
+  console.log('WHO READS, AND HOW FAST');
+  check('a picker: Riley or Bubbles, and four speeds', await page.evaluate(() => document.querySelectorAll('.st-pick [data-voice]').length === 2 && document.querySelectorAll('.st-pick [data-speed]').length === 4));
+  check('Bubbles and Slow are picked to start', await page.evaluate(() => document.querySelector('[data-voice="bubbles"]').classList.contains('on') && document.querySelector('[data-speed="slow"]').classList.contains('on')));
+  check('no Bubbles voice on this device: says so, and Riley reads', await page.evaluate(() => document.querySelector('.st-pick').textContent.includes('Bubbles is not on this iPad') && Stories._buddy() === 'Riley'));
+  await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Bubbles', lang: 'en-US' }]; });
+  await page.evaluate(() => { window.__spoken = []; document.querySelector('[data-voice="bubbles"]').click(); });
+  check('with Bubbles on the iPad, tapping it plays Bubbles', await until(() => window.__spoken.some(s => s.text.includes('I am Bubbles') && s.pitch === 1), null, 3000));
+  check('and the note goes away', await page.evaluate(() => !document.querySelector('.st-pick').textContent.includes('not on this iPad')));
+  await page.evaluate(() => { window.__spoken = []; document.querySelector('[data-speed="medium"]').click(); });
+  check('a speed plays a sample at that speed', await until(() => window.__spoken.some(s => s.text.startsWith('I will read this fast') && Math.abs(s.rate - .72) < .01), null, 3000));
+  await page.evaluate(() => document.querySelector('[data-voice="riley"]').click());
+  await page.evaluate(() => document.querySelector('[data-speed="slow"]').click());
+  check('the choices are remembered', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('chance.stories.v1')); return s.voice === 'riley' && s.speed === 'slow'; }));
 
   console.log('SOUND CHECK');
   check('the library has the three sound tests and the version', await page.evaluate(() => { const t = document.querySelector('.st-sound').textContent; return t.includes('Regular voice') && t.includes('Riley') && t.includes('A beep') && t.includes('App version'); }));
@@ -183,6 +197,30 @@ function check(name, ok, detail) {
   const finds = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-find'));
   check('the "show me" answers are logged', finds.length >= 2 && finds[0].correct === false && finds.some(e => e.correct), finds.map(e => e.word + ':' + e.correct).join(' '));
 
+  console.log('SLOW, AND ONE WORD AT A TIME');
+  const slowLine = await page.evaluate(() => window.__spoken.find(s => s.text.includes('last game')));
+  check('Slow reads the story at a slow rate', slowLine && slowLine.rate <= .56, slowLine && String(slowLine.rate));
+  await page.evaluate(() => { Stories.stop(); Stories._state.speed = 'word'; Stories._state.voice = 'bubbles'; window.__spoken = []; Stories.open('snow-day', 'buddy'); });
+  check('Bubbles reads when picked', await until(() => window.__spoken.some(s => s.text.includes('My name is Bubbles') && s.pitch === 1), null, 4000));
+  check('the page has the picker too', await page.evaluate(() => !!document.querySelector('.st-page .st-pick [data-speed="word"].on')));
+  const w0 = await page.evaluate(() => { const r = Stories._R().spans[0].getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; });
+  await page.mouse.move(w0.x, w0.y); await page.mouse.down();
+  await until(() => Stories._R().cur >= 1, null, 8000);
+  await wait(1500);
+  check('his finger stays on word 1: the reading waits for him', await page.evaluate(() => Stories._R().cur <= 1), await page.evaluate(() => String(Stories._R().cur)));
+  check('and tells him where to go', await page.evaluate(() => Stories._R().status.textContent.includes('yellow')));
+  const t1 = Date.now();
+  while (Date.now() - t1 < 6000) {
+    const s = await page.evaluate(() => { const R = Stories._R(); if (R.cur < 0) return {}; const r = R.spans[R.cur].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, cur: R.cur }; });
+    if (s.cur >= 8) break;
+    if (s.x) await page.mouse.move(s.x, s.y, { steps: 2 });
+    await wait(20);
+  }
+  await page.mouse.up();
+  const words = await page.evaluate(() => window.__spoken.filter(s => /^[A-Za-z']+$/.test(s.text)).map(s => s.text));
+  check('when he keeps up, it reads one word at a time', words.join(' ').toLowerCase().includes('chance woke up and looked out'), words.slice(0, 8).join(' '));
+  await page.evaluate(() => { Stories.stop(); Stories._state.speed = 'slow'; Stories._state.voice = 'riley'; });
+
   console.log('A VOICE THAT PLAYS NOTHING');
   await page.evaluate(() => { Stories.stop(); window.__spoken = []; window.__deadPitched = true; Stories.open('frog', 'buddy'); });
   check('a line that never starts is said again in the plain voice', await until(() => window.__dropped > 0 && window.__spoken.some(s => s.text.includes('My name is Riley') && s.pitch < 1.3), null, 6000));
@@ -194,6 +232,16 @@ function check(name, ok, detail) {
   check('the report has a Story Time section', rep.includes('STORY TIME') && rep.includes('Words he tapped for help') && rep.includes('Following along with his finger') && rep.includes('Show me the word'));
   const booth = await page.evaluate(() => { const g = Recordings.inventory().find(x => x.id === 'stories'); return g ? { n: g.lines.length, kid: g.lines.every(l => l.kind === 'kid'), first: g.lines[0].text } : null; });
   check('the booth has a group for a kid\'s voice', booth && booth.kid && booth.n > 150, booth && booth.n + ' lines');
+
+  console.log('PAPA\'S RECORDINGS ARE DELETED');
+  await page.evaluate(() => Recordings.save('Hello there', 'say', new Blob(['x'], { type: 'audio/mp4' })));
+  check('a recording is stored', await page.evaluate(() => Recordings.stats().count === 1));
+  await page.evaluate(() => localStorage.removeItem('chance.recordings.wiped.v1'));
+  await page.reload({ waitUntil: 'networkidle' }); await wait(400);
+  check('opening the new version deletes every recording', await page.evaluate(() => Recordings.stats().count === 0 && !!localStorage.getItem('chance.recordings.wiped.v1')));
+  await page.evaluate(() => Recordings.save('Hello again', 'say', new Blob(['x'], { type: 'audio/mp4' })));
+  await page.reload({ waitUntil: 'networkidle' }); await wait(400);
+  check('only once: a new recording is kept', await page.evaluate(() => Recordings.stats().count === 1));
 
   console.log('\nCONSOLE ERRORS: ' + (errors.length ? errors.join('\n  ') : 'none'));
   if (errors.length) failures++;
