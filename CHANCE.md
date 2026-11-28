@@ -229,8 +229,12 @@ Each story can be read two ways:
 
 A star for each mode of each story.
 
-**Riley's voice.** The iPad has no true child's voice, so Riley is the iPad's
-lightest voice pitched up to sound about 7 to 10. Under Grown-ups on the Story
+**Riley's voice.** The iPad has no true child's voice, so Riley is the app's
+own voice pitched up to sound about 7 to 10. If a line ever fails to start, it
+is said again in the plain voice rather than lost. **No sound?** Tap 🔊 at the
+top of the story page: it resets the speech and says "Can you hear me?" The
+microphone pauses whenever a word is read out, because an iPad turns its
+speaker down while the microphone is open. Under Grown-ups on the Story
 Time screen, a slider makes Riley younger or older, and **Hear Riley** plays a
 sample. **For a real child's voice**, have a child (a cousin, a friend) record
 Riley's lines and every sentence of every story in the recording booth

@@ -124,6 +124,7 @@ window.Voice = (function () {
 
   var lastCancel = 0;        // when cancel() last ran — iOS drops speech right after
   var stalls = 0;            // utterances that never started; >0 means wedged
+  var plainRetries = 0;      // lines re-said in the plain voice (see retryPlain)
 
   /* A silent utterance inside a tap buys the right to speak later
      without one. Re-armed every time the app comes back to the
@@ -201,6 +202,7 @@ window.Voice = (function () {
       speaking: !!(synth && synth.speaking),
       muted: muted,
       stalls: stalls,
+      plainRetries: plainRetries,
       unlocked: unlocked
     };
   }
@@ -248,6 +250,19 @@ window.Voice = (function () {
       return new Promise(function (done) {
         var finished = false, started = false;
         function finish() { if (!finished) { finished = true; done(); } }
+        /* opts.retryPlain: if this line errors or never starts (a voice
+           the iPad lists but has not downloaded plays nothing, with no
+           error), say it again in the app's own voice at normal pitch,
+           so a line is never silently lost. */
+        function retry() {
+          if (finished || started || !opts.retryPlain) return false;
+          finished = true;
+          try { synth.cancel(); } catch (x) {}
+          lastCancel = Date.now();
+          plainRetries++;
+          done(speak(text, { rate: opts.rate, onBoundary: opts.onBoundary, onStart: opts.onStart }));
+          return true;
+        }
         try {
           if (!chosen) resolveVoice();
           var u = new SpeechSynthesisUtterance(String(text));
@@ -271,7 +286,8 @@ window.Voice = (function () {
           u.volume = opts.volume != null ? opts.volume : settings.volume;
           u.onstart = function () { started = true; stalls = 0; if (opts.onStart) { try { opts.onStart(null); } catch (x) {} } };
           u.onend = finish;
-          u.onerror = finish;
+          u.onerror = function () { if (!retry()) finish(); };
+          if (opts.retryPlain) setTimeout(retry, 1300);
           // Safety net: if the engine silently drops an utterance we keep moving.
           var safety = Math.min(20000, 1400 + String(text).length * 95);
           // Never started at all: the engine is wedged — fix it before the

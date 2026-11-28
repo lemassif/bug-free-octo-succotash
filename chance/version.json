@@ -1,5 +1,5 @@
 {
-  "version": "1.11.0",
+  "version": "1.11.1",
   "built": "2026-11-28",
-  "notes": "Story Time: 12 short stories starring Chance. Read them out loud with a finger under the words (the microphone follows along), or follow along while Riley, a kid reading buddy, reads them, then find the words Riley asks for."
+  "notes": "Story Time sound fix: Riley now uses the app's own voice (pitched up), any line that does not start is said again in the plain voice, the microphone pauses whenever a word is read out, and each story page has a 🔊 sound check."
 }

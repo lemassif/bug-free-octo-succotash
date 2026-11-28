@@ -28,13 +28,15 @@
 window.Stories = (function () {
 
   var KEY = 'chance.stories.v1';
-  var state = { kidPitch: 1.65, kidRate: .92 };
+  var state = { kidPitch: 1.5, kidRate: .92 };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  state.kidPitch = Math.min(1.8, Math.max(1.1, +state.kidPitch || 1.5));
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
-  /* The lightest-sounding voices first: on an iPad, Nicky sounds the
-     youngest. Pitched up, it reads as a child. */
-  var KID_VOICES = ['Nicky', 'Samantha', 'Ava', 'Allison', 'Susan', 'Google US English', 'Microsoft Ana', 'Microsoft Jenny'];
+  /* Riley speaks in the same voice as the rest of the app, pitched up
+     to sound like a child. (Choosing a different named voice was the
+     first version: an iPad can list a voice it has not downloaded, and
+     that voice plays nothing at all.) */
   var BUDDY = 'Riley';
   var KID = {
     hello: 'Hi! My name is Riley. I love stories! Let\'s read together.',
@@ -134,7 +136,7 @@ window.Stories = (function () {
     var pr = el('label', 'st-pitch');
     pr.appendChild(el('span', null, '🧑 Older'));
     var sl = document.createElement('input');
-    sl.type = 'range'; sl.min = '1.2'; sl.max = '2'; sl.step = '0.05'; sl.value = String(state.kidPitch);
+    sl.type = 'range'; sl.min = '1.1'; sl.max = '1.8'; sl.step = '0.05'; sl.value = String(state.kidPitch);
     sl.addEventListener('change', function () { state.kidPitch = parseFloat(sl.value); save(); kidSay('Hi! My name is ' + BUDDY + '. Let\'s read together!'); });
     // left = older (lower pitch), right = younger (higher)
     pr.appendChild(sl);
@@ -176,6 +178,14 @@ window.Stories = (function () {
     var dots = el('span', 'bd-dots');
     s.pages.forEach(function (_, i) { dots.appendChild(el('i', i === R.page ? 'on' : (i < R.page ? 'past' : ''))); });
     head.appendChild(dots);
+    var snd = el('button', 'icon-btn', '🔊'); snd.setAttribute('aria-label', 'Sound check');
+    snd.addEventListener('click', function () {
+      // inside the tap: reset the speech engine and the audio, then a test line
+      stopListening(); if (R) selfActionsIf();
+      Voice.repair();
+      if (R && R.mode === 'buddy') kidSay('Can you hear me? I am ' + BUDDY + '.'); else Voice.say('Can you hear me?');
+    });
+    head.appendChild(snd);
     body.appendChild(head);
 
     var card = el('div', 'st-page' + (R.mode === 'buddy' ? ' buddy' : ''));
@@ -198,6 +208,7 @@ window.Stories = (function () {
     if (R.mode === 'self') selfStart(); else buddyStart();
   }
 
+  function selfActionsIf() { if (R && R.mode === 'self') selfActions(); }
   function setStatus(html) { if (R && R.status) R.status.innerHTML = html; }
   function cls(i, c, on) { if (R.spans[i]) R.spans[i].classList.toggle(c, on !== false); }
 
@@ -268,12 +279,22 @@ window.Stories = (function () {
     if (!R.done) acts.push({ em: '👍', label: 'I read it', cls: Voice.canListen() ? 'ghost compact' : '', fn: function () { pageRead(true); } });
     App.setActions(acts);
   }
+  /* An iPad will not play speech clearly while the microphone is open
+     (it turns the speaker down or off), so the microphone pauses for
+     anything the app says and comes back afterwards. */
+  function sayOverMic(text, opts) {
+    var was = R && R.listening, gen = R && R.gen;
+    if (was) stopListening();
+    Voice.stop();
+    return Voice.pause(was ? 450 : 0)
+      .then(function () { return Voice.say(text, opts); })
+      .then(function () { if (was && alive(gen) && !R.done) startListening(); });
+  }
   function helpWord(i) {
     var t = R.built.tokens[i];
-    Voice.stop();
     cls(i, 'helped');
     if (R.helped.indexOf(t.key) === -1) R.helped.push(t.key);
-    Voice.say(t.disp.replace(/[^A-Za-z']/g, ''), { rate: .72 });
+    sayOverMic(t.disp.replace(/[^A-Za-z']/g, ''), { rate: .72 });
     Progress.logEvent({ t: Date.now(), dayId: 'stories', itemId: 'story-help-' + t.key, station: 'stories', domain: 'story-help', correct: false, attempt: 1, ms: 0, flags: [], word: t.key });
   }
 
@@ -285,6 +306,8 @@ window.Stories = (function () {
     if (!SR || !R || R.done) return;
     Voice.stop();
     R.listening = true; R.heardText = ''; R.finals = '';
+    // a fresh listen (after a pause for a spoken word) carries on from the furthest word already heard
+    R.alignFrom = Object.keys(R.heard).reduce(function (m, k) { return Math.max(m, +k + 1); }, 0);
     var gen = R.gen;
     selfActions();
     setStatus('🎤 <b>I\'m listening…</b> read with your finger under the words.');
@@ -322,7 +345,7 @@ window.Stories = (function () {
   function align(transcript) {
     if (!R || R.done) return;
     var heard = Voice.norm(transcript).split(' ').filter(Boolean).map(function (h) { return NUMWORDS[h] || h; });
-    var toks = R.built.tokens, p = 0, lit = {};
+    var toks = R.built.tokens, p = R.alignFrom || 0, lit = {};
     heard.forEach(function (h) {
       for (var j = p; j < Math.min(toks.length, p + 4); j++) {
         var k = toks[j].key.replace(/'/g, '');
@@ -345,13 +368,13 @@ window.Stories = (function () {
     App.burst(8);
     var praise = SELF.great[Math.floor(Math.random() * SELF.great.length)];
     setStatus('🎉 <b>' + praise + '</b>' + (byButton ? '' : ' You read ' + n + ' of ' + toks.length + ' words.'));
-    Voice.say(praise);
+    Voice.pause(450).then(function () { Voice.say(praise); });     // after the microphone has let go of the speaker
     selfActions();
   }
 
   /* ======================== 👂 READ TO ME ======================== */
   function kidSay(text, extra) {
-    return Voice.say(text, Object.assign({ kind: 'kid', pitch: state.kidPitch, rate: state.kidRate, prefer: KID_VOICES }, extra || {}));
+    return Voice.say(text, Object.assign({ kind: 'kid', pitch: state.kidPitch, rate: state.kidRate, retryPlain: true }, extra || {}));
   }
   function buddyActions() {
     var last = R.page === R.story.pages.length - 1, acts = [{ em: '⬅️', label: 'Back', cls: 'ghost compact', fn: goBack },

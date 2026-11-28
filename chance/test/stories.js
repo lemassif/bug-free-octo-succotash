@@ -57,7 +57,9 @@ function check(name, ok, detail) {
       getVoices: () => [{ name: 'Samantha', lang: 'en-US' }, { name: 'Nicky', lang: 'en-US' }],
       cancel() { fake.q = []; }, pause() {}, resume() {},
       speak(u) {
-        window.__spoken.push({ text: u.text, pitch: u.pitch, voice: u.voice && u.voice.name });
+        // window.__deadPitched: a voice the iPad lists but has not downloaded: pitched lines never start
+        if (window.__deadPitched && u.pitch > 1.3) { window.__dropped = (window.__dropped || 0) + 1; return; }
+        window.__spoken.push({ text: u.text, pitch: u.pitch, voice: u.voice && u.voice.name, micOn: !!(window.__rec && !window.__rec.dead) });
         const words = []; const re = /\S+/g; let m; while ((m = re.exec(u.text))) words.push(m.index);
         setTimeout(() => { u.onstart && u.onstart(); words.forEach((ci, k) => setTimeout(() => u.onboundary && u.onboundary({ name: 'word', charIndex: ci }), 30 + k * 150)); setTimeout(() => u.onend && u.onend(), 60 + words.length * 150); }, 5);
       }
@@ -108,6 +110,13 @@ function check(name, ok, detail) {
   await page.evaluate(() => { window.__spoken = []; });
   await page.mouse.click(w5.x, w5.y); await wait(200);
   check('a tapped word is read to him', await page.evaluate((k) => window.__spoken.some(s => s.text.toLowerCase() === k), w5.key), w5.key);
+  // tapped while the microphone is listening: the mic pauses, the word is said, the mic comes back
+  await action('Read'); await wait(100);
+  const w7 = await page.evaluate(() => { const r = Stories._R().spans[7].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, key: Stories._R().built.tokens[7].key }; });
+  await page.evaluate(() => { window.__spoken = []; });
+  await page.mouse.click(w7.x, w7.y);
+  check('the microphone pauses so the word can be heard', await until((k) => window.__spoken.some(s => s.text.toLowerCase() === k && !s.micOn), w7.key, 3000), w7.key);
+  check('and comes back on afterwards', await until(() => Stories._R().listening === true && !window.__rec.dead, null, 3000));
   check('and noted as a word he asked for', await page.evaluate(() => Stories._R().spans[5].classList.contains('helped') && Progress.data.log.some(e => e.domain === 'story-help')));
   // read the last two pages, then finish for a star
   for (let i = 0; i < 3; i++) {
@@ -164,6 +173,11 @@ function check(name, ok, detail) {
   check('two words a page, then the next page', await until(() => Stories._R().done && [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page')), null, 4000));
   const finds = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-find'));
   check('the "show me" answers are logged', finds.length >= 2 && finds[0].correct === false && finds.some(e => e.correct), finds.map(e => e.word + ':' + e.correct).join(' '));
+
+  console.log('A VOICE THAT PLAYS NOTHING');
+  await page.evaluate(() => { Stories.stop(); window.__spoken = []; window.__deadPitched = true; Stories.open('frog', 'buddy'); });
+  check('a line that never starts is said again in the plain voice', await until(() => window.__dropped > 0 && window.__spoken.some(s => s.text.includes('My name is Riley') && s.pitch < 1.3), null, 6000));
+  await page.evaluate(() => { window.__deadPitched = false; Stories.stop(); });
 
   console.log('REPORT AND BOOTH');
   await page.evaluate(() => { Stories.stop(); App.go('grownup'); }); await wait(150);
