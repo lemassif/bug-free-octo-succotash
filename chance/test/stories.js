@@ -82,6 +82,15 @@ function check(name, ok, detail) {
   await page.click('[data-go="stories"]'); await wait(150);
   check('twelve story cards, each with both modes', await page.evaluate(() => document.querySelectorAll('.st-card').length === 12 && document.querySelectorAll('.st-mode.self').length === 12 && document.querySelectorAll('.st-mode.buddy').length === 12));
 
+  console.log('SOUND CHECK');
+  check('the library has the three sound tests and the version', await page.evaluate(() => { const t = document.querySelector('.st-sound').textContent; return t.includes('Regular voice') && t.includes('Riley') && t.includes('A beep') && t.includes('App version'); }));
+  await page.evaluate(() => { window.__spoken = []; [...document.querySelectorAll('.st-sound button')][0].click(); });
+  check('test 1 speaks in the regular voice', await until(() => window.__spoken.some(s => s.text.startsWith('Test one') && s.pitch < 1.3), null, 3000));
+  await page.evaluate(() => [...document.querySelectorAll('.st-sound button')][1].click());
+  check('test 2 speaks in Riley\'s voice', await until(() => window.__spoken.some(s => s.text.startsWith('Test two') && s.pitch >= 1.3), null, 3000));
+  await page.evaluate(() => [...document.querySelectorAll('.st-sound button')][2].click());
+  check('test 3 beeps and reports back', await until(() => document.querySelector('.st-sound-out').textContent.includes('Test 3 finished'), null, 4000));
+
   console.log('📖 I READ IT');
   await page.click('.st-card .st-mode.self'); await wait(200);
   const n0 = await page.evaluate(() => Stories._R().built.tokens.length);

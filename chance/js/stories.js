@@ -129,6 +129,7 @@ window.Stories = (function () {
     body.appendChild(grid);
 
     // grown-ups: the reading buddy's voice
+    body.appendChild(soundCheck());
     body.appendChild(el('div', 'week-title', 'GROWN-UPS'));
     body.appendChild(el('p', 'rk-note', 'The reading buddy\'s voice: the iPad has no real child voice, so ' + BUDDY + ' is the device\'s lightest voice pitched up ' +
       'to sound about 7 to 10. Slide to make it younger or older. For a real child\'s voice, have a child record the lines in the recording booth; ' +
@@ -151,6 +152,52 @@ window.Stories = (function () {
       body.appendChild(el('p', 'rk-note', '🎙️ ' + have + ' of ' + lines.length + ' reading-buddy lines are recorded.'));
     }
   }
+
+  /* ========================= SOUND CHECK =========================
+     Three separate tests, because each one fails for a different
+     reason: the regular voice (speech engine), Riley's voice (the
+     same engine, pitched up), and a beep (ordinary sound, no speech
+     engine at all). Which ones make a sound says what is wrong. */
+  function soundCheck() {
+    var wrap = el('div', 'st-sound');
+    wrap.appendChild(el('b', null, '🔈 Can\'t hear the stories? Try these three tests'));
+    var ver = window.Updater ? Updater.current().version : '?';
+    var out = el('div', 'st-sound-out', 'App version ' + ver + '. Turn the volume up, then tap each test.');
+    var row = el('div', 'row');
+    function report(name) {
+      var d = Voice.diagnose();
+      out.textContent = name + ' finished. App version ' + ver + ' · voice: ' + d.voice + ' · voices on this iPad: ' + d.voices +
+        (d.paused ? ' · the voice was paused' : '') + (d.stalls ? ' · the voice engine is stuck' : '') +
+        (d.plainRetries ? ' · Riley lines re-said plainly: ' + d.plainRetries : '') + (micUsed ? ' · the microphone was used' : '') + '.';
+    }
+    row.appendChild(App.ui.btn('1️⃣', 'Regular voice', function () {
+      stopListening(); Voice.repair(); out.textContent = 'Test 1 playing…';
+      Voice.say('Test one. This is the regular voice.').then(function () { report('Test 1'); });
+    }));
+    row.appendChild(App.ui.btn('2️⃣', 'Riley\'s voice', function () {
+      stopListening(); Voice.repair(); out.textContent = 'Test 2 playing…';
+      kidSay('Test two. Hi, I am ' + BUDDY + '.').then(function () { report('Test 2'); });
+    }));
+    row.appendChild(App.ui.btn('3️⃣', 'A beep', function () {
+      out.textContent = 'Test 3: three beeps…';
+      try {
+        var A = new (window.AudioContext || window.webkitAudioContext)(), t = A.currentTime;
+        [0, .35, .7].forEach(function (d) {
+          var o = A.createOscillator(), g = A.createGain();
+          o.frequency.value = 660; g.gain.setValueAtTime(.4, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + .25);
+          o.connect(g); g.connect(A.destination); o.start(t + d); o.stop(t + d + .3);
+        });
+        setTimeout(function () { report('Test 3'); try { A.close(); } catch (e) {} }, 1300);
+      } catch (e) { out.textContent = 'Test 3: this browser cannot play a beep.'; }
+    }));
+    wrap.appendChild(row);
+    wrap.appendChild(out);
+    wrap.appendChild(el('p', 'rk-note', 'Nothing from tests 1 and 2 but you hear the beep: the iPad is in silent mode (swipe down from the top-right corner ' +
+      'and tap the bell), because the voice obeys silent mode even when other sounds play. Nothing at all: the volume is down or the sound is going ' +
+      'to Bluetooth headphones. Silence only after reading with the microphone: swipe the app away and reopen it.'));
+    return wrap;
+  }
+  var micUsed = false;
 
   /* ============================ A PAGE ============================ */
   function open(id, mode) {
@@ -275,7 +322,7 @@ window.Stories = (function () {
   function selfActions() {
     var last = R.page === R.story.pages.length - 1, acts = [{ em: '⬅️', label: 'Back', cls: 'ghost compact', fn: goBack }];
     if (R.done) acts.push(last ? { em: '⭐', label: 'Finish', fn: finishStory } : { em: '➡️', label: 'Next page', fn: nextPage });
-    else if (Voice.canListen()) acts.push(R.listening ? { em: '⏹', label: 'Stop', cls: 'ghost', fn: function () { stopListening(); selfActions(); } } : { em: '🎤', label: 'Read', fn: startListening });
+    else if (Voice.canListen()) acts.push(R.listening ? { em: '⏹', label: 'Stop', cls: 'ghost', fn: function () { stopListening(); Voice.repair(); selfActions(); } } : { em: '🎤', label: 'Read', fn: startListening });
     if (!R.done) acts.push({ em: '👍', label: 'I read it', cls: Voice.canListen() ? 'ghost compact' : '', fn: function () { pageRead(true); } });
     App.setActions(acts);
   }
@@ -285,7 +332,7 @@ window.Stories = (function () {
   function sayOverMic(text, opts) {
     var was = R && R.listening, gen = R && R.gen;
     if (was) stopListening();
-    Voice.stop();
+    Voice.repair();          // still inside his tap: iOS lets the speech engine wake up again
     return Voice.pause(was ? 450 : 0)
       .then(function () { return Voice.say(text, opts); })
       .then(function () { if (was && alive(gen) && !R.done) startListening(); });
@@ -305,7 +352,7 @@ window.Stories = (function () {
   function startListening() {
     if (!SR || !R || R.done) return;
     Voice.stop();
-    R.listening = true; R.heardText = ''; R.finals = '';
+    R.listening = true; R.heardText = ''; R.finals = ''; R.restarts = 0; micUsed = true;
     // a fresh listen (after a pause for a spoken word) carries on from the furthest word already heard
     R.alignFrom = Object.keys(R.heard).reduce(function (m, k) { return Math.max(m, +k + 1); }, 0);
     var gen = R.gen;
@@ -330,7 +377,12 @@ window.Stories = (function () {
           setStatus('The microphone is off. Read it out loud, then tap <b>👍 I read it</b>.'); selfActions();
         }
       };
-      rec.onend = function () { if (R && R.gen === gen && R.listening && !R.done) setTimeout(begin, 120); };
+      // iOS stops after a pause in speech: start again, but not forever (an open microphone mutes the speaker)
+      rec.onend = function () {
+        if (!(R && R.gen === gen && R.listening && !R.done)) return;
+        if (++R.restarts > 12) { stopListening(); setStatus('🎤 The microphone stopped. Tap <b>🎤 Read</b> to keep going, or <b>👍 I read it</b>.'); selfActions(); return; }
+        setTimeout(begin, 120);
+      };
       try { rec.start(); } catch (e) { /* already started */ }
     };
     begin();
