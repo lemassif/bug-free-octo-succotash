@@ -110,6 +110,11 @@ function check(name, ok, detail) {
 
   console.log('ONE VOICE: ZOE');
   check('no Riley or Bubbles to pick: speed only', await page.evaluate(() => document.querySelectorAll('.st-pick [data-voice]').length === 0 && document.querySelectorAll('.st-pick [data-speed]').length === 4 && !/Riley|Bubbles/.test(document.getElementById('storiesBody').textContent)));
+  await page.evaluate(() => { window.__voices = [{ name: 'Bubbles', lang: 'en-US' }, { name: 'Bells', lang: 'en-US' }, { name: 'Zarvox', lang: 'en-US' }, { name: 'Samantha', lang: 'en-US' }, { name: 'Good News', lang: 'en-US' }]; });
+  check('the joke voices (Bubbles, Bells…) are never listed or picked: only Samantha', await page.evaluate(() => { const l = Voice.listVoices().map(v => v.name); return l.length === 1 && l[0] === 'Samantha' && Voice.currentVoiceName() === 'Samantha'; }), await page.evaluate(() => Voice.listVoices().map(v => v.name).join(',')));
+  await page.evaluate(() => { Voice.update({ voiceName: 'Bubbles' }); });
+  check('even one pinned before', await page.evaluate(() => Voice.currentVoiceName() === 'Samantha'));
+  await page.evaluate(() => { Voice.update({ voiceName: null }); });
   check('Slow is picked to start', await page.evaluate(() => document.querySelector('[data-speed="slow"]').classList.contains('on')));
   await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Zoe', lang: 'en-US', voiceURI: 'com.apple.voice.compact.en-US.Zoe' }, { name: 'Zoe (Enhanced)', lang: 'en-US' }, { name: 'Zoe (Premium)', lang: 'en-US' }, { name: 'Nicky', lang: 'en-US' }]; Voice.listVoices(); });
   check('the app picks Zoe (Premium) when the iPad has it', await page.evaluate(() => Voice.currentVoiceName() === 'Zoe (Premium)'), await page.evaluate(() => Voice.currentVoiceName()));

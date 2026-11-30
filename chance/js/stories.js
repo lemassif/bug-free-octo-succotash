@@ -152,7 +152,7 @@ window.Stories = (function () {
     body.appendChild(soundCheck());
     body.appendChild(el('div', 'week-title', 'GROWN-UPS'));
     body.appendChild(el('p', 'rk-note', 'The stories are read in the same voice as the rest of the app: ' + Voice.currentVoiceName() +
-      (/^Zoe/.test(Voice.currentVoiceName()) ? '.' : '. (Zoe is not available to the app on this iPad yet: in Settings, search "Voices", then English, download Zoe (Premium), and close and reopen the app.)') +
+      (/^Zoe/.test(Voice.currentVoiceName()) ? '.' : '. (The iPad does not offer Zoe to this app: iPads keep downloaded voices like Zoe for Apple\'s own apps and give a home-screen app only their basic voices.)') +
       ' For a real child\'s voice, have a child record the lines in the recording booth; recorded lines always play instead of the computer voice.'));
     var g = el('div', 'row');
     g.appendChild(App.ui.btn('👂', 'Hear the voice', function () { Voice.stop(); kidSay(KID.hello); }));

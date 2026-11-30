@@ -531,9 +531,11 @@ Accessibility result (on recent iOS it may sit under Read & Speak, Spoken
 Content or VoiceOver), then **English → Zoe** and download *Zoe (Premium)*.
 Close and reopen the app. Updating to 1.13.0 clears any voice pinned before and
 the old raised pitch, so Automatic picks Zoe; a voice chosen under Grown-Ups →
-Settings after that is kept. Some versions of iOS do not let web apps use
-downloaded Premium voices; if Grown-Ups still names another voice after a
-restart, that is why, and the app uses the best voice it is given.
+Settings after that is kept. In practice an iPad gives a home-screen app only
+its basic voices (Samantha) plus Apple's joke voices, and keeps downloaded
+voices like Zoe for Apple's own apps, so on Chance's iPad the app reads in
+Samantha. From 1.13.1 the joke voices (Bubbles, Bells, Zarvox and the rest) are
+never listed or picked.
 
 ---
 
