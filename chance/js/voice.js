@@ -29,9 +29,11 @@ window.Voice = (function () {
   var queueTail = Promise.resolve();
 
   /* Soft, warm, female, in rough order of preference. First list is
-     Apple (iPad / Mac), then Google, then Microsoft. */
+     Apple (iPad / Mac), then Google, then Microsoft. Zoe comes first:
+     Papa picked the iPad's Zoe (Premium) voice to read everything.
+     The Premium download is preferred over Enhanced over the plain one. */
   var PREFERRED = [
-    'Samantha', 'Ava', 'Allison', 'Susan', 'Nicky', 'Karen', 'Moira',
+    'Zoe', 'Samantha', 'Ava', 'Allison', 'Susan', 'Nicky', 'Karen', 'Moira',
     'Tessa', 'Fiona', 'Serena', 'Victoria', 'Kate',
     'Google UK English Female', 'Google US English',
     'Microsoft Aria', 'Microsoft Jenny', 'Microsoft Zira', 'Microsoft Michelle'
@@ -39,7 +41,7 @@ window.Voice = (function () {
 
   var settings = {
     rate: 0.82,   // slower than default; he is 7 and decoding as he listens
-    pitch: 1.12,  // a touch higher reads as gentler
+    pitch: 1,     // Zoe's own pitch: a Premium voice sounds wrong pushed higher
     volume: 1,
     voiceName: null // grown-ups can pin a specific voice in settings
   };
@@ -49,6 +51,15 @@ window.Voice = (function () {
       var raw = localStorage.getItem('chance.voice');
       if (raw) Object.assign(settings, JSON.parse(raw));
     } catch (e) {}
+    /* Once, on 1.13.0: Zoe reads everything. Drop the old raised pitch
+       and any voice pinned before, so Automatic picks Zoe. A voice a
+       grown-up pins after this is kept. */
+    if (!settings.zoe1) {
+      settings.pitch = 1;
+      if (settings.voiceName && settings.voiceName.indexOf('Zoe') !== 0) settings.voiceName = null;
+      settings.zoe1 = true;
+      saveSettings();
+    }
   }
   function saveSettings() {
     try { localStorage.setItem('chance.voice', JSON.stringify(settings)); } catch (e) {}
@@ -60,6 +71,9 @@ window.Voice = (function () {
     var s = idx === -1 ? 500 : idx;
     if (!/^en/i.test(v.lang || '')) s += 1000;          // English only
     if (/compact|eloquence/i.test(n)) s += 60;          // the tinny fallback voices
+    var id = n + ' ' + (v.voiceURI || '');
+    if (/premium/i.test(id)) s -= .5;                    // the best download of a voice first
+    else if (/enhanced/i.test(id)) s -= .25;
     if (/\b(male|Daniel|Alex|Fred|Aaron|Arthur|Oliver|Rishi|Tom|Guy)\b/i.test(n)) s += 400;
     return s;
   }
@@ -82,6 +96,7 @@ window.Voice = (function () {
     if ('onvoiceschanged' in synth) synth.onvoiceschanged = resolveVoice;
   }
   loadSettings();
+  resolveVoice();
 
   /* ---------------------------------------------------------------
      KEEPING THE SOUND ALIVE ON AN iPAD

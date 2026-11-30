@@ -12,9 +12,8 @@
                      on a word? A quick tap on it reads it to him.
                      Then: "Can you show me the word ___?"
 
-   👂 Read to me     A reading buddy, a child's voice (age 7 to 10),
-                     reads the page while each word lights up as it
-                     is said. Chance follows along with his finger,
+   👂 Read to me     The app reads the page in the iPad's Zoe voice
+                     while each word lights up as it is said. Chance follows along with his finger,
                      and the app checks his finger keeps up. Then the
                      buddy tests him: "Can you show me the word
                      'sled'?" and he taps it.
@@ -24,36 +23,21 @@
    story, three questions about what happened (who, what, why), with
    the same owl coaching and tagged wrong answers as the course.
 
-   Two reading buddies to pick from at the top of Story Time: Riley
-   (the app's voice pitched up to sound 7 to 10) or Bubbles (Apple's
-   fun "Bubbles" voice). Four speeds, down to one word at a time,
-   where each next word waits for his finger to catch up. For a real
-   child's voice, a child can record every line in the recording
-   booth (Grown-ups -> Use your own voice -> 📚 Story Time: a kid's
-   voice); recorded lines always play instead of the computer.
+   Everything is read in the same voice as the rest of the app (Zoe,
+   when the iPad has it). Four speeds, down to one word at a time,
+   where each next word waits for his finger to catch up. A real
+   child's voice can still be recorded in the booth (Grown-ups -> Use
+   your own voice -> 📚 Story Time: a kid's voice); recorded lines
+   always play instead of the computer.
    ============================================================ */
 
 window.Stories = (function () {
 
   var KEY = 'chance.stories.v1';
-  var state = { kidPitch: 1.5, voice: 'bubbles', speed: 'slow' };
+  var state = { speed: 'slow' };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-  state.kidPitch = Math.min(1.8, Math.max(1.1, +state.kidPitch || 1.5));
+  delete state.voice; delete state.kidPitch;      // Riley and Bubbles are gone (1.13.0)
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
-
-  /* Two reading buddies:
-     Riley    the app's own voice pitched up to sound like a child.
-     Bubbles  Apple's "Bubbles" voice (one of the fun novelty voices on
-              an iPad), at its own pitch. If this iPad does not have it,
-              Riley reads instead, and a line that never starts is
-              re-said in the plain voice (retryPlain), so nothing is lost. */
-  function bubblesVoice() {
-    var vs = [];
-    try { vs = (window.speechSynthesis && speechSynthesis.getVoices()) || []; } catch (e) {}
-    return vs.filter(function (v) { return v.name.indexOf('Bubbles') === 0; })[0] || null;
-  }
-  function useBubbles() { return state.voice === 'bubbles' && !!bubblesVoice(); }
-  function buddy() { return useBubbles() ? 'Bubbles' : 'Riley'; }
 
   /* How fast the buddy reads, so his finger can keep up. "One word at
      a time" says each word by itself and waits for his finger to get
@@ -66,10 +50,9 @@ window.Stories = (function () {
   ];
   function speed() { return SPEEDS.filter(function (s) { return s.id === state.speed; })[0] || SPEEDS[1]; }
   if (!SPEEDS.some(function (s) { return s.id === state.speed; })) state.speed = 'slow';
-  if (state.voice !== 'riley' && state.voice !== 'bubbles') state.voice = 'bubbles';
 
   var KID = {
-    hello: 'Hi! My name is {buddy}. I love stories! Let\'s read together.',
+    hello: 'Hi! I love stories! Let\'s read together.',
     finger: 'Put your finger under the first word, and follow along with me.',
     ready: 'Ready? Here we go!',
     keepUp: 'Keep your finger on the words with me!',
@@ -138,10 +121,10 @@ window.Stories = (function () {
     ban.appendChild(el('div', 'st-banner-em', '📚'));
     var t = el('div');
     t.appendChild(el('h3', null, 'Story Time'));
-    t.appendChild(el('p', null, 'Read a story out loud with your finger under the words, or follow along while ' + buddy() + ' reads to you.'));
+    t.appendChild(el('p', null, 'Read a story out loud with your finger under the words, or follow along while it is read to you.'));
     ban.appendChild(t);
     body.appendChild(ban);
-    body.appendChild(buddyPicker(function () { render(body); }, true));
+    body.appendChild(speedPicker(function () { render(body); }, true));
 
     var grid = el('div', 'st-grid');
     stories().forEach(function (s) {
@@ -168,36 +151,26 @@ window.Stories = (function () {
     // grown-ups: the reading buddy's voice
     body.appendChild(soundCheck());
     body.appendChild(el('div', 'week-title', 'GROWN-UPS'));
-    body.appendChild(el('p', 'rk-note', 'Riley\'s voice: the iPad has no real child voice, so Riley is the app\'s voice pitched up ' +
-      'to sound about 7 to 10. Slide to make Riley younger or older (Bubbles keeps its own voice). For a real child\'s voice, have a child record the lines in the recording booth; ' +
-      'recorded lines always play instead of the computer voice.'));
-    var pr = el('label', 'st-pitch');
-    pr.appendChild(el('span', null, '🧑 Older'));
-    var sl = document.createElement('input');
-    sl.type = 'range'; sl.min = '1.1'; sl.max = '1.8'; sl.step = '0.05'; sl.value = String(state.kidPitch);
-    sl.addEventListener('change', function () { state.kidPitch = parseFloat(sl.value); save(); Voice.stop(); kidSay('Hi! My name is Riley. Let\'s read together!', { as: 'riley' }); });
-    // left = older (lower pitch), right = younger (higher)
-    pr.appendChild(sl);
-    pr.appendChild(el('span', null, '🧒 Younger'));
-    body.appendChild(pr);
+    body.appendChild(el('p', 'rk-note', 'The stories are read in the same voice as the rest of the app: ' + Voice.currentVoiceName() +
+      (/^Zoe/.test(Voice.currentVoiceName()) ? '.' : '. (Zoe is not available to the app on this iPad yet: in Settings, search "Voices", then English, download Zoe (Premium), and close and reopen the app.)') +
+      ' For a real child\'s voice, have a child record the lines in the recording booth; recorded lines always play instead of the computer voice.'));
     var g = el('div', 'row');
-    g.appendChild(App.ui.btn('👂', 'Hear ' + buddy(), function () { Voice.stop(); kidSay(KID.hello); }));
+    g.appendChild(App.ui.btn('👂', 'Hear the voice', function () { Voice.stop(); kidSay(KID.hello); }));
     g.appendChild(App.ui.btn('🎙️', 'Record a kid\'s voice', function () { App.go('studio', { group: 'stories' }); }));
     body.appendChild(g);
     if (window.Recordings) {
       var lines = voiceLines(), have = lines.filter(function (l) { return Recordings.has(l.text, l.kind); }).length;
-      body.appendChild(el('p', 'rk-note', '🎙️ ' + have + ' of ' + lines.length + ' reading-buddy lines are recorded.'));
+      body.appendChild(el('p', 'rk-note', '🎙️ ' + have + ' of ' + lines.length + ' story lines are recorded.'));
     }
   }
 
   /* ========================= SOUND CHECK =========================
-     Three separate tests, because each one fails for a different
-     reason: the regular voice (speech engine), Riley's voice (the
-     same engine, pitched up), and a beep (ordinary sound, no speech
-     engine at all). Which ones make a sound says what is wrong. */
+     Two separate tests, because each one fails for a different
+     reason: the voice (speech engine), and a beep (ordinary sound, no
+     speech engine at all). Which one makes a sound says what is wrong. */
   function soundCheck() {
     var wrap = el('div', 'st-sound');
-    wrap.appendChild(el('b', null, '🔈 Can\'t hear the stories? Try these three tests'));
+    wrap.appendChild(el('b', null, '🔈 Can\'t hear the stories? Try these two tests'));
     var ver = window.Updater ? Updater.current().version : '?';
     var out = el('div', 'st-sound-out', 'App version ' + ver + '. Turn the volume up, then tap each test.');
     var row = el('div', 'row');
@@ -205,18 +178,14 @@ window.Stories = (function () {
       var d = Voice.diagnose();
       out.textContent = name + ' finished. App version ' + ver + ' · voice: ' + d.voice + ' · voices on this iPad: ' + d.voices +
         (d.paused ? ' · the voice was paused' : '') + (d.stalls ? ' · the voice engine is stuck' : '') +
-        (d.plainRetries ? ' · Riley lines re-said plainly: ' + d.plainRetries : '') + (micUsed ? ' · the microphone was used' : '') + '.';
+        (micUsed ? ' · the microphone was used' : '') + '.';
     }
     row.appendChild(App.ui.btn('1️⃣', 'Regular voice', function () {
       stopListening(); Voice.repair(); out.textContent = 'Test 1 playing…';
       Voice.say('Test one. This is the regular voice.').then(function () { report('Test 1'); });
     }));
-    row.appendChild(App.ui.btn('2️⃣', buddy() + '\'s voice', function () {
-      stopListening(); Voice.repair(); out.textContent = 'Test 2 playing…';
-      kidSay('Test two. Hi, I am {buddy}.').then(function () { report('Test 2'); });
-    }));
-    row.appendChild(App.ui.btn('3️⃣', 'A beep', function () {
-      out.textContent = 'Test 3: three beeps…';
+    row.appendChild(App.ui.btn('2️⃣', 'A beep', function () {
+      out.textContent = 'Test 2: three beeps…';
       try {
         var A = new (window.AudioContext || window.webkitAudioContext)(), t = A.currentTime;
         [0, .35, .7].forEach(function (d) {
@@ -224,12 +193,12 @@ window.Stories = (function () {
           o.frequency.value = 660; g.gain.setValueAtTime(.4, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + .25);
           o.connect(g); g.connect(A.destination); o.start(t + d); o.stop(t + d + .3);
         });
-        setTimeout(function () { report('Test 3'); try { A.close(); } catch (e) {} }, 1300);
-      } catch (e) { out.textContent = 'Test 3: this browser cannot play a beep.'; }
+        setTimeout(function () { report('Test 2'); try { A.close(); } catch (e) {} }, 1300);
+      } catch (e) { out.textContent = 'Test 2: this browser cannot play a beep.'; }
     }));
     wrap.appendChild(row);
     wrap.appendChild(out);
-    wrap.appendChild(el('p', 'rk-note', 'Nothing from tests 1 and 2 but you hear the beep: the iPad is in silent mode (swipe down from the top-right corner ' +
+    wrap.appendChild(el('p', 'rk-note', 'Nothing from test 1 but you hear the beep: the iPad is in silent mode (swipe down from the top-right corner ' +
       'and tap the bell), because the voice obeys silent mode even when other sounds play. Nothing at all: the volume is down or the sound is going ' +
       'to Bluetooth headphones. Silence only after reading with the microphone: swipe the app away and reopen it.'));
     return wrap;
@@ -259,7 +228,7 @@ window.Stories = (function () {
     var back = el('button', 'icon-btn', '📚'); back.setAttribute('aria-label', 'All the stories');
     back.addEventListener('click', function () { stopAll(); render(body); });
     head.appendChild(back);
-    head.appendChild(el('span', 'bd-head-title', s.em + ' ' + s.title + (R.mode === 'buddy' ? ' · 👂 with ' + buddy() : ' · 📖 I read it')));
+    head.appendChild(el('span', 'bd-head-title', s.em + ' ' + s.title + (R.mode === 'buddy' ? ' · 👂 Read to me' : ' · 📖 I read it')));
     var dots = el('span', 'bd-dots');
     s.pages.forEach(function (_, i) { dots.appendChild(el('i', i === R.page ? 'on' : (i < R.page ? 'past' : ''))); });
     head.appendChild(dots);
@@ -268,7 +237,7 @@ window.Stories = (function () {
       // inside the tap: reset the speech engine and the audio, then a test line
       stopListening(); if (R) selfActionsIf();
       Voice.repair();
-      if (R && R.mode === 'buddy') kidSay('Can you hear me? I am {buddy}.'); else Voice.say('Can you hear me?');
+      Voice.say('Can you hear me?');
     });
     head.appendChild(snd);
     body.appendChild(head);
@@ -286,7 +255,7 @@ window.Stories = (function () {
     card.appendChild(txt);
     R.status = el('div', 'st-status');
     card.appendChild(R.status);
-    if (R.mode === 'buddy') card.appendChild(buddyPicker(function () { showPage(); }, false));
+    if (R.mode === 'buddy') card.appendChild(speedPicker(function () { showPage(); }, false));
     body.appendChild(card);
     R.textEl = txt;
     wireFinger(txt);
@@ -491,41 +460,19 @@ window.Stories = (function () {
   }
 
   /* ======================== 👂 READ TO ME ======================== */
-  /* The buddy talking. extra.as forces 'riley' or 'bubbles' (for a
-     sample); extra.rate overrides the speed. Story text is read at the
-     chosen speed; the buddy's chatter never drops below 0.68, so "Can
-     you show me the word" does not drag. */
+  /* Read to me talking, in the app's own voice (Zoe) at the chosen
+     story speed. Story text is read at the chosen speed; the chatter
+     never drops below 0.68, so "Can you show me the word" does not
+     drag. kind 'kid' plays a child's recording of the line if one has
+     been made in the booth. */
   function kidSay(text, extra) {
-    extra = Object.assign({}, extra || {});
-    var who = extra.as || (useBubbles() ? 'bubbles' : 'riley');
-    delete extra.as;
-    if (who === 'bubbles' && !bubblesVoice()) who = 'riley';
-    var o = { kind: 'kid', rate: Math.max(.68, speed().rate), retryPlain: true };
-    if (who === 'bubbles') { o.prefer = ['Bubbles']; o.pitch = 1; } else o.pitch = state.kidPitch;
-    return Voice.say(String(text).replace(/\{buddy\}/g, who === 'bubbles' ? 'Bubbles' : 'Riley'), Object.assign(o, extra));
+    return Voice.say(String(text), Object.assign({ kind: 'kid', rate: Math.max(.68, speed().rate) }, extra || {}));
   }
 
-  /* Who reads, and how fast. In the library a change plays a sample;
-     on a page it starts the page again in the new voice or speed. */
-  var picker = null;
-  function buddyPicker(onChange, sample) {
+  /* How fast. In the library a change plays a sample; on a page it
+     starts the page again at the new speed. */
+  function speedPicker(onChange, sample) {
     var w = el('div', 'st-pick');
-    picker = { el: w, onChange: onChange, sample: sample };
-    var r1 = el('div', 'st-pick-row');
-    r1.appendChild(el('b', null, 'Who reads:'));
-    [['riley', '🧒', 'Riley'], ['bubbles', '🫧', 'Bubbles']].forEach(function (v) {
-      var b = el('button', 'st-chip' + (state.voice === v[0] ? ' on' : ''), v[1] + ' ' + v[2]);
-      b.setAttribute('data-voice', v[0]);
-      b.addEventListener('click', function () {
-        state.voice = v[0]; save();
-        onChange();
-        if (!sample) return;
-        Voice.stop(); Voice.repair();
-        kidSay(v[0] === 'bubbles' && !bubblesVoice() ? 'Bubbles is not on this iPad yet, so I will read. I am Riley.' : 'Hi! I am {buddy}. I will read with you.', { as: v[0] });
-      });
-      r1.appendChild(b);
-    });
-    w.appendChild(r1);
     var r2 = el('div', 'st-pick-row');
     r2.appendChild(el('b', null, 'Speed:'));
     SPEEDS.forEach(function (s) {
@@ -543,23 +490,8 @@ window.Stories = (function () {
       r2.appendChild(b);
     });
     w.appendChild(r2);
-    if (state.voice === 'bubbles' && !bubblesVoice()) {
-      w.appendChild(el('p', 'rk-note st-pick-note', '🫧 Bubbles is not on this iPad yet, so Riley reads for now. To add Bubbles: Settings, Accessibility, ' +
-        'Spoken Content, Voices, English, then Bubbles (in the Novelty list). Then close this app and open it again.'));
-    }
     return w;
   }
-  // the iPad lists its voices a moment after the app opens: redraw the picker when they arrive
-  try {
-    if (window.speechSynthesis && speechSynthesis.addEventListener) {
-      speechSynthesis.addEventListener('voiceschanged', function () {
-        if (picker && picker.el.isConnected) {
-          var p = picker, fresh = buddyPicker(p.onChange, p.sample);
-          p.el.parentNode.replaceChild(fresh, p.el);
-        }
-      });
-    }
-  } catch (e) {}
   function buddyActions() {
     var last = R.page === R.story.pages.length - 1, acts = [{ em: '⬅️', label: 'Back', cls: 'ghost compact', fn: goBack },
       { em: '🔁', label: 'Read it again', cls: 'ghost compact', fn: function () { showPage(); } }];
@@ -719,7 +651,7 @@ window.Stories = (function () {
     }
     R.quiz = { word: w, tries: 0, t0: Date.now() };
     R.spans.forEach(function (s) { s.classList.remove('found', 'nope', 'show'); });
-    setStatus('🔍 ' + buddy() + ' says: <b>Show me the word “' + w + '”</b>');
+    setStatus('🔍 <b>Show me the word “' + w + '”</b>');
     talk(KID.showMe).then(function () { if (alive(gen) && R.quiz && R.quiz.word === w) return talk(w); });
   }
   function answer(i) {
@@ -830,7 +762,7 @@ window.Stories = (function () {
   function voiceLines() {
     var out = [];
     function add(t, note) { if (t && !out.some(function (x) { return x.text === t; })) out.push({ text: t, kind: 'kid', note: note }); }
-    Object.keys(KID).forEach(function (k) { add(KID[k].replace(/\{buddy\}/g, buddy()), 'Reading buddy'); });
+    Object.keys(KID).forEach(function (k) { add(KID[k], 'Read to me'); });
     stories().forEach(function (s) {
       s.pages.forEach(function (pg, i) { build(pg).sentences.forEach(function (snt) { add(snt.text, s.title + ', page ' + (i + 1)); }); });
     });
@@ -840,6 +772,6 @@ window.Stories = (function () {
   return {
     render: render, open: open, voiceLines: voiceLines, stop: stopAll, KID: KID,
     // for the tests
-    _R: function () { return R; }, _build: build, _align: function (t) { align(t); }, _state: state, _buddy: buddy
+    _R: function () { return R; }, _build: build, _align: function (t) { align(t); }, _state: state
   };
 })();
