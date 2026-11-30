@@ -41,7 +41,8 @@ window.Grownup = (function () {
     'rocket-spelling': 'Spelling Rocket: typing the spelling',
     'story-read': 'Story Time: reading a page aloud',
     'story-follow': 'Story Time: finger following along',
-    'story-find': 'Story Time: "show me the word"'
+    'story-find': 'Story Time: "show me the word"',
+    'story-comp': 'Story Time: understanding the story'
   };
 
   function render(body) {
@@ -177,9 +178,10 @@ window.Grownup = (function () {
     var stRead = log.filter(function (e) { return e.domain === 'story-read'; }),
         stFollow = log.filter(function (e) { return e.domain === 'story-follow'; }),
         stFind = log.filter(function (e) { return e.domain === 'story-find' && e.attempt === 1; }),
+        stComp = log.filter(function (e) { return e.domain === 'story-comp'; }),
         stHelp = {};
     log.forEach(function (e) { if (e.domain === 'story-help' && e.word) stHelp[e.word] = (stHelp[e.word] || 0) + 1; });
-    if (stRead.length || stFollow.length || stFind.length) {
+    if (stRead.length || stFollow.length || stFind.length || stComp.length) {
       body.appendChild(el('div', 'week-title', 'STORY TIME'));
       if (stRead.length) {
         var helpWords = Object.keys(stHelp).sort(function (a, b) { return stHelp[b] - stHelp[a]; });
@@ -189,7 +191,7 @@ window.Grownup = (function () {
       if (stFollow.length) {
         var avg = Math.round(stFollow.reduce(function (a, e) { return a + (e.pct || 0); }, 0) / stFollow.length);
         body.appendChild(item(avg >= 55 ? 'good' : 'watch', 'Following along with his finger: ' + avg + '%',
-          'How often his finger was on the word (or right next to it) as the reading buddy said it.'));
+          'How often his finger was on the word (or right next to it) as the words were read, by him or by the reading buddy.'));
       }
       if (stFind.length) {
         var okF = stFind.filter(function (e) { return e.correct; }).length;
@@ -197,6 +199,16 @@ window.Grownup = (function () {
           .filter(function (w, i, a) { return a.indexOf(w) === i; });
         body.appendChild(item(missF.length ? 'watch' : 'good', '"Show me the word": ' + okF + ' of ' + stFind.length + ' found first try',
           missF.length ? 'Missed: ' + missF.slice(0, 12).join(', ') : 'Found every word the first time.'));
+      }
+      if (stComp.length) {
+        var firstC = stComp.filter(function (e) { return e.attempt === 1; }),
+            okC = firstC.filter(function (e) { return e.correct; }).length, slips = {};
+        stComp.forEach(function (e) { if (!e.correct && e.tag) slips[e.tag] = (slips[e.tag] || 0) + 1; });
+        var topSlip = Object.keys(slips).sort(function (a, b) { return slips[b] - slips[a]; })[0];
+        var info = topSlip && Evaluate.tagInfo(topSlip);
+        body.appendChild(item(okC >= firstC.length * .7 ? 'good' : 'watch',
+          'Story questions: ' + okC + ' of ' + firstC.length + ' right on the first try',
+          info ? 'Most common slip: ' + info.label.charAt(0).toLowerCase() + info.label.slice(1) + '. ' + info.fix : 'He understood what he read.'));
       }
     }
 

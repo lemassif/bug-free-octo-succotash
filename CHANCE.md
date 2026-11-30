@@ -20,7 +20,7 @@ arcade menu.
 3. Tap **Share → Add to Home Screen**.
 
 He now has a real app icon (a ringed planet over a green hill) that launches
-fullscreen with no address bar and **works with no signal** — in the truck, at
+fullscreen with no address bar and **works with no signal** — in the car, at
 the creek, anywhere. All 60 days are cached on the first visit.
 
 One thing to do together the first time: tap **🔊 Test the voice** in the
@@ -217,17 +217,37 @@ the 60-day course — it is extra, not a substitute.
 Tap **📚 Story Time** on the home screen. Twelve short stories at a second-grade
 level, starring Chance (fishing with Papa, a soccer final, a snow day, a lost
 dog, a cardboard rocket, a wrestling match, pancakes for Mom, a frog, skiing, a
-wiggly tooth, Thanksgiving pie, tennis with Dad). Four pages each, and **every
-paragraph is four sentences or fewer**.
+wiggly tooth, Thanksgiving pie, hide and seek with his cousin Tater). Four pages
+each, and **every paragraph is four sentences or fewer**.
 
-Each story can be read two ways:
+Each story can be read two ways, and **both ways, every page, have the same
+parts**: his finger follows the words (scored as one to three stars), then two
+"show me the word" questions, then on to the next page. After the last page come
+**three questions about the story**.
 
 | Mode | What happens |
 |---|---|
-| **📖 I read it** | Chance reads the page out loud with his finger under the words. The word under his finger lights up yellow and the words his finger has passed are underlined, so he (and you) can see him tracking. Tap **🎤 Read** and the microphone follows along: each word he says turns green, in order. A word he skips stays black. Stuck on a word? A quick tap on it reads it to him, and it is noted for the report. No microphone? He reads it, then taps **👍 I read it**. |
+| **📖 I read it** | Chance reads the page out loud with his finger under the words. The word under his finger lights up yellow and the words his finger has passed are underlined, so he (and you) can see him tracking. Tap **🎤 Read** and the microphone follows along: each word he says turns green, in order, and the app checks his finger is on that word (or just ahead of it). A word he skips stays black. Stuck on a word? A quick tap on it reads it to him, and it is noted for the report. No microphone? He reads it, then taps **👍 I read it**, and his finger is scored on how many words it passed under. Then: *"Can you show me the word 'shed'?"* in the regular voice. If his finger wandered, he hears "Remember to keep your finger under the words as you read." |
 | **👂 Read to me** | The reading buddy (**Riley** or **Bubbles**, see below) says hello and asks him to put his finger under the first word, and waits until he does. Then the buddy reads the page while each word lights up as it is said. Chance follows along with his finger, and the app checks it keeps up (on the word, or one either side), shown as three stars. Then the buddy tests him: *"Can you show me the word 'sled'?"* He taps it. A wrong tap gets *"That word says 'snow'. Try again"*; after three tries the buddy shows him. Two words a page. |
 
-A star for each mode of each story.
+**🧠 What happened?** After the last page, three questions about the story, read
+aloud: one about who or where, one about what happened, and one about why
+("Did Chance really fly to the moon?" "No, he flew there in his mind"). They use
+the course's own question card, so a wrong answer gets the owl's coaching for that
+thinking error, a hint on the second try, and the scaffold on the third. The
+wrong answers are tagged with three habits that belong to reading:
+
+| Tag | Example | The owl says |
+|---|---|---|
+| **not-in-story** | "Because Papa told him to" | "That could happen, but did the story say it?" |
+| **missed-detail** | "Under the bed" (it was too small) | "There's a clue in the story you flew past." |
+| **story-word-match** | "Green, like the field" (for the shirts) | "Those words are in the story, but they don't answer this question." |
+
+plus *sequence-error* for the right event in the wrong order. The questions live
+with the stories in `chance/data/stories.js`. The owl's speech bubble now shows
+over Story Time as well as the lessons.
+
+A star for each mode of each story, after the questions.
 
 **Who reads, and how fast.** The top of the Story Time screen (and the bottom
 of every Read-to-me page) has two choices:
@@ -261,8 +281,10 @@ voices play everywhere again. This happens once; anything recorded afterwards
 is kept. (The recording booth also has a **🗑️ Delete all recordings** button.)
 
 **In the report:** a STORY TIME section with how many pages he read aloud and
-the words he tapped for help, how well his finger followed along, and how many
-"show me the word" questions he got first try (and which words he missed).
+the words he tapped for help, how well his finger followed along (in both modes),
+how many "show me the word" questions he got first try (and which words he
+missed), and how many story questions he got right first try, with his most
+common slip and what to practise.
 
 ---
 
@@ -630,7 +652,7 @@ never with "wrong":
 | "the Moon wants to…" | animism | "Planets don't want anything — they follow rules. What rule is doing this?" |
 | perimeter for area | around-vs-inside | "Are we walking around the outside, or covering the inside?" |
 
-Seventeen of these habits are tracked. It also watches **how** he works, which
+Twenty of these habits are tracked (three of them are for understanding a story). It also watches **how** he works, which
 no answer key can see:
 
 - **Answered before reading** — faster than the question can physically be read.

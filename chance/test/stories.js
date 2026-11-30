@@ -13,6 +13,9 @@
      with each word lit as it is said; the finger follows along and
      is scored; then "Can you show me the word ___?" with a wrong
      tap and a right one
+   - both ways: the finger is scored, then "show me the word", and
+     after the last page three story questions with tagged wrong answers
+   - Hide and Seek with Tater replaces Tennis with Dad; no truck for Papa
    - stars, the grown-ups' report, and the recording booth group
    ============================================================ */
 
@@ -34,6 +37,24 @@ function check(name, ok, detail) {
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
   const wait = (ms) => page.waitForTimeout(ms);
   const until = async (fn, arg, ms) => { const end = Date.now() + (ms || 8000); while (Date.now() < end) { if (await page.evaluate(fn, arg)) return true; await wait(60); } return false; };
+  // tap the right word for every "show me the word" on this page
+  const solveQuiz = async () => {
+    for (let k = 0; k < 4; k++) {
+      if (!await until(() => { const R = Stories._R(); return R && (R.quiz || R.done); }, null, 8000)) return false;
+      const w = await page.evaluate(() => { const R = Stories._R(); return R.done ? null : R.quiz.word; });
+      if (!w) return true;
+      const c = await page.evaluate((w) => { const R = Stories._R(), i = R.built.tokens.findIndex(t => t.key === w), r = R.spans[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, w);
+      await page.mouse.click(c.x, c.y);
+      await until((w) => { const R = Stories._R(); return R.done || (R.quiz && R.quiz.word !== w); }, w, 6000);
+    }
+    return page.evaluate(() => Stories._R().done);
+  };
+  // the right answer to the story question on screen (or a wrong one)
+  const compChoice = (right) => page.evaluate((right) => {
+    const R = Stories._R(), q = R.story.quiz[R.comp.at], want = q.choices.filter(c => !!c.correct === right)[0].t.replace(/\{name\}/g, 'Chance');
+    const b = [...document.querySelectorAll('.st-comp .choice')].find(x => x.querySelector('.txt').textContent === want);
+    if (!b) throw new Error('no choice "' + want + '"'); b.click(); return want;
+  }, right);
   const action = (label) => page.evaluate((l) => {
     const b = [...document.querySelectorAll('.actions button')].find(x => x.textContent.includes(l));
     if (!b) throw new Error('no action "' + l + '"'); b.click();
@@ -74,6 +95,9 @@ function check(name, ok, detail) {
   console.log('THE STORIES');
   const content = await page.evaluate(() => STORIES.map(s => ({ id: s.id, n: s.pages.length, worst: Math.max(...s.pages.map(p => Stories._build(p).sentences.length)), leftover: s.pages.some(p => /\{|\}/.test(Stories._build(p).spoken)) })));
   check('twelve stories', content.length === 12, content.length + '');
+  check('Tennis with Dad is gone; Hide and Seek with Tater is in', await page.evaluate(() => !STORIES.some(s => s.id === 'tennis' || /tennis racket|Tennis with/.test(JSON.stringify(s.pages))) && STORIES.some(s => s.id === 'hide-seek' && /Tater/.test(s.pages[0].text))));
+  check('every story has three questions, each with one right answer and tagged wrong ones', await page.evaluate(() => STORIES.every(s => s.quiz.length === 3 && s.quiz.every(q => q.choices.filter(c => c.correct).length === 1 && q.choices.filter(c => !c.correct).every(c => Evaluate.tagInfo(c.tag))))));
+  check('Papa has no truck anywhere', await page.evaluate(() => !/Papa.{0,3}s truck/i.test(JSON.stringify(Curriculum.days || window.DAYS || '') + JSON.stringify(STORIES))));
   check('every paragraph is four sentences or fewer', content.every(c => c.worst <= 4), content.filter(c => c.worst > 4).map(c => c.id + ':' + c.worst).join(' '));
   check('his name is in the stories', await page.evaluate(() => Stories._build(STORIES[0].pages[0]).spoken.startsWith('Chance and Papa')));
 
@@ -123,10 +147,15 @@ function check(name, ok, detail) {
   check('each word he reads turns green', heard1 >= 10 && heard1 < 14, heard1 + ' words');
   check('the page is not done halfway', await page.evaluate(() => !Stories._R().done));
   await page.evaluate(() => window.__hear(Stories._R().built.spoken, true));
-  check('reading the whole page finishes it', await until(() => Stories._R().done, null, 3000));
-  check('then: next page', await page.evaluate(() => [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page'))));
+  check('reading the whole page finishes the reading', await until(() => Stories._R().read, null, 3000));
   const ev = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-read').slice(-1)[0]);
   check('the page is logged as read', ev && ev.correct && ev.heard >= n0 * .8, ev && (ev.heard + '/' + ev.of));
+  const fol = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-follow').slice(-1)[0]);
+  check('his finger following is scored on his own reading too', fol && fol.flags.includes('self') && typeof fol.pct === 'number', fol && fol.pct + '%');
+  check('the stars for his finger are shown', await page.evaluate(() => !!Stories._R().status.querySelector('.st-meter')));
+  check('then: "Can you show me the word …?" in the regular voice', await until(() => !!Stories._R().quiz && window.__spoken.some(s => s.text === 'Can you show me the word' && s.pitch < 1.3), null, 5000));
+  check('no next page until the words are found', await page.evaluate(() => ![...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page'))));
+  check('the words are found, then: next page', await solveQuiz() && await page.evaluate(() => [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page'))));
   await action('Next page'); await wait(150);
   // a quick tap on a word reads it to him
   const w5 = await page.evaluate(() => { const r = Stories._R().spans[5].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, key: Stories._R().built.tokens[5].key }; });
@@ -141,22 +170,43 @@ function check(name, ok, detail) {
   check('the microphone pauses so the word can be heard', await until((k) => window.__spoken.some(s => s.text.toLowerCase() === k && !s.micOn), w7.key, 3000), w7.key);
   check('and comes back on afterwards', await until(() => Stories._R().listening === true && !window.__rec.dead, null, 3000));
   check('and noted as a word he asked for', await page.evaluate(() => Stories._R().spans[5].classList.contains('helped') && Progress.data.log.some(e => e.domain === 'story-help')));
-  // read the last two pages, then finish for a star
+  // read the last pages (finding the words each time), then the story questions
   for (let i = 0; i < 3; i++) {
     await page.evaluate(() => { if (!Stories._R().listening) [...document.querySelectorAll('.actions button')].find(b => b.textContent.includes('Read')).click(); });
     await page.evaluate(() => window.__hear(Stories._R().built.spoken, true));
-    await until(() => Stories._R().done, null, 2000);
-    if (i < 2) await action('Next page'); await wait(100);
+    await until(() => Stories._R().read, null, 2000);
+    await solveQuiz();
+    if (i < 2) { await action('Next page'); await wait(100); }
   }
-  await action('Finish'); await wait(200);
-  check('finishing the story earns a star', await page.evaluate(() => Progress.stationDone('story-big-fish', 'read')));
+  console.log('🧠 WHAT HAPPENED?');
+  check('after the last page, the story questions start by themselves', await until(() => document.querySelectorAll('.st-comp .choice').length === 3, null, 6000));
+  check('question 1 of 3, read aloud', await page.evaluate(() => document.querySelector('.st-comp-count').textContent.includes('1 of 3')) &&
+    await until(() => window.__spoken.some(s => s.text.includes('Where did Chance and Papa go fishing')), null, 4000));
+  await wait(2000);   // past the "answered before reading" window
+  const wrong = await compChoice(false);
+  check('a wrong answer gets the owl\'s coaching for that habit, on screen', await until(() => { const c = document.getElementById('coach'); return !c.hidden && c.getBoundingClientRect().height > 0 && /story/i.test(document.getElementById('coachText').textContent); }, null, 3000), wrong);
+  await compChoice(true);
+  check('the right answer: next question', await until(() => [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next')), null, 3000));
+  await action('Next'); await wait(150);
+  check('question 2 of 3', await page.evaluate(() => document.querySelector('.st-comp-count').textContent.includes('2 of 3')));
+  for (let k = 0; k < 2; k++) {
+    await wait(2000); await compChoice(true);
+    await until(() => [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next')), null, 3000);
+    await action('Next'); await wait(150);
+  }
+  check('three questions, then a star', await until(() => Progress.stationDone('story-big-fish', 'read'), null, 3000));
+  const comp = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-comp'));
+  check('the answers are logged with the tag of the wrong one', comp.length === 4 && comp[0].correct === false && !!comp[0].tag && comp.slice(1).every(e => e.correct), comp.map(e => e.correct + ':' + (e.tag || '')).join(' '));
+  check('the end sheet says how the questions went', await page.evaluate(() => document.getElementById('sheet').textContent.includes('Story questions right first try: 2 of 3')));
   check('and offers "Read it to me" next', await page.evaluate(() => document.getElementById('sheet').textContent.includes('Read it to me')));
   await page.evaluate(() => App.closeSheet());
 
   console.log('👂 READ TO ME');
+  const nFind0 = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-find').length);
   await page.evaluate(() => { window.__spoken = []; Stories.open('goal', 'buddy'); });
   check('Riley says hello and asks for a finger on the first word', await until(() => window.__spoken.some(s => s.text.includes('My name is Riley')) && window.__spoken.some(s => s.text.includes('Put your finger under the first word')), null, 4000));
   check('Riley waits for the finger before reading', await page.evaluate(() => Stories._R().cur === -1));
+  check('nothing from the story questions is still being read', await page.evaluate(() => !window.__spoken.some(s => /^\d\. /.test(s.text))));
   // put a finger on the first word and keep it on the word being read
   const first = await page.evaluate(() => { const r = Stories._R().spans[0].getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; });
   await page.mouse.move(first.x, first.y); await page.mouse.down();
@@ -194,7 +244,7 @@ function check(name, ok, detail) {
     await page.mouse.click(c2.x, c2.y);
   }
   check('two words a page, then the next page', await until(() => Stories._R().done && [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page')), null, 4000));
-  const finds = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-find'));
+  const finds = await page.evaluate((n) => Progress.data.log.filter(e => e.domain === 'story-find').slice(n), nFind0);
   check('the "show me" answers are logged', finds.length >= 2 && finds[0].correct === false && finds.some(e => e.correct), finds.map(e => e.word + ':' + e.correct).join(' '));
 
   console.log('SLOW, AND ONE WORD AT A TIME');
@@ -230,6 +280,7 @@ function check(name, ok, detail) {
   await page.evaluate(() => { Stories.stop(); App.go('grownup'); }); await wait(150);
   const rep = await page.evaluate(() => document.getElementById('grownupBody').textContent);
   check('the report has a Story Time section', rep.includes('STORY TIME') && rep.includes('Words he tapped for help') && rep.includes('Following along with his finger') && rep.includes('Show me the word'));
+  check('and how he did on the story questions, with his most common slip', rep.includes('Story questions: 2 of 3 right on the first try') && rep.includes('Most common slip'));
   const booth = await page.evaluate(() => { const g = Recordings.inventory().find(x => x.id === 'stories'); return g ? { n: g.lines.length, kid: g.lines.every(l => l.kind === 'kid'), first: g.lines[0].text } : null; });
   check('the booth has a group for a kid\'s voice', booth && booth.kid && booth.n > 150, booth && booth.n + ' lines');
 

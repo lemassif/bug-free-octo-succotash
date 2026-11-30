@@ -318,9 +318,9 @@
           show: '4 miles ÷ 2 miles each hour = 2 hours. Distance divided by speed gives you time.'
         },
         {
-          story: 'Chance walks 2 miles an hour. Papa\'s truck goes 30 miles an hour.',
+          story: 'Chance walks 2 miles an hour. A car goes 30 miles an hour.',
           q: 'Who takes MORE time to reach the same creek?',
-          choices: [C('Chance walking', 1), C('The truck, because 30 is bigger', 'bigger-number-bias'), C('They take the same time', 'reversed-relation')],
+          choices: [C('Chance walking', 1), C('The car, because 30 is bigger', 'bigger-number-bias'), C('They take the same time', 'reversed-relation')],
           hint: 'Faster means you get there sooner. Slower means it takes longer.',
           show: 'Same distance: the slower traveller always takes more time. A bigger speed number means a smaller time number.'
         }
