@@ -119,6 +119,21 @@ window.Evaluate = (function () {
       say: "That's how it sounds, but this word uses a special spelling. Look closely at the letters in the middle.",
       fix: 'Practice the word family together: light, night, right, bright.'
     },
+    'not-in-story': {
+      label: 'Answers from his own ideas, not the story',
+      say: "That could happen, but did the story say it? Think back to what the story told us.",
+      fix: 'Ask "where did the story say that?" and have him point to the page.'
+    },
+    'missed-detail': {
+      label: 'Misses a detail in what he read',
+      say: "There's a clue in the story you flew past. Think back to what happened.",
+      fix: 'Have him tell each page back in his own words before the questions.'
+    },
+    'story-word-match': {
+      label: 'Picks words from the story that do not answer the question',
+      say: "Those words are in the story, but they don't answer this question. What is the question asking?",
+      fix: 'Have him say the question back in his own words before he chooses.'
+    },
     'vowel-swap': {
       label: 'Swaps the vowel sound',
       say: "Check the vowel in the middle. That one little letter changes the whole word.",

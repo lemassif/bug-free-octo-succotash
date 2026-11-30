@@ -1,7 +1,7 @@
 /* Chance Academy service worker.
 
    Keeps a copy of the whole curriculum so the app works with no
-   signal — in the truck, at the creek, at Papa's house.
+   signal — in the car, at the creek, at Papa's house.
 
    HOW IT FETCHES, AND WHY IT CHANGED
    Version 1.5 and earlier served the saved copy first. That made the
@@ -25,7 +25,7 @@
    pre-cached on install; they are saved the first time a homework
    photo is read. */
 
-const CACHE = 'chance-academy-v1.11.4';
+const CACHE = 'chance-academy-v1.12.0';
 const ASSETS = [
   './',
   './index.html',

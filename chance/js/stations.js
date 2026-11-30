@@ -70,7 +70,7 @@ window.Stations = (function () {
         buttons.push({ b: b, ch: ch });
       });
       card.appendChild(wrap);
-      stage.appendChild(card);
+      ((meta && meta.host) || stage).appendChild(card);
 
       // read the whole item aloud, then let him answer. meta.spoken
       // lets a caller supply a say-able version — "7 times 8" reads

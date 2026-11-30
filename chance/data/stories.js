@@ -104,12 +104,125 @@ window.STORIES = [
     ]
   },
   {
-    id: 'tennis', title: 'Tennis with Dad', em: '🎾',
+    id: 'hide-seek', title: 'Hide and Seek with Tater', em: '🙈',
     pages: [
-      { art: '🎾 🏞️ 👨', text: '{name} got a new tennis racket. It was blue and white, with tight strings. He went to the park with Dad to try it out. The court had a big net in the middle.' },
-      { art: '🎾 💨 😮', text: 'Dad hit the ball over the net. {name} swung hard, but he missed! "Watch the ball," Dad said. "Keep your eyes on it."' },
-      { art: '👀 🎾 🔁', text: 'The next ball came, and {name} watched it closely. He swung, and the ball went back over the net. Dad hit it back again. Back and forth went the ball, five times in a row!' },
-      { art: '🏠 😄 ⭐', text: 'On the way home, {name} could not stop smiling. "Can we play again tomorrow?" he asked. "You bet," said Dad. "You are a natural!"' }
+      { art: '🙈 🔢 🏠', text: 'Cousin Tater came over to play. "Let\'s play hide and seek!" said {name}. Tater covered both eyes and counted to twenty. {name} ran off to find a good spot.' },
+      { art: '🛏️ 🧺 🤫', text: '{name} looked under the bed, but it was too small. Then he saw the big laundry basket. He climbed in and pulled a blanket over his head. He had to be very, very quiet.' },
+      { art: '👣 🔍 😆', text: '"Ready or not, here I come!" called Tater. Tater looked behind the door and under the table. Then the blanket began to shake, because {name} was trying not to laugh. "Found you!" shouted Tater.' },
+      { art: '🔁 🧦 🍪', text: 'Now it was {name}\'s turn to count. Tater hid behind the big chair in the den. {name} found Tater by spotting two socks sticking out. They played until it was time for cookies.' }
     ]
   }
 ];
+
+/* What happened? Three questions after each story: one about who or
+   where, one about what happened, and one about why. Every wrong
+   answer carries a tag naming the thinking error behind it (see
+   js/evaluate.js), the same as the course, so the owl coaches the
+   right habit and the report can say which one shows up:
+     not-in-story      sounds sensible, but the story never said it
+     missed-detail     the story said something else; he flew past it
+     story-word-match  words from the story that don't answer the question
+     sequence-error    the right event in the wrong order
+   {name} becomes his name. A hint is spoken on the second try. */
+(function () {
+  var C = Curriculum.C;
+  var Q = {
+    'big-fish': [
+      { q: 'Where did {name} and Papa go fishing?', hint: 'Look back at the very first page.',
+        choices: [C('At the lake', 1), C('At the creek', 'not-in-story'), C('In the ocean', 'not-in-story')] },
+      { q: 'What happened right after the rod gave a big tug?', hint: 'The tug came first. What did {name} do next?',
+        choices: [C('{name} yelled, "I got one!"', 1), C('They took a picture of the fish', 'sequence-error'), C('Papa got the rods and the bait', 'sequence-error')] },
+      { q: 'Why did {name} let the fish swim away?', hint: 'Think about what he said to the fish.',
+        choices: [C('So it could grow even bigger', 1), C('Because it was too small', 'missed-detail'), C('Because Papa told him to', 'not-in-story')] }
+    ],
+    'goal': [
+      { q: 'What color shirts did {name}\'s team wear?', hint: 'One team had red shirts and the other had blue.',
+        choices: [C('Red', 1), C('Blue', 'missed-detail'), C('Green, like the field', 'story-word-match')] },
+      { q: 'What happened just before {name} kicked the ball?', hint: 'Who called out to him?',
+        choices: [C('The coach called, "Go, {name}, go!"', 1), C('They all had orange slices', 'sequence-error'), C('His team jumped and cheered', 'sequence-error')] },
+      { q: 'How did {name} feel after the game?', hint: 'Look at the last page.',
+        choices: [C('Tired but happy', 1), C('Sad that the game was over', 'not-in-story'), C('Mad at the goalie', 'not-in-story')] }
+    ],
+    'snow-day': [
+      { q: 'Where did {name} get his sled?', hint: 'He got it before he ran to the hill.',
+        choices: [C('From the shed', 1), C('From the big hill', 'story-word-match'), C('From Mom', 'missed-detail')] },
+      { q: 'What did {name} do after he came inside?', hint: 'Mom made something warm.',
+        choices: [C('He drank hot cocoa', 1), C('He put on his boots', 'sequence-error'), C('He rode his sled down the hill', 'sequence-error')] },
+      { q: 'Why did {name} ask, "Can it snow again tomorrow?"', hint: 'Think about how much fun he had.',
+        choices: [C('He had fun and wanted another snow day', 1), C('He wanted to stay inside all day', 'missed-detail'), C('He did not like his red sled', 'not-in-story')] }
+    ],
+    'rex': [
+      { q: 'Where did {name} find Rex?', hint: 'Where did he hear a sound?',
+        choices: [C('In the garage', 1), C('Behind the shed', 'missed-detail'), C('Under the table', 'missed-detail')] },
+      { q: 'What did {name} hear that helped him find Rex?', hint: 'The story says there was no bark.',
+        choices: [C('Scratch, scratch, scratch', 1), C('A loud bark', 'missed-detail'), C('Mom calling his name', 'not-in-story')] },
+      { q: 'What was Rex digging for?', hint: 'What did Rex drop at {name}\'s feet?',
+        choices: [C('His favorite tennis ball', 1), C('A box of old toys', 'story-word-match'), C('His dog bed', 'not-in-story')] }
+    ],
+    'moon': [
+      { q: 'What did {name} build his rocket out of?', hint: 'Look at the very first sentence.',
+        choices: [C('A big box', 1), C('Silver and red paint', 'part-whole-mixup'), C('A shiny gray rock', 'story-word-match')] },
+      { q: 'Why could {name} jump very high on the moon?', hint: 'The story tells you why, with the word "because".',
+        choices: [C('The moon has less gravity', 1), C('He had his helmet on', 'not-in-story'), C('The rocket shook and roared', 'story-word-match')] },
+      { q: 'Did {name} really fly to the moon?', hint: 'Look for the words "In his mind."',
+        choices: [C('No, he flew there in his mind', 1), C('Yes, because he found a moon rock', 'literal-appearance'), C('Yes, he flew past the clouds', 'missed-detail')] }
+    ],
+    'match': [
+      { q: 'How many points did {name} get for his takedown?', hint: 'Look at the second page.',
+        choices: [C('Two', 1), C('One', 'off-by-one'), C('Ten', 'not-in-story')] },
+      { q: 'What did {name} do after the pin?', hint: 'Look at the last page.',
+        choices: [C('He helped the other boy up and shook his hand', 1), C('He went in fast for a takedown', 'sequence-error'), C('He tried to roll away', 'missed-detail')] },
+      { q: 'What does the story say is part of winning?', hint: 'Read the very last sentence again.',
+        choices: [C('Being a good sport', 1), C('Getting a high five', 'story-word-match'), C('Being the biggest boy', 'not-in-story')] }
+    ],
+    'pancakes': [
+      { q: 'Why did {name} make pancakes?', hint: 'Look at the very first sentence.',
+        choices: [C('It was Mom\'s birthday', 1), C('He was very hungry', 'not-in-story'), C('Dad asked him to', 'missed-detail')] },
+      { q: 'What happened to one of the pancakes?', hint: 'Something went flop!',
+        choices: [C('It landed on the floor', 1), C('It got a strawberry on top', 'missed-detail'), C('Mom ate it first', 'not-in-story')] },
+      { q: 'How did Mom feel about the pancakes?', hint: 'What did Mom say?',
+        choices: [C('She loved them', 1), C('She was upset about the mess', 'not-in-story'), C('She did not get to see them', 'not-in-story')] }
+    ],
+    'frog': [
+      { q: 'Where did the frog sit all day?', hint: 'Look at the first page.',
+        choices: [C('On a lily pad', 1), C('On a log', 'missed-detail'), C('Under the water', 'not-in-story')] },
+      { q: 'How did the frog get away from the big fish?', hint: 'What did the frog do when he heard the splash?',
+        choices: [C('He jumped as high as he could', 1), C('He sang, "Ribbit, ribbit!"', 'story-word-match'), C('He swam under the lily pad', 'missed-detail')] },
+      { q: 'What did the frog learn?', hint: 'Look at the last page. What does he keep an eye on now?',
+        choices: [C('To watch the water for danger', 1), C('To stop singing', 'missed-detail'), C('To eat fish for lunch', 'not-in-story')] }
+    ],
+    'ski': [
+      { q: 'How did they get to the top of the mountain?', hint: 'Look at the end of the first page.',
+        choices: [C('They rode the chairlift', 1), C('They walked up the hill', 'not-in-story'), C('They skied up the hill', 'not-in-story')] },
+      { q: 'Why did the people below look as small as ants?', hint: 'Where was {name} standing?',
+        choices: [C('He was way up high at the top', 1), C('They really were ants', 'literal-appearance'), C('They were all little kids', 'not-in-story')] },
+      { q: 'What does "One more run!" tell you about {name}?', hint: 'He was cold, but did he want to stop?',
+        choices: [C('He loved skiing and did not want to stop', 1), C('He was too cold to ski', 'missed-detail'), C('He wanted to go home', 'missed-detail')] }
+    ],
+    'tooth': [
+      { q: 'What made {name}\'s tooth come out?', hint: 'What happened at dinner?',
+        choices: [C('He bit into a crunchy apple', 1), C('He wiggled it with his tongue', 'missed-detail'), C('He brushed it too hard', 'not-in-story')] },
+      { q: 'What did {name} do with his tooth that night?', hint: 'Look at the third page.',
+        choices: [C('He put it under his pillow', 1), C('He left it on his plate', 'sequence-error'), C('He gave it to Mom', 'not-in-story')] },
+      { q: 'What did the tiny note say?', hint: 'Look at the very last sentence.',
+        choices: [C('"Keep brushing!"', 1), C('"Happy birthday!"', 'not-in-story'), C('"Go to sleep!"', 'not-in-story')] }
+    ],
+    'pie': [
+      { q: 'What kind of pie did {name} and Grandma make?', hint: 'Look at the first page.',
+        choices: [C('Pumpkin', 1), C('Orange, like the filling', 'story-word-match'), C('Apple', 'not-in-story')] },
+      { q: 'How long did the pie bake in the oven?', hint: 'Check the word after the number: minutes or hours?',
+        choices: [C('One whole hour', 1), C('One minute', 'unit-mixup'), C('All day long', 'not-in-story')] },
+      { q: 'Why did everyone laugh?', hint: 'What did {name} say he was thankful for?',
+        choices: [C('{name} said he was thankful for pie', 1), C('The pie fell on the floor', 'not-in-story'), C('Grandma cut the pie into slices', 'sequence-error')] }
+    ],
+    'hide-seek': [
+      { q: 'How high did Tater count?', hint: 'Look at the first page.',
+        choices: [C('To twenty', 1), C('To ten', 'missed-detail'), C('To three', 'not-in-story')] },
+      { q: 'Where did {name} hide?', hint: 'The bed was too small. Where did he climb in?',
+        choices: [C('In the laundry basket', 1), C('Under the bed', 'missed-detail'), C('Behind the big chair', 'missed-detail')] },
+      { q: 'How did Tater find {name}?', hint: 'What did the blanket do?',
+        choices: [C('The blanket shook because {name} was trying not to laugh', 1), C('Tater saw two socks sticking out', 'missed-detail'), C('{name} called out, "Here I am!"', 'not-in-story')] }
+    ]
+  };
+  window.STORIES.forEach(function (s) { s.quiz = Q[s.id] || []; });
+})();

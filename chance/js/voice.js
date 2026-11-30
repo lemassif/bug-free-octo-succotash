@@ -305,13 +305,18 @@ window.Voice = (function () {
 
   /* Read a list of lines with a beat between them, calling back
      before each one so the UI can highlight what is being said. */
+  /* A list of lines read one after another. Stop (or any Voice.stop,
+     such as tapping an answer) ends the whole list, not just the line
+     being said: before this, the rest of the list kept reading after
+     the owl had moved on. */
   function sayLines(lines, onLine) {
-    var p = Promise.resolve();
+    var p = Promise.resolve(), gen = generation;
     lines.forEach(function (line, i) {
       p = p.then(function () {
+        if (gen !== generation) return;
         if (onLine) onLine(i);
         return say(line);
-      }).then(function () { return pause(220); });
+      }).then(function () { if (gen === generation) return pause(220); });
     });
     return p.then(function () { if (onLine) onLine(-1); });
   }
