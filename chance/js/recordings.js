@@ -317,8 +317,8 @@ window.Recordings = (function () {
     if (window.Stories && Stories.voiceLines) {
       groups.push({
         id: 'stories', em: '📚', name: 'Story Time: a kid\'s voice',
-        blurb: 'For a child aged 7 to 10 to record: Riley the reading buddy\'s lines and every sentence of every story. ' +
-               'Read slowly and clearly, one sentence at a time. Recorded lines play instead of the computer\'s pitched-up voice.',
+        blurb: 'For a child aged 7 to 10 to record: the Read to me lines and every sentence of every story. ' +
+               'Read slowly and clearly, one sentence at a time. Recorded lines play instead of the computer voice.',
         lines: Stories.voiceLines()
       });
     }

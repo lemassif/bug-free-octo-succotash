@@ -9,7 +9,9 @@
    - 📖 I read it: a finger dragged across the words lights them up;
      a stand-in microphone "hears" him read and each word turns
      green; a tapped word is read to him and noted for the report
-   - 👂 Read to me: the reading buddy (pitched up, child-like) reads
+   - one voice for everything: the iPad's Zoe (Premium) when it has it,
+     at its own pitch; no Riley, no Bubbles
+   - 👂 Read to me: the app reads
      with each word lit as it is said; the finger follows along and
      is scored; then "Can you show me the word ___?" with a wrong
      tap and a right one
@@ -106,28 +108,39 @@ function check(name, ok, detail) {
   await page.click('[data-go="stories"]'); await wait(150);
   check('twelve story cards, each with both modes', await page.evaluate(() => document.querySelectorAll('.st-card').length === 12 && document.querySelectorAll('.st-mode.self').length === 12 && document.querySelectorAll('.st-mode.buddy').length === 12));
 
-  console.log('WHO READS, AND HOW FAST');
-  check('a picker: Riley or Bubbles, and four speeds', await page.evaluate(() => document.querySelectorAll('.st-pick [data-voice]').length === 2 && document.querySelectorAll('.st-pick [data-speed]').length === 4));
-  check('Bubbles and Slow are picked to start', await page.evaluate(() => document.querySelector('[data-voice="bubbles"]').classList.contains('on') && document.querySelector('[data-speed="slow"]').classList.contains('on')));
-  check('no Bubbles voice on this device: says so, and Riley reads', await page.evaluate(() => document.querySelector('.st-pick').textContent.includes('Bubbles is not on this iPad') && Stories._buddy() === 'Riley'));
-  await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Bubbles', lang: 'en-US' }]; });
-  await page.evaluate(() => { window.__spoken = []; document.querySelector('[data-voice="bubbles"]').click(); });
-  check('with Bubbles on the iPad, tapping it plays Bubbles', await until(() => window.__spoken.some(s => s.text.includes('I am Bubbles') && s.pitch === 1), null, 3000));
-  check('and the note goes away', await page.evaluate(() => !document.querySelector('.st-pick').textContent.includes('not on this iPad')));
+  console.log('ONE VOICE: ZOE');
+  check('no Riley or Bubbles to pick: speed only', await page.evaluate(() => document.querySelectorAll('.st-pick [data-voice]').length === 0 && document.querySelectorAll('.st-pick [data-speed]').length === 4 && !/Riley|Bubbles/.test(document.getElementById('storiesBody').textContent)));
+  check('Slow is picked to start', await page.evaluate(() => document.querySelector('[data-speed="slow"]').classList.contains('on')));
+  await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Zoe', lang: 'en-US', voiceURI: 'com.apple.voice.compact.en-US.Zoe' }, { name: 'Zoe (Enhanced)', lang: 'en-US' }, { name: 'Zoe (Premium)', lang: 'en-US' }, { name: 'Nicky', lang: 'en-US' }]; Voice.listVoices(); });
+  check('the app picks Zoe (Premium) when the iPad has it', await page.evaluate(() => Voice.currentVoiceName() === 'Zoe (Premium)'), await page.evaluate(() => Voice.currentVoiceName()));
+  await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Zoe', lang: 'en-US', voiceURI: 'com.apple.voice.premium.en-US.Zoe' }]; Voice.listVoices(); });
+  check('also when iOS names it plain "Zoe" and marks it premium only in its address', await page.evaluate(() => Voice.currentVoiceName() === 'Zoe'));
+  await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Zoe (Premium)', lang: 'en-US' }, { name: 'Nicky', lang: 'en-US' }]; Voice.listVoices(); });
+  check('the lessons speak in Zoe at her own pitch', await page.evaluate(() => { window.__spoken = []; return Voice.say('Hello Chance.').then(() => Voice.currentVoiceName() === 'Zoe (Premium)' && window.__spoken.some(s => s.text === 'Hello Chance.' && s.pitch === 1)); }));
   await page.evaluate(() => { window.__spoken = []; document.querySelector('[data-speed="medium"]').click(); });
-  check('a speed plays a sample at that speed', await until(() => window.__spoken.some(s => s.text.startsWith('I will read this fast') && Math.abs(s.rate - .72) < .01), null, 3000));
-  await page.evaluate(() => document.querySelector('[data-voice="riley"]').click());
+  check('a speed plays a sample at that speed, in Zoe', await until(() => window.__spoken.some(s => s.text.startsWith('I will read this fast') && Math.abs(s.rate - .72) < .01 && s.pitch === 1), null, 3000));
   await page.evaluate(() => document.querySelector('[data-speed="slow"]').click());
-  check('the choices are remembered', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('chance.stories.v1')); return s.voice === 'riley' && s.speed === 'slow'; }));
+  check('the speed is remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('chance.stories.v1')).speed === 'slow'));
+  // an iPad that had Riley, Bubbles, a pinned voice and the old raised pitch
+  await page.evaluate(() => { localStorage.setItem('chance.voice', JSON.stringify({ rate: .82, pitch: 1.12, volume: 1, voiceName: 'Samantha' })); localStorage.setItem('chance.stories.v1', JSON.stringify({ kidPitch: 1.6, voice: 'bubbles', speed: 'medium' })); });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.evaluate(() => { window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Zoe (Premium)', lang: 'en-US' }]; Voice.listVoices(); });
+  check('updating from an older version: the pinned voice and raised pitch are dropped, so Zoe reads', await page.evaluate(() => Voice.settings.pitch === 1 && !Voice.settings.voiceName && Voice.currentVoiceName() === 'Zoe (Premium)'));
+  check('and Riley and Bubbles are forgotten, the speed kept', await page.evaluate(() => !('voice' in Stories._state) && !('kidPitch' in Stories._state) && Stories._state.speed === 'medium'));
+  await page.evaluate(() => { Stories._state.speed = 'slow'; Voice.update({ voiceName: 'Samantha' }); });
+  await page.reload({ waitUntil: 'networkidle' });
+  check('a voice a grown-up pins after the update is kept', await page.evaluate(() => Voice.settings.voiceName === 'Samantha'));
+  await page.evaluate(() => { Voice.update({ voiceName: null }); window.__voices = [{ name: 'Samantha', lang: 'en-US' }, { name: 'Zoe (Premium)', lang: 'en-US' }]; Voice.listVoices(); App.go('stories'); });
+  await wait(150);
+  await page.evaluate(() => document.querySelector('[data-speed="slow"]').click());
+  check('Story Time names the voice it reads in', await page.evaluate(() => document.getElementById('storiesBody').textContent.includes('read in the same voice as the rest of the app: Zoe (Premium)')));
 
   console.log('SOUND CHECK');
-  check('the library has the three sound tests and the version', await page.evaluate(() => { const t = document.querySelector('.st-sound').textContent; return t.includes('Regular voice') && t.includes('Riley') && t.includes('A beep') && t.includes('App version'); }));
+  check('the library has the two sound tests and the version', await page.evaluate(() => { const t = document.querySelector('.st-sound').textContent; return t.includes('Regular voice') && t.includes('A beep') && !t.includes('Riley') && t.includes('App version'); }));
   await page.evaluate(() => { window.__spoken = []; [...document.querySelectorAll('.st-sound button')][0].click(); });
-  check('test 1 speaks in the regular voice', await until(() => window.__spoken.some(s => s.text.startsWith('Test one') && s.pitch < 1.3), null, 3000));
+  check('test 1 speaks in the regular voice', await until(() => window.__spoken.some(s => s.text.startsWith('Test one') && s.pitch === 1), null, 3000));
   await page.evaluate(() => [...document.querySelectorAll('.st-sound button')][1].click());
-  check('test 2 speaks in Riley\'s voice', await until(() => window.__spoken.some(s => s.text.startsWith('Test two') && s.pitch >= 1.3), null, 3000));
-  await page.evaluate(() => [...document.querySelectorAll('.st-sound button')][2].click());
-  check('test 3 beeps and reports back', await until(() => document.querySelector('.st-sound-out').textContent.includes('Test 3 finished'), null, 4000));
+  check('test 2 beeps and reports back', await until(() => document.querySelector('.st-sound-out').textContent.includes('Test 2 finished'), null, 4000));
 
   console.log('📖 I READ IT');
   await page.click('.st-card .st-mode.self'); await wait(200);
@@ -153,7 +166,7 @@ function check(name, ok, detail) {
   const fol = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-follow').slice(-1)[0]);
   check('his finger following is scored on his own reading too', fol && fol.flags.includes('self') && typeof fol.pct === 'number', fol && fol.pct + '%');
   check('the stars for his finger are shown', await page.evaluate(() => !!Stories._R().status.querySelector('.st-meter')));
-  check('then: "Can you show me the word …?" in the regular voice', await until(() => !!Stories._R().quiz && window.__spoken.some(s => s.text === 'Can you show me the word' && s.pitch < 1.3), null, 5000));
+  check('then: "Can you show me the word …?" in the regular voice', await until(() => !!Stories._R().quiz && window.__spoken.some(s => s.text === 'Can you show me the word' && s.pitch === 1), null, 5000));
   check('no next page until the words are found', await page.evaluate(() => ![...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page'))));
   check('the words are found, then: next page', await solveQuiz() && await page.evaluate(() => [...document.querySelectorAll('.actions button')].some(b => b.textContent.includes('Next page'))));
   await action('Next page'); await wait(150);
@@ -204,8 +217,8 @@ function check(name, ok, detail) {
   console.log('👂 READ TO ME');
   const nFind0 = await page.evaluate(() => Progress.data.log.filter(e => e.domain === 'story-find').length);
   await page.evaluate(() => { window.__spoken = []; Stories.open('goal', 'buddy'); });
-  check('Riley says hello and asks for a finger on the first word', await until(() => window.__spoken.some(s => s.text.includes('My name is Riley')) && window.__spoken.some(s => s.text.includes('Put your finger under the first word')), null, 4000));
-  check('Riley waits for the finger before reading', await page.evaluate(() => Stories._R().cur === -1));
+  check('it says hello and asks for a finger on the first word', await until(() => window.__spoken.some(s => s.text.includes('I love stories')) && window.__spoken.some(s => s.text.includes('Put your finger under the first word')), null, 4000));
+  check('it waits for the finger before reading', await page.evaluate(() => Stories._R().cur === -1));
   check('nothing from the story questions is still being read', await page.evaluate(() => !window.__spoken.some(s => /^\d\. /.test(s.text))));
   // put a finger on the first word and keep it on the word being read
   const first = await page.evaluate(() => { const r = Stories._R().spans[0].getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; });
@@ -220,12 +233,12 @@ function check(name, ok, detail) {
   await page.mouse.up();
   check('the buddy read the page aloud, word by word', followed && await page.evaluate(() => [...Stories._R().spans].filter(s => s.classList.contains('read')).length > 10));
   const voice = await page.evaluate(() => window.__spoken.find(s => s.text.includes('last game')));
-  check('in a child-like voice (pitched up)', voice && voice.pitch >= 1.5, voice && String(voice.pitch));
+  check('in Zoe, at her own pitch', voice && voice.pitch === 1 && await page.evaluate(() => Voice.currentVoiceName() === 'Zoe (Premium)'), voice && String(voice.pitch));
   const follow = await page.evaluate(() => Stories._R().pageFollow);
   check('his finger kept up with the reading', follow.all > 10 && follow.on / follow.all >= .7, follow.on + '/' + follow.all);
   check('then: "Can you show me the word …?"', await until(() => !!Stories._R().quiz && window.__spoken.some(s => s.text === 'Can you show me the word'), null, 5000));
   const q = await page.evaluate(() => Stories._R().quiz.word);
-  check('the word is said in the buddy\'s voice too', await until((w) => window.__spoken.some(s => s.text === w && s.pitch >= 1.5), q, 3000), q);
+  check('and the word is said', await until((w) => window.__spoken.some(s => s.text === w), q, 3000), q);
   // a wrong tap, then the right one
   const taps = await page.evaluate((w) => {
     const R = Stories._R(), i = R.built.tokens.findIndex(t => t.key === w), j = R.built.tokens.findIndex(t => t.key !== w && t.key.length > 2);
@@ -250,8 +263,8 @@ function check(name, ok, detail) {
   console.log('SLOW, AND ONE WORD AT A TIME');
   const slowLine = await page.evaluate(() => window.__spoken.find(s => s.text.includes('last game')));
   check('Slow reads the story at a slow rate', slowLine && slowLine.rate <= .56, slowLine && String(slowLine.rate));
-  await page.evaluate(() => { Stories.stop(); Stories._state.speed = 'word'; Stories._state.voice = 'bubbles'; window.__spoken = []; Stories.open('snow-day', 'buddy'); });
-  check('Bubbles reads when picked', await until(() => window.__spoken.some(s => s.text.includes('My name is Bubbles') && s.pitch === 1), null, 4000));
+  await page.evaluate(() => { Stories.stop(); Stories._state.speed = 'word'; window.__spoken = []; Stories.open('snow-day', 'buddy'); });
+  await until(() => window.__spoken.some(s => s.text.includes('first word')), null, 4000);
   check('the page has the picker too', await page.evaluate(() => !!document.querySelector('.st-page .st-pick [data-speed="word"].on')));
   const w0 = await page.evaluate(() => { const r = Stories._R().spans[0].getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; });
   await page.mouse.move(w0.x, w0.y); await page.mouse.down();
@@ -269,12 +282,7 @@ function check(name, ok, detail) {
   await page.mouse.up();
   const words = await page.evaluate(() => window.__spoken.filter(s => /^[A-Za-z']+$/.test(s.text)).map(s => s.text));
   check('when he keeps up, it reads one word at a time', words.join(' ').toLowerCase().includes('chance woke up and looked out'), words.slice(0, 8).join(' '));
-  await page.evaluate(() => { Stories.stop(); Stories._state.speed = 'slow'; Stories._state.voice = 'riley'; });
-
-  console.log('A VOICE THAT PLAYS NOTHING');
-  await page.evaluate(() => { Stories.stop(); window.__spoken = []; window.__deadPitched = true; Stories.open('frog', 'buddy'); });
-  check('a line that never starts is said again in the plain voice', await until(() => window.__dropped > 0 && window.__spoken.some(s => s.text.includes('My name is Riley') && s.pitch < 1.3), null, 6000));
-  await page.evaluate(() => { window.__deadPitched = false; Stories.stop(); });
+  await page.evaluate(() => { Stories.stop(); Stories._state.speed = 'slow'; });
 
   console.log('REPORT AND BOOTH');
   await page.evaluate(() => { Stories.stop(); App.go('grownup'); }); await wait(150);

@@ -228,7 +228,7 @@ parts**: his finger follows the words (scored as one to three stars), then two
 | Mode | What happens |
 |---|---|
 | **📖 I read it** | Chance reads the page out loud with his finger under the words. The word under his finger lights up yellow and the words his finger has passed are underlined, so he (and you) can see him tracking. Tap **🎤 Read** and the microphone follows along: each word he says turns green, in order, and the app checks his finger is on that word (or just ahead of it). A word he skips stays black. Stuck on a word? A quick tap on it reads it to him, and it is noted for the report. No microphone? He reads it, then taps **👍 I read it**, and his finger is scored on how many words it passed under. Then: *"Can you show me the word 'shed'?"* in the regular voice. If his finger wandered, he hears "Remember to keep your finger under the words as you read." |
-| **👂 Read to me** | The reading buddy (**Riley** or **Bubbles**, see below) says hello and asks him to put his finger under the first word, and waits until he does. Then the buddy reads the page while each word lights up as it is said. Chance follows along with his finger, and the app checks it keeps up (on the word, or one either side), shown as three stars. Then the buddy tests him: *"Can you show me the word 'sled'?"* He taps it. A wrong tap gets *"That word says 'snow'. Try again"*; after three tries the buddy shows him. Two words a page. |
+| **👂 Read to me** | The app (in the iPad's **Zoe** voice, see below) says hello and asks him to put his finger under the first word, and waits until he does. Then it reads the page while each word lights up as it is said. Chance follows along with his finger, and the app checks it keeps up (on the word, or one either side), shown as three stars. Then it tests him: *"Can you show me the word 'sled'?"* He taps it. A wrong tap gets *"That word says 'snow'. Try again"*; after three tries it shows him. Two words a page. |
 
 **🧠 What happened?** After the last page, three questions about the story, read
 aloud: one about who or where, one about what happened, and one about why
@@ -249,28 +249,28 @@ over Story Time as well as the lessons.
 
 A star for each mode of each story, after the questions.
 
-**Who reads, and how fast.** The top of the Story Time screen (and the bottom
-of every Read-to-me page) has two choices:
+**Who reads.** From version 1.13.0 there is one voice for the whole app,
+Story Time included: the iPad's **Zoe**, the *Premium* download when the iPad
+has it (then Enhanced, then the plain one), at her own pitch. Riley and Bubbles
+are gone. Story Time says which voice it is reading in under Grown-ups; if it is
+not Zoe, the iPad has not made Zoe available to the app yet (see *If you don't
+want to record anything* below).
 
-- **Who reads:** 🧒 **Riley** (the app's own voice pitched up to sound about 7
-  to 10) or 🫧 **Bubbles** (Apple's fun "Bubbles" voice). Tapping one plays a
-  sample. If the iPad doesn't have Bubbles, the screen says so and Riley reads
-  until it's added (Settings → Accessibility → Spoken Content → Voices →
-  English → Bubbles, in the Novelty list; then close and reopen the app).
+**How fast.** The top of the Story Time screen (and the bottom of every
+Read-to-me page) has the speed:
+
 - **Speed:** 🐢 **One word at a time** (each word said by itself, and the next
   word waits up to about 2.5 seconds for his finger to get there; if his finger
   isn't on the page it waits half that, so the story never stalls), 🐌 **Slow**
   (the starting choice), 🚶 **Medium** or 🏃 **Normal**. At every speed, each
-  new sentence waits a moment for his finger to catch up. Changing either one
-  on a story page starts that page again.
+  new sentence waits a moment for his finger to catch up. Changing it on a
+  story page starts that page again.
 
-If a line ever fails to start, it is said again in the plain voice rather than
-lost. **No sound?** Tap 🔊 at the top of the story page: it resets the speech
+**No sound?** Tap 🔊 at the top of the story page: it resets the speech
 and says "Can you hear me?" The microphone pauses whenever a word is read out,
-because an iPad turns its speaker down while the microphone is open. Under
-Grown-ups on the Story Time screen, a slider makes Riley younger or older.
+because an iPad turns its speaker down while the microphone is open.
 **For a real child's voice**, have a child (a cousin, a friend) record the
-buddy's lines and every sentence of every story in the recording booth
+Read-to-me lines and every sentence of every story in the recording booth
 (Grown-Ups → Use your own voice → **📚 Story Time: a kid's voice**, about 200
 short lines). Recorded lines always play instead of the computer, and the words
 still light up in time with the recording.
@@ -525,11 +525,15 @@ permission the first time.
 
 ### If you don't want to record anything
 
-iOS ships better voices than the default. On the iPad: **Settings →
-Accessibility → Spoken Content → Voices → English**, and download a *Premium*
-or *Enhanced* voice (Ava, Allison, and Samantha are the warmest). They are a
-large improvement over the compact default, they're free, and the app will pick
-one up automatically — or you can choose it under Grown-Ups → Settings.
+iOS ships better voices than the default, and the app reads in **Zoe** when the
+iPad has her. To download her: open **Settings**, search for **Voices**, open the
+Accessibility result (on recent iOS it may sit under Read & Speak, Spoken
+Content or VoiceOver), then **English → Zoe** and download *Zoe (Premium)*.
+Close and reopen the app. Updating to 1.13.0 clears any voice pinned before and
+the old raised pitch, so Automatic picks Zoe; a voice chosen under Grown-Ups →
+Settings after that is kept. Some versions of iOS do not let web apps use
+downloaded Premium voices; if Grown-Ups still names another voice after a
+restart, that is why, and the app uses the best voice it is given.
 
 ---
 
@@ -767,7 +771,7 @@ kind.
 | `chance/js/homework.js` | homework photos, the question generator, realistic misspellings, and building a lesson from scanned words |
 | `chance/js/scan.js` | reads the words and math off a homework photo, on the device |
 | `chance/js/hwui.js` | the homework screens: camera, the grown-up word check, the hand-built editor |
-| `chance/js/stories.js` | Story Time: finger tracking, the read-along microphone, the reading buddy (Riley or Bubbles), the speeds and the "show me the word" game |
+| `chance/js/stories.js` | Story Time: finger tracking, the read-along microphone, the read-to-me voice, the speeds and the "show me the word" game |
 | `chance/data/stories.js` | the twelve stories |
 | `chance/js/body.js` | My Body: the blood and tonsil books, Finn's Tonsil Adventure, the microscope taps, the mouth picture and the healing calendar |
 | `chance/data/body-photos.js` | the real microscope photos, embedded, with the dataset's cell positions |
