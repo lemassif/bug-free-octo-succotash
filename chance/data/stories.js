@@ -106,10 +106,10 @@ window.STORIES = [
   {
     id: 'hide-seek', title: 'Hide and Seek with Tater', em: '🙈',
     pages: [
-      { art: '🙈 🔢 🏠', text: 'Cousin Tater came over to play. "Let\'s play hide and seek!" said {name}. Tater covered both eyes and counted to twenty. {name} ran off to find a good spot.' },
+      { art: '🙈 🔢 🏠', text: 'Cousin Tater came over to play. "Let\'s play hide and seek!" said {name}. Tater covered her eyes and counted to twenty. {name} ran off to find a good spot.' },
       { art: '🛏️ 🧺 🤫', text: '{name} looked under the bed, but it was too small. Then he saw the big laundry basket. He climbed in and pulled a blanket over his head. He had to be very, very quiet.' },
-      { art: '👣 🔍 😆', text: '"Ready or not, here I come!" called Tater. Tater looked behind the door and under the table. Then the blanket began to shake, because {name} was trying not to laugh. "Found you!" shouted Tater.' },
-      { art: '🔁 🧦 🍪', text: 'Now it was {name}\'s turn to count. Tater hid behind the big chair in the den. {name} found Tater by spotting two socks sticking out. They played until it was time for cookies.' }
+      { art: '👣 🔍 😆', text: '"Ready or not, here I come!" called Tater. She looked behind the door and under the table. Then the blanket began to shake, because {name} was trying not to laugh. "Found you!" shouted Tater.' },
+      { art: '🔁 🧦 🍪', text: 'Now it was {name}\'s turn to count. Tater hid behind the big chair in the den. {name} found her by spotting two socks sticking out. They played until it was time for cookies.' }
     ]
   }
 ];
