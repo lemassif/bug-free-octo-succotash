@@ -734,3 +734,10 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
 .st-sound { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 12px 14px; margin: 4px 0 14px; }
 .st-sound > b { font-size: 17px; }
 .st-sound-out { font-size: 15px; color: var(--ink-soft); margin-top: 6px; font-weight: 700; }
+/* Story Time speed: − Slower, a slider, Faster + */
+.st-speed-row { flex-wrap: nowrap; }
+.st-speed { flex: 1; min-width: 120px; accent-color: #4a72e0; height: 34px; }
+.st-step { white-space: nowrap; }
+.st-step:disabled { opacity: .4; }
+.st-speed-label { font-weight: 800; font-size: 17px; color: var(--ink); margin: 2px 0 0 100px; }
+@media (max-width: 560px) { .st-speed-label { margin-left: 0; } .st-pick-row.st-speed-row > b { min-width: 0; } }
