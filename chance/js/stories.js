@@ -39,17 +39,26 @@ window.Stories = (function () {
   delete state.voice; delete state.kidPitch;      // Riley and Bubbles are gone (1.13.0)
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
-  /* How fast the buddy reads, so his finger can keep up. "One word at
-     a time" says each word by itself and waits for his finger to get
-     there before going on. */
+  /* How fast Read to me goes, slowest first, so his finger can keep
+     up. The iPad's voice will not go much slower than about half speed,
+     so the slow steps read a few words at a time with a short pause
+     after each group: `chunk` is how many words are said together (0 =
+     a whole sentence) and `gap` the pause after each group, in ms.
+     "One word at a time" says each word by itself and waits for his
+     finger to get there before going on. */
   var SPEEDS = [
-    { id: 'word', em: '🐢', label: 'One word at a time', rate: .75 },
-    { id: 'slow', em: '🐌', label: 'Slow', rate: .55 },
-    { id: 'medium', em: '🚶', label: 'Medium', rate: .72 },
-    { id: 'normal', em: '🏃', label: 'Normal', rate: .9 }
+    { id: 'word', em: '🐢', label: 'One word at a time', rate: .75, chunk: 1 },
+    { id: 'two', em: '🐢', label: 'Two words at a time', rate: .5, chunk: 2, gap: 650 },
+    { id: 'three', em: '🐌', label: 'Three words at a time', rate: .5, chunk: 3, gap: 500 },
+    { id: 'phrase', em: '🐌', label: 'A few words at a time', rate: .52, chunk: 5, gap: 380 },
+    { id: 'slow', em: '🚶', label: 'Slow sentences', rate: .55, chunk: 0 },
+    { id: 'medium', em: '🚶', label: 'Medium', rate: .72, chunk: 0 },
+    { id: 'normal', em: '🏃', label: 'Normal', rate: .9, chunk: 0 }
   ];
-  function speed() { return SPEEDS.filter(function (s) { return s.id === state.speed; })[0] || SPEEDS[1]; }
-  if (!SPEEDS.some(function (s) { return s.id === state.speed; })) state.speed = 'slow';
+  function speed() { return SPEEDS.filter(function (s) { return s.id === state.speed; })[0] || SPEEDS[2]; }
+  // Once, on 1.14.0: the old "Slow" read too fast, so it moves to three words at a time.
+  if (!state.speed2) { if (!state.speed || state.speed === 'slow') state.speed = 'three'; state.speed2 = true; save(); }
+  if (!SPEEDS.some(function (s) { return s.id === state.speed; })) state.speed = 'three';
 
   var KID = {
     hello: 'Hi! I love stories! Let\'s read together.',
@@ -152,7 +161,7 @@ window.Stories = (function () {
     body.appendChild(soundCheck());
     body.appendChild(el('div', 'week-title', 'GROWN-UPS'));
     body.appendChild(el('p', 'rk-note', 'The stories are read in the same voice as the rest of the app: ' + Voice.currentVoiceName() +
-      (/^Zoe/.test(Voice.currentVoiceName()) ? '.' : '. (Zoe is not available to the app on this iPad yet: in Settings, search "Voices", then English, download Zoe (Premium), and close and reopen the app.)') +
+      (/^Zoe/.test(Voice.currentVoiceName()) ? '.' : '. (The iPad does not offer Zoe to this app: iPads keep downloaded voices like Zoe for Apple\'s own apps and give a home-screen app only their basic voices.)') +
       ' For a real child\'s voice, have a child record the lines in the recording booth; recorded lines always play instead of the computer voice.'));
     var g = el('div', 'row');
     g.appendChild(App.ui.btn('👂', 'Hear the voice', function () { Voice.stop(); kidSay(KID.hello); }));
@@ -204,20 +213,24 @@ window.Stories = (function () {
     return wrap;
   }
   var micUsed = false;
+  /* One counter for every story, so a reading still running from the
+     story he just left can never match the new story's number and
+     carry on reading underneath it. */
+  var GEN = 0;
 
   /* ============================ A PAGE ============================ */
   function open(id, mode) {
     var s = find(id);
     if (!s) return;
     stopAll();
-    R = { story: s, mode: mode, page: 0, gen: 0, helped: [], follow: { on: 0, all: 0 }, finds: { ok: 0, all: 0 } };
+    R = { story: s, mode: mode, page: 0, gen: ++GEN, helped: [], follow: { on: 0, all: 0 }, finds: { ok: 0, all: 0 } };
     showPage();
   }
 
   function showPage() {
     stopAll();
     var body = bodyEl, s = R.story, pg = s.pages[R.page];
-    R.gen++;
+    R.gen = ++GEN;
     R.built = build(pg);
     R.heard = {}; R.cur = -1; R.finger = -1; R.lastFinger = -1; R.lastFingerT = 0; R.traced = {};
     R.read = false; R.done = false; R.quiz = null; R.pageFollow = { on: 0, all: 0 };
@@ -469,27 +482,46 @@ window.Stories = (function () {
     return Voice.say(String(text), Object.assign({ kind: 'kid', rate: Math.max(.68, speed().rate) }, extra || {}));
   }
 
-  /* How fast. In the library a change plays a sample; on a page it
-     starts the page again at the new speed. */
+  /* How fast, as a slider with − and + buttons (slowest on the left).
+     In the library a change plays a sample; on a page it starts the
+     page again at the new speed. */
+  function speedIndex() { for (var i = 0; i < SPEEDS.length; i++) if (SPEEDS[i].id === state.speed) return i; return 2; }
+  function setSpeed(id, onChange, sample) {
+    var s = SPEEDS.filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    state.speed = s.id; save();
+    onChange();
+    if (!sample) return;
+    Voice.stop(); Voice.repair();
+    if (s.chunk === 1) {
+      'I will read one word at a time'.split(' ').forEach(function (x) { kidSay(x, { rate: s.rate }); });
+    } else if (s.chunk) {
+      var words = 'I will read a few words at a time, so your finger can keep up with me.'.split(' '), p = Promise.resolve();
+      for (var i = 0; i < words.length; i += s.chunk) {
+        (function (g) { p = p.then(function () { return kidSay(g, { rate: s.rate }); }).then(function () { return Voice.pause(s.gap); }); })(words.slice(i, i + s.chunk).join(' '));
+      }
+    } else kidSay('I will read whole sentences. Keep your finger on the words with me.', { rate: s.rate });
+  }
   function speedPicker(onChange, sample) {
     var w = el('div', 'st-pick');
-    var r2 = el('div', 'st-pick-row');
+    var r2 = el('div', 'st-pick-row st-speed-row');
     r2.appendChild(el('b', null, 'Speed:'));
-    SPEEDS.forEach(function (s) {
-      var b = el('button', 'st-chip' + (state.speed === s.id ? ' on' : ''), s.em + ' ' + s.label);
-      b.setAttribute('data-speed', s.id);
-      b.addEventListener('click', function () {
-        state.speed = s.id; save();
-        onChange();
-        if (!sample) return;
-        Voice.stop(); Voice.repair();
-        if (s.id === 'word') {
-          'I will read one word at a time'.split(' ').forEach(function (x) { kidSay(x, { rate: s.rate }); });
-        } else kidSay('I will read this fast. Keep your finger on the words with me.', { rate: s.rate });
-      });
-      r2.appendChild(b);
-    });
+    var i = speedIndex(), cur = SPEEDS[i];
+    var minus = el('button', 'st-chip st-step', '− Slower');
+    minus.setAttribute('data-step', '-1'); minus.disabled = i === 0;
+    var range = document.createElement('input');
+    range.type = 'range'; range.min = '0'; range.max = String(SPEEDS.length - 1); range.step = '1'; range.value = String(i);
+    range.className = 'st-speed'; range.setAttribute('aria-label', 'Reading speed');
+    var plus = el('button', 'st-chip st-step', 'Faster +');
+    plus.setAttribute('data-step', '1'); plus.disabled = i === SPEEDS.length - 1;
+    minus.addEventListener('click', function () { setSpeed(SPEEDS[Math.max(0, speedIndex() - 1)].id, onChange, sample); });
+    plus.addEventListener('click', function () { setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, speedIndex() + 1)].id, onChange, sample); });
+    range.addEventListener('change', function () { setSpeed(SPEEDS[+range.value].id, onChange, sample); });
+    r2.appendChild(minus); r2.appendChild(range); r2.appendChild(plus);
     w.appendChild(r2);
+    var lab = el('div', 'st-speed-label', cur.em + ' ' + cur.label);
+    lab.setAttribute('data-speed', cur.id);
+    w.appendChild(lab);
     return w;
   }
   function buddyActions() {
@@ -525,11 +557,12 @@ window.Stories = (function () {
     });
   }
   function readPage(gen) {
-    var p = Promise.resolve(), oneWord = state.speed === 'word';
+    var p = Promise.resolve(), sp = speed();
     R.built.sentences.forEach(function (snt, n) {
       p = p.then(function () {
         if (!alive(gen)) return;
-        if (oneWord) return readWords(snt, gen);
+        if (sp.chunk === 1) return readWords(snt, gen);
+        if (sp.chunk) return readChunks(snt, gen, sp);
         // before each new sentence, give his finger a moment to catch up
         return (n ? waitNear(gen, snt.a, 3000) : Promise.resolve()).then(function () { if (alive(gen)) return readSentence(snt, gen); });
       });
@@ -570,6 +603,33 @@ window.Stories = (function () {
         });
       })(i);
     }
+    return p;
+  }
+  /* 🐌 A few words at a time: the sentence in groups of `chunk` words
+     (a group also ends at a comma), each group lit word by word as it
+     is said, then a short pause. Before each group the reading waits
+     for his finger to catch up, as one word at a time does. */
+  function groups(snt, n) {
+    var toks = R.built.tokens, out = [], i = snt.a;
+    while (i <= snt.b) {
+      var j = Math.min(snt.b, i + n - 1);
+      for (var k = i; k < j; k++) if (/[,;:]["”’']?$/.test(toks[k].disp)) { j = k; break; }
+      out.push({ a: i, b: j, text: R.built.spoken.slice(toks[i].start, toks[j].end) });
+      i = j + 1;
+    }
+    return out;
+  }
+  function readChunks(snt, gen, sp) {
+    var p = Promise.resolve(), gs = groups(snt, sp.chunk);
+    gs.forEach(function (g, n) {
+      p = p.then(function () {
+        if (!alive(gen)) return;
+        return waitNear(gen, g.a, 2600).then(function () {
+          if (!alive(gen)) return;
+          return readSentence(g, gen).then(function () { return Voice.pause(n === gs.length - 1 ? sp.gap + 300 : sp.gap); });
+        });
+      });
+    });
     return p;
   }
   function setReading(i) {
@@ -754,7 +814,7 @@ window.Stories = (function () {
   }
   function stopAll() {
     stopListening();
-    if (R) R.gen++;
+    if (R) R.gen = ++GEN;
     try { Voice.stop(); } catch (e) {}
   }
 
@@ -772,6 +832,6 @@ window.Stories = (function () {
   return {
     render: render, open: open, voiceLines: voiceLines, stop: stopAll, KID: KID,
     // for the tests
-    _R: function () { return R; }, _build: build, _align: function (t) { align(t); }, _state: state
+    _R: function () { return R; }, _build: build, _align: function (t) { align(t); }, _state: state, _speeds: SPEEDS, _groups: function (snt, n) { return groups(snt, n); }
   };
 })();

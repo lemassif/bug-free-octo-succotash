@@ -39,6 +39,13 @@ window.Voice = (function () {
     'Microsoft Aria', 'Microsoft Jenny', 'Microsoft Zira', 'Microsoft Michelle'
   ];
 
+  /* Apple's joke voices (Bubbles, Bells, Zarvox…) and its old robot
+     voices. An iPad gives a home-screen app only its basic voices plus
+     these, so without this filter the grown-ups' list is mostly jokes.
+     They are never picked automatically and never listed. */
+  var NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Pipe Organ|Princess|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Kathy|Ralph|Fred)\b/i;
+  function novelty(v) { return NOVELTY.test(v.name || ''); }
+
   var settings = {
     rate: 0.82,   // slower than default; he is 7 and decoding as he listens
     pitch: 1,     // Zoe's own pitch: a Premium voice sounds wrong pushed higher
@@ -70,6 +77,7 @@ window.Voice = (function () {
     var idx = PREFERRED.findIndex(function (p) { return n.indexOf(p) === 0 || n === p; });
     var s = idx === -1 ? 500 : idx;
     if (!/^en/i.test(v.lang || '')) s += 1000;          // English only
+    if (novelty(v)) s += 2000;                           // never a joke voice
     if (/compact|eloquence/i.test(n)) s += 60;          // the tinny fallback voices
     var id = n + ' ' + (v.voiceURI || '');
     if (/premium/i.test(id)) s -= .5;                    // the best download of a voice first
@@ -83,7 +91,7 @@ window.Voice = (function () {
     voices = synth.getVoices() || [];
     if (!voices.length) return null;
     if (settings.voiceName) {
-      var pinned = voices.filter(function (v) { return v.name === settings.voiceName; })[0];
+      var pinned = voices.filter(function (v) { return v.name === settings.voiceName && !novelty(v); })[0];
       if (pinned) { chosen = pinned; return chosen; }
     }
     chosen = voices.slice().sort(function (a, b) { return score(a) - score(b); })[0] || null;
@@ -502,7 +510,7 @@ window.Voice = (function () {
     setMuted: function (m) { muted = !!m; if (muted) stop(); },
     isMuted: function () { return muted; },
     update: function (patch) { Object.assign(settings, patch || {}); saveSettings(); resolveVoice(); },
-    listVoices: function () { resolveVoice(); return voices.filter(function (v) { return /^en/i.test(v.lang || ''); }); },
+    listVoices: function () { resolveVoice(); return voices.filter(function (v) { return /^en/i.test(v.lang || '') && !novelty(v); }); },
     currentVoiceName: function () { return chosen ? chosen.name : 'device default'; },
     available: function () { return !!synth; }
   };

@@ -259,12 +259,20 @@ want to record anything* below).
 **How fast.** The top of the Story Time screen (and the bottom of every
 Read-to-me page) has the speed:
 
-- **Speed:** 🐢 **One word at a time** (each word said by itself, and the next
-  word waits up to about 2.5 seconds for his finger to get there; if his finger
-  isn't on the page it waits half that, so the story never stalls), 🐌 **Slow**
-  (the starting choice), 🚶 **Medium** or 🏃 **Normal**. At every speed, each
-  new sentence waits a moment for his finger to catch up. Changing it on a
-  story page starts that page again.
+- **Speed:** a slider with **− Slower** and **Faster +** buttons, seven steps,
+  slowest first: 🐢 **One word at a time** (each word said by itself, and the
+  next word waits up to about 2.5 seconds for his finger to get there; if his
+  finger isn't on the page it waits half that, so the story never stalls),
+  🐢 **Two words at a time**, 🐌 **Three words at a time** (the starting
+  choice), 🐌 **A few words at a time** (up to five), 🚶 **Slow sentences**
+  (what "Slow" used to be), 🚶 **Medium** and 🏃 **Normal**. The iPad's voice
+  will not go much slower than about half speed, so the in-between steps read
+  a small group of words, light them up as they are said, then pause (longer
+  for smaller groups) and wait for his finger before the next group. A group
+  also ends at a comma. Updating to 1.14.0 moves an iPad that was on the old
+  "Slow" to three words at a time, once. At every speed, each new sentence
+  waits a moment for his finger to catch up. Changing the speed on a story
+  page starts that page again.
 
 **No sound?** Tap 🔊 at the top of the story page: it resets the speech
 and says "Can you hear me?" The microphone pauses whenever a word is read out,
@@ -531,9 +539,11 @@ Accessibility result (on recent iOS it may sit under Read & Speak, Spoken
 Content or VoiceOver), then **English → Zoe** and download *Zoe (Premium)*.
 Close and reopen the app. Updating to 1.13.0 clears any voice pinned before and
 the old raised pitch, so Automatic picks Zoe; a voice chosen under Grown-Ups →
-Settings after that is kept. Some versions of iOS do not let web apps use
-downloaded Premium voices; if Grown-Ups still names another voice after a
-restart, that is why, and the app uses the best voice it is given.
+Settings after that is kept. In practice an iPad gives a home-screen app only
+its basic voices (Samantha) plus Apple's joke voices, and keeps downloaded
+voices like Zoe for Apple's own apps, so on Chance's iPad the app reads in
+Samantha. From 1.13.1 the joke voices (Bubbles, Bells, Zarvox and the rest) are
+never listed or picked.
 
 ---
 
