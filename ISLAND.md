@@ -27,6 +27,10 @@ iPad, open it in Safari, tap Share, then **Add to Home Screen**.
   kind-of-fish box suggests the river's usual catches. Nothing gets measured.
   Adding a fish ticks "Fish caught" for you.
 - **Headline** (optional) and the **journal entry** itself.
+  Copying a page from the paper journal? On an iPhone or iPad, tap in the
+  journal entry box, tap again, choose **Scan Text**, point the camera at the
+  page and tap **Insert** (the form has this tip too). Check the result:
+  handwriting can come out with a few mistakes.
 - **Photos.** **Take a photo** opens the camera. **Choose photos** opens the
   photo library and lets you pick several at once.
 

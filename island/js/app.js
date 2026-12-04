@@ -14,7 +14,7 @@
 import { createStore } from './store.js';
 import { preparePhoto } from './photos.js';
 
-export const VERSION = '1.3.4';
+export const VERSION = '1.3.5';
 const REPO_GUIDE = 'https://github.com/lemassif/bug-free-octo-succotash/blob/main/ISLAND.md';
 const DRAFT_KEY = 'island-dreams-draft';
 const PENDING_EMAIL_KEY = 'island-dreams-email';
@@ -1151,6 +1151,13 @@ function renderEdit(id) {
     title,
     h('label', { for: 'fBody' }, 'Journal entry'),
     body,
+    // iOS Live Text can type a photographed page straight into this box;
+    // a web page can't start it, so the tip just says where it is.
+    h('details', { class: 'tip' },
+      h('summary', null, '📄 Copying a page from the paper journal?'),
+      h('p', null, 'On an iPhone or iPad: tap in the box above, then tap it again. Choose ',
+        h('strong', null, 'Scan Text'), ' (you may need the ▸ arrow to find it), point the camera at the page, and tap ',
+        h('strong', null, 'Insert'), '. Read it over afterwards: handwriting can come out with a few mistakes.')),
     h('label', null, 'Photos'),
     h('div', { class: 'row photo-buttons' },
       h('button', { type: 'button', class: 'btn', onclick: () => camera.click() }, '📷 Take a photo'),
