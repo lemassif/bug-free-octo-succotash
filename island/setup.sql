@@ -173,6 +173,30 @@ begin
   end if;
 end $$;
 
+-- Keep-alive. Supabase pauses a free project that shows no database
+-- activity for a week. The GitHub workflow .github/workflows/island-keepalive.yml
+-- calls keep_awake() daily with the app's public key; it updates one
+-- timestamp in a one-row table and can do nothing else. (A plain read is
+-- not enough: reads the rules answer with nothing did not stop the pause.)
+create table if not exists public.keep_awake (
+  id         int primary key default 1 check (id = 1),
+  visited_at timestamptz not null default now(),
+  visits     bigint not null default 0
+);
+alter table public.keep_awake enable row level security; -- no policies: only keep_awake() touches it
+
+create or replace function public.keep_awake()
+returns timestamptz
+language sql volatile security definer
+set search_path = public
+as $$
+  insert into public.keep_awake (id, visited_at, visits) values (1, now(), 1)
+  on conflict (id) do update set visited_at = now(), visits = public.keep_awake.visits + 1
+  returning visited_at;
+$$;
+revoke all on function public.keep_awake() from public;
+grant execute on function public.keep_awake() to anon, authenticated;
+
 -- The first family member. CHANGE you@example.com to your own email address.
 -- (Left as the example, this step does nothing.)
 insert into public.members (email, name, added_by)

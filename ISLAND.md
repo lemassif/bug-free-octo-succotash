@@ -150,13 +150,17 @@ removed).
 ### Free-plan limits
 
 - **Photo storage: 1 GB.** That is roughly 3,000 photos at the app's size.
-- **Pausing.** Supabase pauses a free project after a week with no activity.
-  To prevent that, the GitHub workflow `.github/workflows/island-keepalive.yml`
-  makes one small read from the database every third day (it reads no journal
-  data). A red run in the repository's **Actions** tab means the project is
-  paused or unreachable: restore it from the Supabase dashboard; the data is
-  kept. GitHub stops scheduled workflows in a repository with no commits for
-  60 days; if that happens, re-enable it from the Actions tab.
+- **Pausing.** Supabase pauses a free project after a week with no database
+  activity. To prevent that, the GitHub workflow
+  `.github/workflows/island-keepalive.yml` calls `keep_awake()` in the database
+  once a day; it updates a single "last visited" timestamp and touches no
+  journal data. (A plain read was tried first and did not stop the pause.)
+  `keep_awake()` is created by `setup.sql`, so run the latest copy once.
+  A red run in the repository's **Actions** tab means the project is paused or
+  unreachable, or `setup.sql` needs running: restore the project from the
+  Supabase dashboard; the data is kept. GitHub stops scheduled workflows in a
+  repository with no commits for 60 days; if that happens, re-enable it from
+  the Actions tab.
 
 ## Files
 
