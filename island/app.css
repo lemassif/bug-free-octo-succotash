@@ -243,6 +243,9 @@ textarea { resize: vertical; line-height: 1.55; }
 
 /* ---- fish ---- */
 .hint { margin-top: -2px; }
+.tip { margin-top: 8px; font-size: 16px; color: var(--muted); }
+.tip summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--river); font-weight: 600; }
+.tip p { margin: 4px 0 0; }
 .add-fish { width: 100%; margin-top: 10px; border-style: dashed; }
 .fish-edits { display: grid; gap: 12px; }
 .fish-edit {
