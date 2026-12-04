@@ -1,20 +1,22 @@
 # Island Dreams keep-alive.
 #
-# Supabase pauses a free project after about a week with no activity, and
-# a paused project takes the family journal offline until someone restores
-# it by hand. Every three days this makes one small read from the journal's
-# database so the project always counts as active.
+# Supabase pauses a free project after about a week with no database
+# activity, and a paused project takes the family journal offline until
+# someone restores it by hand. Once a day this calls keep_awake() in the
+# journal's database (created by island/setup.sql), which updates a single
+# "last visited" timestamp, so the project always shows real activity.
+# A plain read was tried first and was not enough to stop the pause.
 #
-# It uses the same public key the app uses (read from island/config.js).
-# Without a family sign-in the database's rules return nothing, so no
-# journal data is read. A failed run means the project is paused or
-# unreachable: restore it at supabase.com.
+# It uses the same public key the app uses (read from island/config.js) and
+# touches no journal data. A failed run means the project is paused or
+# unreachable (restore it at supabase.com), or setup.sql has not been run
+# since keep_awake() was added.
 
 name: Island Dreams keep-alive
 
 on:
   schedule:
-    - cron: '23 14 */3 * *'   # every third day, 14:23 UTC
+    - cron: '23 14 * * *'     # every day, 14:23 UTC
   workflow_dispatch:           # "Run workflow" button in the Actions tab
 
 permissions:
@@ -25,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           sparse-checkout: island/config.js
           sparse-checkout-cone-mode: false
@@ -42,11 +44,29 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
-      - name: Visit the journal's database
+      - name: Record a visit in the journal's database
         run: |
-          curl --fail-with-body --silent --show-error \
+          set +e
+          out=$(curl --silent --show-error --write-out '\n%{http_code}' \
             --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 \
-            -H "apikey: ${{ steps.config.outputs.key }}" \
-            "${{ steps.config.outputs.url }}/rest/v1/options?select=kind&limit=1"
-          echo
-          echo "The journal's database answered; it stays active."
+            -X POST -H "apikey: ${{ steps.config.outputs.key }}" \
+            -H "Content-Type: application/json" -d '{}' \
+            "${{ steps.config.outputs.url }}/rest/v1/rpc/keep_awake")
+          status=$?
+          set -e
+          code=$(printf '%s' "$out" | tail -n1)
+          body=$(printf '%s' "$out" | sed '$d')
+          echo "$body"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Could not reach the journal's database. It is probably paused: restore it at supabase.com."
+            exit 1
+          fi
+          if [ "$code" = "404" ]; then
+            echo "::error::keep_awake() is missing. Run the latest island/setup.sql in the Supabase SQL Editor."
+            exit 1
+          fi
+          if [ "$code" -ge 300 ]; then
+            echo "::error::The journal's database answered HTTP $code."
+            exit 1
+          fi
+          echo "Visit recorded at $body; the project stays active."
