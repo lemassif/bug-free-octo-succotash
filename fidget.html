@@ -49,7 +49,7 @@
 
   #tabs { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 20px; z-index: 3;
     background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); }
-  .tab { padding: 11px 18px; border-radius: 15px; background: transparent; font-weight: 900; font-size: 16px; color: var(--mute); white-space: nowrap; }
+  .tab { padding: 11px 15px; border-radius: 15px; background: transparent; font-weight: 900; font-size: 16px; color: var(--mute); white-space: nowrap; }
   .tab.on { background: #f5f6fa; color: #1a1b20; }
 
   #flip { position: fixed; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 3; padding: 15px 30px; border-radius: 18px;
@@ -86,6 +86,7 @@
 <div id="tabs">
   <button class="tab on" data-toy="spinner">🌀 Spinner</button>
   <button class="tab" data-toy="popit">🔴 Pop-It</button>
+  <button class="tab" data-toy="cube">🎛️ Cube</button>
 </div>
 <div id="msg" class="hide"></div>
 
@@ -123,7 +124,7 @@ renderer.toneMapping = THREE.NoToneMapping;     // tone mapping happens in the f
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.fidget.v1';
-const S = Object.assign({ theme: 'white', toy: 'spinner', sound: true, bestSpin: 0, topRpm: 0, flicks: 0, pops: 0, popBest: 0, flips: 0, stars: {}, hinted: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ theme: 'white', toy: 'spinner', sound: true, bestSpin: 0, topRpm: 0, flicks: 0, pops: 0, popBest: 0, flips: 0, stars: {}, hinted: false, cubeClicks: 0, switches: 0, dialTurns: 0, gearTurns: 0, sides: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ---------------------------- scene ----------------------------- */
@@ -203,6 +204,10 @@ const M = {
   ceramic: new THREE.MeshPhysicalMaterial({ color: 0xf6f6f4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 }),
   darkGap: new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.7 }),
   engrave: new THREE.MeshPhysicalMaterial({ color: 0xe9e9ec, metalness: 1, roughness: 0.42, alphaMap: nameTexture('CHANCE'), alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
+  cubeBody: new THREE.MeshPhysicalMaterial({ color: 0xf1f1ee, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
+  cubePart: new THREE.MeshPhysicalMaterial({ color: 0xcc1426, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.15 }),
+  gap: new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  gapPart: new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 }),
   silRed: new THREE.MeshPhysicalMaterial({ color: 0xd3152b, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffb0b8), side: THREE.DoubleSide }),
   silWhite: new THREE.MeshPhysicalMaterial({ color: 0xf1efea, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide })
 };
@@ -217,6 +222,7 @@ function applyTheme() {
   M.engrave.color.set(white ? 0xe9e9ec : 0xc80f22); M.engrave.metalness = white ? 1 : 0.2;
   // pop-it: the frame in one color, the bubbles in rows of both
   if (popit) popit.recolor(white);
+  M.cubeBody.color.set(white ? 0xf1f1ee : 0xc8121f); M.cubePart.color.set(white ? 0xcc1426 : 0xf3f3f0);
 }
 
 /* ---------------------------- spinner ---------------------------- */
@@ -319,9 +325,137 @@ function buildPopit() {
   return { root, flipper, cells, half, recolor, flip: null };
 }
 
+/* ------------------------------ fidget cube ------------------------------
+   Six sides, like the real one: buttons, a switch, a dial, gears and a
+   ball, a joystick, and a smooth thumb rest. Each part lives on a "face"
+   group whose local +y points out of that side, so a finger on a face
+   can be turned into flat x/z coordinates on it. */
+const CU = { size: 34, r: 4.2 };
+function roundedBox(size, r) {
+  // a box whose vertices crowd near the edges, then get pushed round
+  const seg = 14, g = new THREE.BoxGeometry(size, size, size, seg, seg, seg), h = size / 2 - r;
+  const table = []; for (let k = 0; k <= seg; k++) table.push(k <= 4 ? -size / 2 + k * r / 4 : k >= 10 ? h + (k - 10) * r / 4 : -h + (k - 4) * (2 * h / 6));
+  const snap = (u) => table[Math.round((u + size / 2) / (size / seg))];
+  const p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.set(snap(p.getX(i)), snap(p.getY(i)), snap(p.getZ(i)));
+    c.set(Math.max(-h, Math.min(h, v.x)), Math.max(-h, Math.min(h, v.y)), Math.max(-h, Math.min(h, v.z)));
+    d.subVectors(v, c);
+    if (d.lengthSq() < 1e-8) d.set(n.getX(i), n.getY(i), n.getZ(i));
+    d.normalize();
+    v.copy(c).addScaledVector(d, r);
+    p.setXYZ(i, v.x, v.y, v.z); n.setXYZ(i, d.x, d.y, d.z);
+  }
+  return g;
+}
+function gearShape(teeth, ro, ri) {
+  const s = new THREE.Shape(), n = teeth * 4;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2, q = i % 4, r = q === 0 || q === 1 ? ro : ri;
+    const x = r * Math.cos(a), y = r * Math.sin(a);
+    if (i === 0) s.moveTo(x, y); else s.lineTo(x, y);
+  }
+  return s;
+}
+function slot(w, h, r) {        // a dark rounded opening around a part
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  const g = new THREE.ShapeGeometry(s, 16); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, M.gap); m.position.y = 0.04; return m;
+}
+function ringAt(r0, r1) { const g = new THREE.RingGeometry(r0, r1, 48); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, M.gap); m.position.y = 0.04; return m; }
+function buildCube() {
+  const root = new THREE.Group(), spin = new THREE.Group(); root.add(spin);
+  const body = new THREE.Mesh(roundedBox(CU.size, CU.r), M.cubeBody); body.castShadow = true; body.receiveShadow = true; spin.add(body);
+  const H = CU.size / 2, els = [];
+  const face = (normal, name) => {
+    const f = new THREE.Group(); f.name = name;
+    f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    f.position.copy(normal).multiplyScalar(H);
+    spin.add(f); return f;
+  };
+  const tag = (mesh, el) => { mesh.traverse(o => { o.userData.el = el; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); };
+
+  // 1. buttons (+y): three that click, two that stay quiet
+  const fB = face(new THREE.Vector3(0, 1, 0), 'buttons');
+  const btnG = lathe([[0, -1.2], [4.0, -1.2], [4.0, 1.4], [3.85, 2.0], [3.3, 2.35], [0, 2.42]], 48);
+  [[-9, -6, 0], [0, -6, 0], [9, -6, 0], [-4.5, 6.5, 1], [4.5, 6.5, 1]].forEach(([x, z, quiet]) => {
+    const el = { kind: 'button', face: fB, quiet: !!quiet, y: 0, target: 0 };
+    el.mesh = new THREE.Mesh(btnG, M.cubePart); el.mesh.position.set(x, 0, z);
+    fB.add(el.mesh); const rg = ringAt(4.05, 4.75); rg.position.x = x; rg.position.z = z; fB.add(rg);
+    tag(el.mesh, el); els.push(el);
+  });
+
+  // 2. switch (+z)
+  const fS = face(new THREE.Vector3(0, 0, 1), 'switch');
+  fS.add(slot(9, 17, 3.2));
+  const sw = { kind: 'switch', face: fS, on: false, a: -0.45, target: -0.45 };
+  sw.pivot = new THREE.Group(); fS.add(sw.pivot);
+  const lever = new THREE.Mesh(new THREE.CapsuleGeometry(2.3, 5.2, 8, 24), M.cubePart); lever.position.y = 4.2; sw.pivot.add(lever);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 7, 32), M.gapPart); hub.rotation.z = Math.PI / 2; hub.position.y = -1.2; sw.pivot.add(hub);
+  tag(sw.pivot, sw); els.push(sw);
+
+  // 3. dial (+x)
+  const fD = face(new THREE.Vector3(1, 0, 0), 'dial');
+  const ds = new THREE.Shape(); for (let i = 0; i <= 240; i++) { const a = i / 240 * Math.PI * 2, r = 10 + 0.38 * Math.cos(a * 30); i ? ds.lineTo(r * Math.cos(a), r * Math.sin(a)) : ds.moveTo(r * Math.cos(a), r * Math.sin(a)); }
+  const dg = new THREE.ExtrudeGeometry(ds, { depth: 2.4, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.4, bevelSegments: 3, curveSegments: 4 });
+  dg.rotateX(-Math.PI / 2);
+  const dial = { kind: 'dial', face: fD, a: 0, acc: 0, h: 3.3 };
+  dial.mesh = new THREE.Group(); fD.add(dial.mesh);
+  const dm = new THREE.Mesh(dg, M.cubePart); dm.position.y = 0.4; dial.mesh.add(dm);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.cubeBody); dot.position.set(6.8, 3.3, 0); dial.mesh.add(dot);
+  fD.add(ringAt(10.3, 11.1));
+  tag(dial.mesh, dial); els.push(dial);
+
+  // 4. gears and a ball (-x)
+  const fG = face(new THREE.Vector3(-1, 0, 0), 'gears');
+  const sg = slot(13, 10, 2.4); sg.position.x = -7; fG.add(sg);
+  const gg = new THREE.ExtrudeGeometry(gearShape(12, 4.1, 3.4), { depth: 2.4, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.2, bevelSegments: 2, curveSegments: 2 });
+  gg.translate(0, 0, -1.2); gg.rotateY(Math.PI / 2);
+  const gears = { kind: 'gears', face: fG, a: 0, acc: 0, list: [], h: 2.9 };
+  [-11, -7, -3].forEach(x => { const m = new THREE.Mesh(gg, M.cubePart); m.position.set(x, -1.2, 0); fG.add(m); gears.list.push(m); tag(m, gears); });
+  els.push(gears);
+  const ball = { kind: 'ball', face: fG, h: 3.7 };
+  ball.mesh = new THREE.Mesh(new THREE.SphereGeometry(4.6, 48, 32), M.chrome); ball.mesh.position.set(7.5, -0.9, 0); fG.add(ball.mesh);
+  const br = ringAt(4.4, 5.3); br.position.x = 7.5; fG.add(br);
+  tag(ball.mesh, ball); els.push(ball);
+
+  // 5. joystick (-z)
+  const fJ = face(new THREE.Vector3(0, 0, -1), 'joystick');
+  fJ.add(ringAt(0.1, 6.6));
+  const boot = new THREE.Mesh(lathe([[0, 0], [6.2, 0], [5.6, 0.9], [3.2, 1.8], [1.9, 2.3], [0, 2.4]], 40), M.gapPart); fJ.add(boot);
+  const joy = { kind: 'joy', face: fJ, x: 0, z: 0, vx: 0, vz: 0, held: false, edge: false, h: 8 };
+  joy.pivot = new THREE.Group(); fJ.add(joy.pivot);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.8, 6, 24), M.chrome); stick.position.y = 3; joy.pivot.add(stick);
+  const cap = new THREE.Mesh(lathe([[0, 0], [4.6, 0], [4.9, 0.6], [4.8, 1.6], [4.2, 2.3], [2.4, 2.75], [0, 2.85]], 48), M.cubePart); cap.position.y = 5.6; joy.pivot.add(cap);
+  tag(joy.pivot, joy); tag(boot, joy); els.push(joy);
+
+  // 6. thumb rest (-y): a smooth raised oval with a shallow dish
+  const fW = face(new THREE.Vector3(0, -1, 0), 'thumb');
+  const wg = new THREE.RingGeometry(0.0001, 1, 64, 14); wg.rotateX(-Math.PI / 2);
+  const wp = wg.attributes.position;
+  for (let i = 0; i < wp.count; i++) {
+    const x = wp.getX(i), z = wp.getZ(i), rho = Math.min(1, Math.hypot(x, z));
+    const y = rho < 0.82 ? 1.7 - 0.95 * (1 - (rho / 0.82) ** 2) : 1.7 * Math.cos((rho - 0.82) / 0.18 * Math.PI / 2);
+    wp.setXYZ(i, x * 12, y, z * 9);
+  }
+  wg.computeVertexNormals();
+  const stone = { kind: 'stone', face: fW, h: 1 };
+  stone.mesh = new THREE.Mesh(wg, M.cubePart); fW.add(stone.mesh); tag(stone.mesh, stone); els.push(stone);
+
+  root.position.y = 30;
+  spin.quaternion.setFromEuler(new THREE.Euler(0.42, -0.62, 0.12));
+  const b = blob(80, 0.26); b.position.y = -root.position.y + 0.05; root.add(b);
+  const faces = [fB, fS, fD, fG, fJ, fW];
+  return { root, spin, els, faces, sw, dial, gears, ball, joy, stone };
+}
+
 const spinner = buildSpinner();
 const popit = buildPopit();
-scene.add(spinner.root, popit.root);
+const cube = buildCube();
+scene.add(spinner.root, popit.root, cube.root);
 applyTheme();
 
 /* ------------------------------ sound ------------------------------ */
@@ -372,7 +506,14 @@ const sfx = {
   flick: () => { burst(0.09, 2600, 700, 0.35, 'noise'); },
   pop: () => { const k = 0.85 + Math.random() * 0.3; burst(0.07, 520 * k, 150 * k, 0.55, 'sine'); burst(0.035, 3200, 1400, 0.25, 'noise'); },
   chime: () => { burst(0.5, 880, 878, 0.18, 'sine'); setTimeout(() => burst(0.6, 1320, 1318, 0.16, 'sine'), 110); },
-  flip: () => { burst(0.35, 300, 900, 0.18, 'noise'); }
+  flip: () => { burst(0.35, 300, 900, 0.18, 'noise'); },
+  click: (v) => { burst(0.03, 4200, 2200, 0.5 * (v || 1), 'noise'); burst(0.025, 2100, 1200, 0.12 * (v || 1), 'square'); },
+  soft: () => { burst(0.03, 1300, 700, 0.14, 'noise'); },
+  clack: () => { burst(0.05, 2600, 900, 0.55, 'noise'); burst(0.06, 320, 140, 0.25, 'sine'); },
+  tick: (v) => { burst(0.016, 5200, 3200, 0.28 * (v || 1), 'noise'); },
+  roll: () => { burst(0.08, 900, 600, 0.06, 'noise'); },
+  boing: () => { burst(0.16, 240, 330, 0.14, 'triangle'); },
+  swish: () => { burst(0.12, 700, 450, 0.07, 'noise'); }
 };
 function updateWhir(rps, braking) {
   if (!whir) return;
@@ -481,6 +622,116 @@ function popitAnim(dt) {
   }
 }
 
+/* ------------------------------ the cube game ------------------------------ */
+const cg = { el: null, last: null, swishT: 0 };
+const CUBE_STARS = [
+  { id: 'c6', label: 'All 6 sides', test: () => Object.keys(S.sides).length >= 6 },
+  { id: 'c100', label: '100 clicks', test: () => S.cubeClicks >= 100 },
+  { id: 'cs25', label: 'Switch 25 times', test: () => S.switches >= 25 },
+  { id: 'cd10', label: '10 dial turns', test: () => S.dialTurns >= 10 },
+  { id: 'cg20', label: '20 gear rolls', test: () => S.gearTurns >= 20 }
+];
+const fPlane = new THREE.Plane(), fN = new THREE.Vector3(), fP = new THREE.Vector3(), fQ = new THREE.Quaternion();
+function faceHit(e, face, h) {        // where the finger is, flat on that side of the cube (at the height of the part's top)
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  face.getWorldQuaternion(fQ); face.getWorldPosition(fP);
+  fN.set(0, 1, 0).applyQuaternion(fQ);
+  fPlane.setFromNormalAndCoplanarPoint(fN, fP.addScaledVector(fN, h || 0));
+  const p = ray.ray.intersectPlane(fPlane, new THREE.Vector3());
+  return p ? face.worldToLocal(p) : null;
+}
+function cubePick(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObject(cube.spin, true);
+  if (!hits.length) return null;
+  return hits[0].object.userData.el || 'body';
+}
+function cubeDown(e) {
+  const el = cubePick(e);
+  if (!el || el === 'body') return false;
+  cg.el = el; cg.last = faceHit(e, el.face, el.h);
+  if (el.kind === 'button') { el.target = -1.25; S.cubeClicks++; el.quiet ? sfx.soft() : sfx.click(); }
+  else if (el.kind === 'switch') { el.on = !el.on; el.target = el.on ? 0.45 : -0.45; S.switches++; sfx.clack(); }
+  else if (el.kind === 'joy') { el.held = true; }
+  save();
+  return true;
+}
+function cubeMove(e) {
+  const el = cg.el; if (!el) return;
+  const p = faceHit(e, el.face, el.h); if (!p) return;
+  const q = cg.last; cg.last = p; if (!q) return;
+  if (el.kind === 'dial') {
+    let da = Math.atan2(-p.z, p.x) - Math.atan2(-q.z, q.x);
+    while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    el.a += da; el.acc += da; S.dialTurns += Math.abs(da) / (2 * Math.PI);
+    while (Math.abs(el.acc) > Math.PI / 12) { el.acc -= Math.sign(el.acc) * Math.PI / 12; sfx.tick(); }
+  } else if (el.kind === 'gears' || (el.kind === 'ball')) {
+    const dx = p.x - q.x, dz = p.z - q.z;
+    if (el.kind === 'gears') {
+      const da = dz / 4.1;           // rolled by the finger: turns by distance over radius
+      el.a += da; el.acc += da; S.gearTurns += Math.abs(da) / (2 * Math.PI);
+      el.list.forEach(m => { m.rotation.x = el.a; });
+      while (Math.abs(el.acc) > Math.PI / 6) { el.acc -= Math.sign(el.acc) * Math.PI / 6; sfx.tick(0.6); }
+    } else {
+      const d = Math.hypot(dx, dz);
+      if (d > 0.0001) {
+        const axis = new THREE.Vector3(dz, 0, -dx).normalize();
+        el.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, d / 4.6));
+        cg.swishT += d;
+        if (cg.swishT > 6) { cg.swishT = 0; sfx.roll(); }
+      }
+    }
+  } else if (el.kind === 'joy') {
+    el.x = Math.max(-1, Math.min(1, p.x / 6)); el.z = Math.max(-1, Math.min(1, p.z / 6));
+    const m = Math.hypot(el.x, el.z); if (m > 1) { el.x /= m; el.z /= m; }
+    const atEdge = m > 0.95;
+    if (atEdge && !el.edge) sfx.soft();
+    el.edge = atEdge;
+  } else if (el.kind === 'stone') {
+    cg.swishT += Math.hypot(p.x - q.x, p.z - q.z);
+    if (cg.swishT > 5) { cg.swishT = 0; sfx.swish(); }
+  }
+}
+function cubeUp() {
+  const el = cg.el; cg.el = null; cg.last = null;
+  if (!el) return;
+  if (el.kind === 'button') { el.target = 0; if (!el.quiet) setTimeout(() => sfx.click(0.45), 0); }
+  if (el.kind === 'joy') { el.held = false; if (Math.hypot(el.x, el.z) > 0.4) sfx.boing(); }
+  save();
+}
+const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+function cubeTurn(dx, dy) {
+  camRight.setFromMatrixColumn(camera.matrixWorld, 0); camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+  cube.spin.quaternion.premultiply(tmpQ.setFromAxisAngle(camUp, dx * 0.009));
+  cube.spin.quaternion.premultiply(tmpQ.setFromAxisAngle(camRight, dy * 0.009));
+  cube.spin.quaternion.normalize();
+}
+const toCam = new THREE.Vector3(), fN2 = new THREE.Vector3();
+function cubeAnim(dt) {
+  cube.els.forEach(el => {
+    if (el.kind === 'button') { el.y += (el.target - el.y) * Math.min(1, dt * 30); el.mesh.position.y = el.y; }
+    if (el.kind === 'switch') { el.a += (el.target - el.a) * Math.min(1, dt * 28); el.pivot.rotation.x = el.a; }
+    if (el.kind === 'dial') el.mesh.rotation.y = el.a;
+    if (el.kind === 'joy') {
+      if (!el.held) {       // a spring with a little wobble on the way back
+        el.vx += (-el.x * 260 - el.vx * 11) * dt; el.vz += (-el.z * 260 - el.vz * 11) * dt;
+        el.x += el.vx * dt; el.z += el.vz * dt;
+      } else { el.vx = el.vz = 0; }
+      el.pivot.rotation.x = el.z * 0.42; el.pivot.rotation.z = -el.x * 0.42;
+    }
+  });
+  // which side is he looking at?
+  toCam.copy(camera.position).sub(cube.root.position).normalize();
+  cube.faces.forEach(f => {
+    f.getWorldQuaternion(fQ); fN2.set(0, 1, 0).applyQuaternion(fQ);
+    if (fN2.dot(toCam) > 0.7 && !S.sides[f.name]) { S.sides[f.name] = 1; save(); }
+  });
+}
+
 /* ------------------------------- input ------------------------------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
 function planeHit(e, y) {
@@ -514,9 +765,12 @@ canvas.addEventListener('pointerdown', (e) => {
       sp.grab = ptr;
       hideHint();
     }
-  } else {
+  } else if (S.toy === 'popit') {
     const c = cellAt(e);
     if (c || popit.flip) { ptr.mode = 'pop'; popAt(c); hideHint(); }
+  } else {
+    ptr.mode = cubeDown(e) ? 'part' : 'turn';
+    hideHint();
   }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -526,6 +780,11 @@ canvas.addEventListener('pointermove', (e) => {
     view.el = Math.min(1.5, Math.max(0.42, view.el + (e.clientY - ptr.y) * 0.004));
     ptr.x = e.clientX; ptr.y = e.clientY;
     wasFull = false;            // the view moved: start the blur fresh
+  } else if (ptr.mode === 'turn') {
+    cubeTurn(e.clientX - ptr.x, e.clientY - ptr.y);
+    ptr.x = e.clientX; ptr.y = e.clientY;
+  } else if (ptr.mode === 'part') {
+    cubeMove(e);
   } else if (ptr.mode === 'pop') {
     popAt(cellAt(e));
   } else {
@@ -559,6 +818,7 @@ function release(e) {
     }
     sp.grab = null; sp.braking = false;
   }
+  if (ptr.mode === 'part') cubeUp();
   ptr = null;
 }
 canvas.addEventListener('pointerup', release);
@@ -572,12 +832,14 @@ function setToy(t) {
   tabs.forEach(b => b.classList.toggle('on', b.dataset.toy === t));
   spinner.root.visible = t === 'spinner';
   popit.root.visible = t === 'popit';
+  cube.root.visible = t === 'cube';
   $('flip').classList.toggle('hide', !(t === 'popit' && pg.popped === popit.cells.length && !popit.flip));
-  $('hint').innerHTML = t === 'spinner'
-    ? 'Swipe across the spinner to flick it!<br><span style="font-weight:700;color:#a9afbd;font-size:14px">Hold your finger on it to stop it. Drag the background to look around.</span>'
-    : 'Tap the bubbles to pop them!<br><span style="font-weight:700;color:#a9afbd;font-size:14px">Slide your finger to pop a whole row. Pop them all, then flip it.</span>';
+  const sub = (x) => '<br><span style="font-weight:700;color:#a9afbd;font-size:14px">' + x + '</span>';
+  $('hint').innerHTML = t === 'spinner' ? 'Swipe across the spinner to flick it!' + sub('Hold your finger on it to stop it. Drag the background to look around.')
+    : t === 'popit' ? 'Tap the bubbles to pop them!' + sub('Slide your finger to pop a whole row. Pop them all, then flip it.')
+    : 'Click, flip, spin and roll!' + sub('Drag the cube to turn it and find all 6 sides.');
   $('hint').style.opacity = '1';
-  view.el = t === 'spinner' ? 1.02 : 1.08;
+  view.el = t === 'spinner' ? 1.02 : t === 'popit' ? 1.08 : 0.5;
   fit();
   renderStars();
 }
@@ -585,11 +847,11 @@ tabs.forEach(b => b.addEventListener('click', () => { audio(); setToy(b.dataset.
 let hintTimer = null;
 function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 900); }
 function renderStars() {
-  const list = S.toy === 'spinner' ? STARS : POP_STARS;
+  const list = S.toy === 'spinner' ? STARS : S.toy === 'popit' ? POP_STARS : CUBE_STARS;
   $('stars').innerHTML = list.map(s => '<span class="st' + (S.stars[s.id] ? ' got' : '') + '">' + (S.stars[s.id] ? '⭐ ' : '☆ ') + s.label + '</span>').join('');
 }
 function checkStars() {
-  const list = S.toy === 'spinner' ? STARS : POP_STARS;
+  const list = S.toy === 'spinner' ? STARS : S.toy === 'popit' ? POP_STARS : CUBE_STARS;
   list.forEach(s => { if (!S.stars[s.id] && s.test()) { S.stars[s.id] = true; save(); toast('⭐ ' + s.label + '!'); sfx.chime(); renderStars(); } });
 }
 let toastT = null;
@@ -603,6 +865,9 @@ function hud() {
     $('big').innerHTML = Math.round(rpm()).toLocaleString() + '<small>RPM</small>';
     $('sub').innerHTML = 'Spin <b>' + clock(sp.spinning ? sp.spinT : 0) + '</b> · Best <b>' + clock(S.bestSpin) + '</b> · Top <b>' + Math.round(S.topRpm).toLocaleString() + '</b> RPM';
     if (topDirty) { save(); topDirty = false; }
+  } else if (S.toy === 'cube') {
+    $('big').innerHTML = S.cubeClicks.toLocaleString() + '<small>CLICKS</small>';
+    $('sub').innerHTML = 'Switch <b>' + S.switches + '</b> · Dial <b>' + Math.floor(S.dialTurns) + '</b> turns · Sides <b>' + Object.keys(S.sides).length + '</b>/6';
   } else {
     const secs = pg.running ? (performance.now() - pg.t0) / 1000 : (pg.popped === popit.cells.length ? pg.last || 0 : 0);
     $('big').innerHTML = pg.popped + '<small>/ ' + popit.cells.length + '</small>';
@@ -691,11 +956,11 @@ function fit() {
   smpRT.setSize(bw, bh); accRT.setSize(bw, bh);
   camera.aspect = w / h;
   // fill most of the screen, like it is held close
-  const radius = S.toy === 'spinner' ? 46 : popit.half * 1.15;
+  const radius = S.toy === 'spinner' ? 46 : S.toy === 'popit' ? popit.half * 1.15 : 31;
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const fill = S.toy === 'spinner' ? 0.74 : 0.8;
+  const fill = S.toy === 'spinner' ? 0.74 : S.toy === 'popit' ? 0.8 : 0.66;
   view.dist = radius / (t * Math.min(1, camera.aspect) * fill);
-  view.target.y = S.toy === 'spinner' ? 7 : 6;
+  view.target.y = S.toy === 'spinner' ? 7 : S.toy === 'popit' ? 6 : 30;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', fit);
@@ -726,7 +991,8 @@ function frame(now) {
   }
   sp.prevTh = sp.th;
   if (S.toy === 'spinner') { spinnerPhysics(dt); spinClock(dt); }
-  else popitAnim(dt);
+  else if (S.toy === 'popit') popitAnim(dt);
+  else cubeAnim(dt);
   updateWhir(Math.abs(sp.w) / (2 * Math.PI), sp.braking);
 
   if (window.FIDGET && FIDGET.noDraw) return;      // tests only: skip the drawing to keep input fast
@@ -770,8 +1036,8 @@ function frame(now) {
   if (hudT > 0.1) { hudT = 0; hud(); checkStars(); }
 }
 
-setToy(S.toy === 'popit' ? 'popit' : 'spinner');
-window.FIDGET = { ok: true, S, sp, pg, popit, spinner, setToy, popAt, doFlip, rpm, view, camera };
+setToy(['popit', 'cube'].indexOf(S.toy) >= 0 ? S.toy : 'spinner');
+window.FIDGET = { ok: true, S, sp, pg, popit, spinner, setToy, popAt, doFlip, rpm, view, camera, cube, cubeTurn };
 requestAnimationFrame((t) => { last = t; frame(t); });
 </script>
 <script>setTimeout(function () { if (!window.FIDGET || !window.FIDGET.ok) { var m = document.getElementById('msg'); if (m && m.classList.contains('hide')) { m.textContent = 'Fidget Lab needs a browser with 3D graphics (WebGL 2). Try Safari or Chrome.'; m.classList.remove('hide'); } } }, 6000);</script>
