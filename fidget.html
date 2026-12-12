@@ -61,6 +61,68 @@
   #toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); z-index: 5; pointer-events: none; opacity: 0; text-align: center;
     font-weight: 900; font-size: clamp(26px, 6vw, 44px); color: #fff; text-shadow: 0 3px 0 #9a0d1d, 0 0 24px rgba(0,0,0,.6); transition: opacity .25s, transform .35s cubic-bezier(.2,1.6,.4,1); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #coins { min-width: 64px; height: 46px; padding: 0 12px; border-radius: 14px; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,214,90,.4); display: grid; place-items: center; font-weight: 900; font-size: 17px; color: #ffd65a; font-variant-numeric: tabular-nums; }
+  #coins.bump { animation: bump .35s; }
+  @keyframes bump { 40% { transform: scale(1.18); } }
+
+  /* speed tools (spinner only) */
+  #tools { position: fixed; left: max(10px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+  #tools button { width: 54px; height: 54px; border-radius: 16px; font-size: 25px; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); }
+  #tools button.on { background: #f5f6fa; box-shadow: 0 0 0 3px rgba(227,38,58,.9); }
+  #hold { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 66%; transform: translateY(-50%); width: 104px; height: 104px; border-radius: 50%; z-index: 3; touch-action: none;
+    font-weight: 900; font-size: 15px; line-height: 1.15; color: #fff; background: radial-gradient(circle at 35% 30%, #ff6a78, #b30f22); box-shadow: 0 7px 0 #6e0a16, 0 12px 26px rgba(0,0,0,.45); border: 3px solid rgba(255,255,255,.55); }
+  #hold b { display: block; font-size: 32px; }
+  #hold.down { transform: translateY(calc(-50% + 5px)); box-shadow: 0 2px 0 #6e0a16, 0 6px 14px rgba(0,0,0,.45); filter: brightness(1.15); }
+  #cord { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 22%; height: 46%; width: 64px; z-index: 3; touch-action: none; }
+  #cord .track { position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: repeating-linear-gradient(180deg, #e8e8e8 0 8px, #c8142a 8px 16px); opacity: .85; }
+  #cord .grip { position: absolute; left: 0; top: 0; width: 64px; height: 46px; border-radius: 14px; background: linear-gradient(180deg, #ff5466, #b30f22); border: 3px solid rgba(255,255,255,.7);
+    box-shadow: 0 6px 14px rgba(0,0,0,.45); display: grid; place-items: center; font-weight: 900; font-size: 13px; color: #fff; }
+  #cord .grip.back { transition: top .35s cubic-bezier(.3,1.6,.5,1); }
+
+  /* the shop */
+  #shop { position: fixed; left: 0; right: 0; bottom: 0; height: min(60vh, 600px); z-index: 6; display: flex; flex-direction: column;
+    background: rgba(16,17,22,.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,.16);
+    border-radius: 24px 24px 0 0; box-shadow: 0 -14px 40px rgba(0,0,0,.5); padding-bottom: env(safe-area-inset-bottom); }
+  .shop-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px; }
+  .shop-head b { font-size: 20px; flex: 1; }
+  .shop-head .x { width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,.1); font-size: 20px; }
+  .shop-tabs { display: flex; gap: 6px; padding: 4px 12px 10px; overflow-x: auto; }
+  .shop-tabs button { padding: 9px 14px; border-radius: 12px; background: rgba(255,255,255,.08); font-weight: 900; font-size: 15px; color: var(--mute); white-space: nowrap; }
+  .shop-tabs button.on { background: #f5f6fa; color: #1a1b20; }
+  #shopBody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 20px; touch-action: pan-y; -webkit-user-select: none; }
+  .sec { margin: 12px 0 6px; font-weight: 900; font-size: 15px; letter-spacing: .5px; color: #ffd0d5; }
+  .sec small { color: var(--mute); font-weight: 700; letter-spacing: 0; margin-left: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 10px 15px; border-radius: 12px; background: rgba(255,255,255,.08); font-weight: 900; font-size: 16px; border: 2px solid transparent; }
+  .chip.on { border-color: #ff4a5c; background: rgba(255,74,92,.18); }
+  .sw { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); position: relative; }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 3px #ff4a5c; }
+  .sw i { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 800; color: var(--mute); white-space: nowrap; margin-top: 2px; }
+  .swrow { display: flex; flex-wrap: wrap; gap: 10px 10px; padding-bottom: 14px; }
+  .card { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.06); border: 2px solid transparent; margin-bottom: 8px; }
+  .card.on { border-color: #ff4a5c; }
+  .card .em { font-size: 34px; width: 46px; text-align: center; }
+  .card .tx { flex: 1; }
+  .card .tx b { display: block; font-size: 16px; }
+  .card .tx span { font-size: 13px; color: var(--mute); font-weight: 700; }
+  .buy { padding: 10px 14px; border-radius: 12px; font-weight: 900; font-size: 15px; background: linear-gradient(180deg, #ffe07a, #e0a91a); color: #3a2600; white-space: nowrap; }
+  .buy.use { background: #f5f6fa; color: #1a1b20; }
+  .buy.got { background: rgba(255,255,255,.1); color: var(--mute); }
+  .buy[disabled] { opacity: .45; }
+  .inp { width: 100%; max-width: 320px; padding: 11px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: var(--ink);
+    font: inherit; font-weight: 900; font-size: 18px; letter-spacing: 2px; -webkit-user-select: text; user-select: text; }
+  .mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .mine .card { flex-direction: column; text-align: center; gap: 6px; margin: 0; }
+  .mine svg { width: 86px; height: 86px; }
+  .mine .acts { display: flex; gap: 6px; }
+  .mine .acts button { padding: 7px 10px; border-radius: 10px; font-weight: 900; font-size: 13px; background: rgba(255,255,255,.1); }
+  @media (max-width: 560px) {
+    .tab { padding: 10px 8px; font-size: 14px; }
+    #title { font-size: 12px; letter-spacing: 1px; }
+    #coins { min-width: 0; padding: 0 8px; font-size: 15px; }
+    .ib { width: 40px; height: 40px; font-size: 18px; }
+  }
   #msg { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; padding: 24px; text-align: center; font-weight: 800; font-size: 18px; background: #121317; }
 </style>
 </head>
@@ -72,6 +134,7 @@
 <div id="top">
   <a class="ib" href="index.html" aria-label="Back to the arcade">🏠</a>
   <div id="title">FIDGET <b>LAB</b></div>
+  <div id="coins" aria-label="Coins">🪙 0</div>
   <button class="ib" id="bColor" aria-label="Swap the colors">🎨</button>
   <button class="ib" id="bCam" aria-label="Use the camera">📷</button>
   <button class="ib" id="bSnd" aria-label="Sound on or off">🔊</button>
@@ -87,6 +150,17 @@
   <button class="tab on" data-toy="spinner">🌀 Spinner</button>
   <button class="tab" data-toy="popit">🔴 Pop-It</button>
   <button class="tab" data-toy="cube">🎛️ Cube</button>
+  <button class="tab" data-toy="shop">🛠️ Shop</button>
+</div>
+<div id="tools" class="hide"></div>
+<button id="hold" class="hide"><b>🌬️</b>HOLD</button>
+<div id="cord" class="hide"><div class="track"></div><div class="grip">PULL ⬇</div></div>
+<div id="shop" class="hide">
+  <div class="shop-head"><b>🛠️ Fidget Shop</b><button class="x" id="shopX" aria-label="Close the shop">✕</button></div>
+  <div class="shop-tabs" id="shopTabs">
+    <button data-s="build" class="on">🔧 Build</button><button data-s="tools">⚡ Speed tools</button><button data-s="paint">🎨 Paint</button><button data-s="mine">⭐ My fidgets</button>
+  </div>
+  <div id="shopBody"></div>
 </div>
 <div id="msg" class="hide"></div>
 
@@ -94,7 +168,7 @@
 import * as THREE from './three.module.min.js';
 
 /* ================================================================
-   FIDGET LAB: a 3D fidget spinner and pop-it, in red and white.
+   FIDGET LAB: 3D fidget toys in red and white, and a shop to build his own.
 
    Realism comes from three things:
    - studio lighting: a soft-box "photo studio" is rendered once into
@@ -124,8 +198,14 @@ renderer.toneMapping = THREE.NoToneMapping;     // tone mapping happens in the f
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.fidget.v1';
-const S = Object.assign({ theme: 'white', toy: 'spinner', sound: true, bestSpin: 0, topRpm: 0, flicks: 0, pops: 0, popBest: 0, flips: 0, stars: {}, hinted: false, cubeClicks: 0, switches: 0, dialTurns: 0, gearTurns: 0, sides: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ theme: 'white', toy: 'spinner', sound: true, bestSpin: 0, topRpm: 0, flicks: 0, pops: 0, popBest: 0, flips: 0, stars: {}, hinted: false, cubeClicks: 0, switches: 0, dialTurns: 0, gearTurns: 0, sides: {}, coins: 200, coinBank: 0, owned: {}, tool: 'finger', designs: null, cur: 0, paint: null }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+// his own spinners: the first one is the white-and-red one with his name on it
+const newDesign = (o) => Object.assign({ name: 'Chance Classic', arms: 3, body: 'white', parts: 'redMetal', bearing: 'hybrid', weight: 'none', text: 'CHANCE' }, o || {});
+if (!Array.isArray(S.designs) || !S.designs.length) S.designs = [S.theme === 'red' ? newDesign({ body: 'red', parts: 'white' }) : newDesign()];
+if (!(S.cur >= 0 && S.cur < S.designs.length)) S.cur = 0;
+if (!S.paint) S.paint = S.theme === 'red' ? { popFrame: 'white', popA: 'red', popB: 'white', cubeBody: 'red', cubePart: 'white' } : { popFrame: 'red', popA: 'white', popB: 'red', cubeBody: 'white', cubePart: 'red' };
+const design = () => S.designs[S.cur];
 
 /* ---------------------------- scene ----------------------------- */
 const scene = new THREE.Scene();
@@ -183,7 +263,63 @@ function blob(size, opacity) {
   return m;
 }
 
+/* ----------------------------- the catalog ----------------------------- */
+const PAINT = {
+  white:     { name: 'White',      hex: '#f2f2ef', c: 0xf2f2ef, m: 0, r: 0.32 },
+  red:       { name: 'Red',        hex: '#c8121f', c: 0xc4101f, m: 0, r: 0.26 },
+  black:     { name: 'Black',      hex: '#17171b', c: 0x141417, m: 0, r: 0.3 },
+  blue:      { name: 'Blue',       hex: '#1846c8', c: 0x1846c8, m: 0, r: 0.28 },
+  green:     { name: 'Green',      hex: '#1f9a4a', c: 0x1f9a4a, m: 0, r: 0.3 },
+  orange:    { name: 'Orange',     hex: '#f06a12', c: 0xf06a12, m: 0, r: 0.3 },
+  yellow:    { name: 'Yellow',     hex: '#f2c31a', c: 0xf2c31a, m: 0, r: 0.3 },
+  purple:    { name: 'Purple',     hex: '#6a2ac8', c: 0x6a2ac8, m: 0, r: 0.3 },
+  redMetal:  { name: 'Red metal',  hex: 'radial-gradient(circle at 35% 30%, #ff7a86, #a00c1c)', c: 0xc80f22, m: 1, r: 0.3 },
+  blueMetal: { name: 'Blue metal', hex: 'radial-gradient(circle at 35% 30%, #8fb0ff, #1a3c9a)', c: 0x2a5ad8, m: 1, r: 0.3 },
+  gold:      { name: 'Gold',       hex: 'radial-gradient(circle at 35% 30%, #fff0b0, #b07d1c)', c: 0xd9a63a, m: 1, r: 0.22 },
+  chrome:    { name: 'Chrome',     hex: 'radial-gradient(circle at 35% 30%, #ffffff, #7c8088)', c: 0xdfe1e4, m: 1, r: 0.07 },
+  rainbow:   { name: 'Rainbow',    hex: 'conic-gradient(#ff5a6a, #ffd34d, #5aff8a, #5ac8ff, #b05aff, #ff5a6a)', c: 0xc8c8cc, m: 1, r: 0.16, irid: true },
+  glow:      { name: 'Glow',       hex: 'radial-gradient(circle, #eaffef, #6dff94)', c: 0xc8ffd2, m: 0, r: 0.35, glow: 0x39ff6a }
+};
+const SOFT = ['white', 'red', 'black', 'blue', 'green', 'orange', 'yellow', 'purple', 'glow'];
+const BEARINGS = {
+  hybrid:  { em: '⚪', name: 'Ceramic hybrid', cap: 8000,  drag: 1,    price: 0,   tip: 'White ceramic balls. Tops out at 8,000 RPM.' },
+  ceramic: { em: '⚫', name: 'Full ceramic',   cap: 15000, drag: 0.7,  price: 300, tip: 'Black ceramic balls. Smoother, longer spins, up to 15,000 RPM.' },
+  maglev:  { em: '🧲', name: 'Mag-lev',        cap: 30000, drag: 0.35, price: 900, tip: 'No balls at all: magnets float it. Up to 30,000 RPM and super long spins.' }
+};
+const WEIGHTS = {
+  none:     { em: '⭕', name: 'No weights', drag: 1,    price: 0,   tip: 'Light and quick.' },
+  brass:    { em: '🟡', name: 'Brass rings', drag: 0.8,  price: 120, tip: 'Heavier rims keep it spinning longer.' },
+  tungsten: { em: '🔩', name: 'Tungsten rings', drag: 0.62, price: 350, tip: 'The heaviest metal rings: the longest spins.' }
+};
+const TOOLS = [
+  { id: 'finger', em: '👆', name: 'Finger flick', max: 2700, price: 0, tip: 'Swipe across it. Up to about 2,700 RPM.' },
+  { id: 'air', em: '🌬️', name: 'Air blaster', max: 6000, price: 150, tip: 'Hold the button to blast air at it. Up to 6,000 RPM.' },
+  { id: 'cord', em: '🪢', name: 'Ripcord launcher', max: 12000, price: 400, tip: 'Pull the cord down fast to launch it. Up to 12,000 RPM.' },
+  { id: 'turbo', em: '🚀', name: 'Turbo motor', max: 25000, price: 1200, tip: 'Hold the button and the motor spins it up to 25,000 RPM.' }
+];
+const toolBy = (id) => TOOLS.find(t => t.id === id) || TOOLS[0];
+const RAD = (rpmv) => rpmv * 2 * Math.PI / 60;
+
 /* --------------------------- materials --------------------------- */
+// one painted finish: glossy plastic, metal, rainbow titanium or glow-in-the-dark
+function paintMat(key, kind) {
+  const P = PAINT[key] || PAINT.white;
+  const o = { color: P.c, metalness: P.m, roughness: P.r };
+  if (kind === 'silicone') Object.assign(o, { metalness: 0, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide });
+  else if (kind === 'plastic') Object.assign(o, { roughness: P.m ? 0.3 : 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 });
+  else Object.assign(o, P.m ? { clearcoat: 0.3, clearcoatRoughness: 0.2 } : { clearcoat: 1, clearcoatRoughness: 0.07 });
+  if (P.irid) Object.assign(o, { iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [180, 820] });
+  if (P.glow) Object.assign(o, { emissive: P.glow, emissiveIntensity: 0.55 });
+  return new THREE.MeshPhysicalMaterial(o);
+}
+function setPaint(mat, key, kind) {          // repaint a shared material in place
+  const fresh = paintMat(key, kind);
+  ['color', 'emissive', 'sheenColor'].forEach(k => { if (fresh[k] && mat[k]) mat[k].copy(fresh[k]); });
+  ['metalness', 'roughness', 'clearcoat', 'clearcoatRoughness', 'iridescence', 'iridescenceIOR', 'emissiveIntensity', 'sheen'].forEach(k => { mat[k] = fresh[k]; });
+  mat.iridescenceThicknessRange = fresh.iridescenceThicknessRange;
+  mat.needsUpdate = true; fresh.dispose();
+}
+const isLight = (key) => { const c = new THREE.Color((PAINT[key] || PAINT.white).c), hsl = {}; c.getHSL(hsl); return hsl.l > 0.55 || key === 'chrome' || key === 'gold' || key === 'glow'; };
 function nameTexture(text) {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
@@ -198,77 +334,80 @@ function nameTexture(text) {
   return t;
 }
 const M = {
-  gloss: new THREE.MeshPhysicalMaterial({ color: 0xf2f2ef, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.07 }),
-  anod: new THREE.MeshPhysicalMaterial({ color: 0xc80f22, metalness: 1, roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.2 }),
   chrome: new THREE.MeshPhysicalMaterial({ color: 0xdfe1e4, metalness: 1, roughness: 0.1 }),
   ceramic: new THREE.MeshPhysicalMaterial({ color: 0xf6f6f4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 }),
   darkGap: new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.7 }),
-  engrave: new THREE.MeshPhysicalMaterial({ color: 0xe9e9ec, metalness: 1, roughness: 0.42, alphaMap: nameTexture('CHANCE'), alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
   cubeBody: new THREE.MeshPhysicalMaterial({ color: 0xf1f1ee, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
   cubePart: new THREE.MeshPhysicalMaterial({ color: 0xcc1426, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.15 }),
   gap: new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
   gapPart: new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 }),
-  silRed: new THREE.MeshPhysicalMaterial({ color: 0xd3152b, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffb0b8), side: THREE.DoubleSide }),
-  silWhite: new THREE.MeshPhysicalMaterial({ color: 0xf1efea, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide })
+  popFrame: paintMat('red', 'silicone'), popA: paintMat('white', 'silicone'), popB: paintMat('red', 'silicone'),
 };
-function applyTheme() {
-  const white = S.theme === 'white';
-  // spinner: glossy body in one color, anodized caps and rings in the other
-  M.gloss.color.set(white ? 0xf2f2ef : 0xc4101f);
-  M.gloss.roughness = white ? 0.32 : 0.26;
-  if (white) { M.anod.color.set(0xc80f22); M.anod.metalness = 1; M.anod.roughness = 0.3; }
-  else { M.anod.color.set(0xf4f4f1); M.anod.metalness = 0; M.anod.roughness = 0.16; }
-  M.anod.needsUpdate = true;
-  M.engrave.color.set(white ? 0xe9e9ec : 0xc80f22); M.engrave.metalness = white ? 1 : 0.2;
-  // pop-it: the frame in one color, the bubbles in rows of both
-  if (popit) popit.recolor(white);
-  M.cubeBody.color.set(white ? 0xf1f1ee : 0xc8121f); M.cubePart.color.set(white ? 0xcc1426 : 0xf3f3f0);
+function applyPaint() {
+  const P = S.paint;
+  setPaint(M.popFrame, P.popFrame, 'silicone'); setPaint(M.popA, P.popA, 'silicone'); setPaint(M.popB, P.popB, 'silicone');
+  setPaint(M.cubeBody, P.cubeBody, 'plastic'); setPaint(M.cubePart, P.cubePart, 'plastic');
 }
 
 /* ---------------------------- spinner ---------------------------- */
-const SP = { D: 27, R: 15, Rc: 12, hole: 12.2, thick: 7, bevel: 1.2 };
-function spinnerOutline() {
-  const { D, R, Rc } = SP, sh = new THREE.Shape();
-  const Dc = (D + Math.sqrt(D * D - 4 * (D * D - (R + Rc) * (R + Rc)))) / 2;
-  const lobes = [0, 1, 2].map(i => { const a = Math.PI / 2 + i * 2 * Math.PI / 3; return { a, x: D * Math.cos(a), y: D * Math.sin(a) }; });
-  const conc = [0, 1, 2].map(i => { const a = lobes[i].a + Math.PI / 3; return { a, x: Dc * Math.cos(a), y: Dc * Math.sin(a) }; });
+const SP = { R: 15, hole: 12.2, thick: 7, bevel: 1.2 };
+/* The outline: n round lobes joined by concave curves. The curves are
+   sized so the "waist" around the middle bearing is always 15 mm. */
+function spinnerOutline(n) {
+  const R = SP.R, th = Math.PI / n, W = n === 2 ? 13.5 : 15;
+  const D = n === 2 ? 27 : Math.max(27, (R + 3) / Math.sin(th));
+  const Rc = (R * R - W * W + 2 * D * W * Math.cos(th) - D * D) / (2 * (W - D * Math.cos(th) - R)), Dc = W + Rc;
+  const sh = new THREE.Shape();
+  const lobes = [], conc = [];
+  for (let i = 0; i < n; i++) { const a = Math.PI / 2 + i * 2 * th; lobes.push({ a, x: D * Math.cos(a), y: D * Math.sin(a) }); }
+  for (let i = 0; i < n; i++) { const a = lobes[i].a + th; conc.push({ a, x: Dc * Math.cos(a), y: Dc * Math.sin(a) }); }
   const tan = (L, C) => { const dx = C.x - L.x, dy = C.y - L.y, d = Math.hypot(dx, dy); return { x: L.x + R * dx / d, y: L.y + R * dy / d }; };
-  for (let i = 0; i < 3; i++) {
-    const L = lobes[i], Cp = conc[(i + 2) % 3], Cn = conc[i];
+  for (let i = 0; i < n; i++) {
+    const L = lobes[i], Cp = conc[(i + n - 1) % n], Cn = conc[i];
     const t1 = tan(L, Cp), t2 = tan(L, Cn);
     let s1 = Math.atan2(t1.y - L.y, t1.x - L.x), s2 = Math.atan2(t2.y - L.y, t2.x - L.x);
     while (s2 <= s1) s2 += Math.PI * 2;      // long way round the outside of the lobe
     if (i === 0) sh.moveTo(t1.x, t1.y);
     sh.absarc(L.x, L.y, R, s1, s2, false);
-    const Ln = lobes[(i + 1) % 3], t3 = tan(Ln, Cn);
+    const Ln = lobes[(i + 1) % n], t3 = tan(Ln, Cn);
     sh.absarc(Cn.x, Cn.y, Rc, Math.atan2(t2.y - Cn.y, t2.x - Cn.x), Math.atan2(t3.y - Cn.y, t3.x - Cn.x), true);
   }
   const hole = (x, y) => { const p = new THREE.Path(); p.absarc(x, y, SP.hole, 0, Math.PI * 2, true); return p; };
   sh.holes.push(hole(0, 0));
   lobes.forEach(L => sh.holes.push(hole(L.x, L.y)));
-  return { shape: sh, lobes };
+  return { shape: sh, lobes, outer: D + R + SP.bevel };
 }
 function lathe(pts, seg) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 96); }
 function ring(r0, r1, h, ch) {          // a bearing race: a ring with small chamfers
   const c = ch || 0.35, y = h / 2;
   return lathe([[r0 + c, -y], [r1 - c, -y], [r1, -y + c], [r1, y - c], [r1 - c, y], [r0 + c, y], [r0, y - c], [r0, -y + c], [r0 + c, -y]], 96);
 }
-function buildSpinner() {
+function buildSpinner(d) {
   const root = new THREE.Group(), rotor = new THREE.Group(), fixed = new THREE.Group();
   root.add(rotor); root.add(fixed);
-  const { shape, lobes } = spinnerOutline();
+  const n = Math.max(2, Math.min(6, d.arms | 0 || 3));
+  const B = BEARINGS[d.bearing] || BEARINGS.hybrid;
+  const mats = {
+    body: paintMat(d.body), parts: paintMat(d.parts),
+    housing: d.weight === 'brass' ? paintMat('gold') : d.weight === 'tungsten' ? new THREE.MeshPhysicalMaterial({ color: 0x55575c, metalness: 1, roughness: 0.34 }) : paintMat(d.parts),
+    ball: d.bearing === 'ceramic' ? new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03 }) : M.ceramic,
+    gap: d.bearing === 'maglev' ? new THREE.MeshStandardMaterial({ color: 0x0a1a33, emissive: 0x2a8cff, emissiveIntensity: 1.6, roughness: 0.4 }) : M.darkGap,
+    engrave: new THREE.MeshPhysicalMaterial({ color: isLight(d.parts) ? 0xc80f22 : 0xe9e9ec, metalness: isLight(d.parts) ? 0.2 : 1, roughness: 0.42,
+      alphaMap: nameTexture((d.text || '').toUpperCase().slice(0, 10)), alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2 })
+  };
+  const { shape, lobes, outer } = spinnerOutline(n);
   const g = new THREE.ExtrudeGeometry(shape, { depth: SP.thick, bevelEnabled: true, bevelThickness: SP.bevel, bevelSize: SP.bevel, bevelSegments: 6, curveSegments: 72 });
   g.translate(0, 0, -SP.thick / 2); g.rotateX(-Math.PI / 2);
-  const body = new THREE.Mesh(g, M.gloss); body.castShadow = true; body.receiveShadow = true; rotor.add(body);
+  const body = new THREE.Mesh(g, mats.body); body.castShadow = true; body.receiveShadow = true; rotor.add(body);
 
-  // the three outer bearings: anodized housing, chrome inner race, white ceramic balls
+  // the outer bearings: a housing ring, a chrome inner race, and the balls (mag-lev has none: it glows)
   const housing = ring(8.6, 11, 7.6), inner = ring(4, 5.6, 7), ball = new THREE.SphereGeometry(1.62, 24, 16), gap = ring(5.5, 8.7, 2.2, 0.01);
   lobes.forEach(L => {
     const b = new THREE.Group(); b.position.set(L.x, 0, -L.y);
-    const h = new THREE.Mesh(housing, M.anod); h.castShadow = true; b.add(h);
+    const h = new THREE.Mesh(housing, mats.housing); h.castShadow = true; b.add(h);
     b.add(new THREE.Mesh(inner, M.chrome));
-    const gp = new THREE.Mesh(gap, M.darkGap); b.add(gp);           // the shadowy cage behind the balls
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.2, s = new THREE.Mesh(ball, M.ceramic); s.position.set(7.1 * Math.cos(a), 0, 7.1 * Math.sin(a)); b.add(s); }
+    b.add(new THREE.Mesh(gap, mats.gap));
+    if (d.bearing !== 'maglev') for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.2, s = new THREE.Mesh(ball, mats.ball); s.position.set(7.1 * Math.cos(a), 0, 7.1 * Math.sin(a)); b.add(s); }
     rotor.add(b);
   });
   // the middle bearing: its outer race turns with the body, the caps stay still under your fingers
@@ -276,21 +415,39 @@ function buildSpinner() {
   fixed.add(new THREE.Mesh(ring(4, 8.2, 7, 0.25), M.chrome));
   const capPts = [[0, 0], [5.6, 0], [5.6, 0.55], [10.1, 0.55], [10.55, 0.85], [10.75, 1.5], [10.75, 2.9], [10.55, 3.5], [10.1, 3.85], [9.3, 3.92], [9.1, 3.75], [8.2, 3.68], [8.0, 3.52], [6.0, 3.38], [5.8, 3.22], [3, 3.1], [0, 3.06]];
   const capG = lathe(capPts, 112);
-  const top = new THREE.Mesh(capG, M.anod); top.position.y = 3.5; top.castShadow = true;
-  const bot = new THREE.Mesh(capG, M.anod); bot.position.y = -3.5; bot.scale.y = -1; bot.castShadow = true;
+  const top = new THREE.Mesh(capG, mats.parts); top.position.y = 3.5; top.castShadow = true;
+  const bot = new THREE.Mesh(capG, mats.parts); bot.position.y = -3.5; bot.scale.y = -1; bot.castShadow = true;
   fixed.add(top, bot);
-  // his name, laser-engraved on the top cap (the caps stay still, so it stays readable while it spins)
-  const dish = (r) => { for (let i = 1; i < capPts.length; i++) { const a = capPts[i - 1], b = capPts[i]; if (a[1] > 3 && b[0] <= r && a[0] >= r) return a[1] + (b[1] - a[1]) * (a[0] - r) / ((a[0] - b[0]) || 1); } return 3.06; };
-  const dg = new THREE.CircleGeometry(7.6, 64); dg.rotateX(-Math.PI / 2);
-  const pos = dg.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, dish(Math.hypot(pos.getX(i), pos.getZ(i))) + 0.04);
-  dg.computeVertexNormals();
-  const decal = new THREE.Mesh(dg, M.engrave); decal.position.y = 3.5; fixed.add(decal);
+  // his engraving, laser-cut into the top cap (the caps stay still, so it stays readable while it spins)
+  if ((d.text || '').trim()) {
+    const dish = (r) => { for (let i = 1; i < capPts.length; i++) { const a = capPts[i - 1], b = capPts[i]; if (a[1] > 3 && b[0] <= r && a[0] >= r) return a[1] + (b[1] - a[1]) * (a[0] - r) / ((a[0] - b[0]) || 1); } return 3.06; };
+    const dg = new THREE.CircleGeometry(7.6, 64); dg.rotateX(-Math.PI / 2);
+    const pos = dg.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, dish(Math.hypot(pos.getX(i), pos.getZ(i))) + 0.04);
+    dg.computeVertexNormals();
+    fixed.add(new THREE.Mesh(dg, mats.engrave)).children.slice(-1)[0].position.y = 3.5;
+  }
+  // a heat glow around the rim at very high speed (friction makes it hot)
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(outer * 2.5, outer * 2.5), new THREE.MeshBasicMaterial({ map: heatTexture(outer / (outer * 1.25)), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2; glow.renderOrder = 5; rotor.add(glow);
   root.position.y = 3.5 + 3.92;          // resting on the bottom cap
-  root.add(blobFor(root));
-  return { root, rotor, fixed };
+  const bl = blob(outer * 2.6, 0.38); bl.position.y = -root.position.y + 0.05; root.add(bl);
+  return { root, rotor, fixed, glow, arms: n, outer, mats, bearing: B };
 }
-function blobFor(root) { const b = blob(118, 0.38); b.position.y = -root.position.y + 0.05; return b; }
+function heatTexture(rim) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(255,120,40,0)'); gr.addColorStop(Math.max(0, rim - 0.22), 'rgba(255,120,40,0)');
+  gr.addColorStop(rim - 0.04, 'rgba(255,170,70,0.9)'); gr.addColorStop(rim + 0.04, 'rgba(255,90,30,0.7)'); gr.addColorStop(1, 'rgba(255,60,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+function disposeTree(o) {
+  o.traverse(x => {
+    if (x.geometry) x.geometry.dispose();
+    if (x.material && x.material !== M.chrome && x.material !== M.ceramic && x.material !== M.darkGap) { if (x.material.map) x.material.map.dispose(); if (x.material.alphaMap) x.material.alphaMap.dispose(); x.material.dispose(); }
+  });
+}
 
 /* ----------------------------- pop-it ----------------------------- */
 const PO = { n: 6, pitch: 19, r: 7.5, margin: 8, thick: 4, bevel: 1, h: 6.4 };
@@ -308,21 +465,17 @@ function buildPopit() {
   }
   const g = new THREE.ExtrudeGeometry(sh, { depth: PO.thick, bevelEnabled: true, bevelThickness: PO.bevel, bevelSize: PO.bevel, bevelSegments: 4, curveSegments: 40 });
   g.translate(0, 0, -PO.thick / 2); g.rotateX(-Math.PI / 2);
-  const slab = new THREE.Mesh(g, M.silRed); slab.castShadow = true; slab.receiveShadow = true; flipper.add(slab);
+  const slab = new THREE.Mesh(g, M.popFrame); slab.castShadow = true; slab.receiveShadow = true; flipper.add(slab);
   // a bubble: a thin silicone dome joined to the slab at its middle
   const dome = lathe([[PO.r, 0], [7.42, 1.4], [7.1, 2.9], [6.45, 4.2], [5.4, 5.3], [4.0, 6.0], [2.2, 6.35], [0, 6.45]], 48);
   cells.forEach(c => {
-    c.mesh = new THREE.Mesh(dome, M.silWhite); c.mesh.position.set(c.x, 0, c.z); c.mesh.castShadow = true; c.mesh.receiveShadow = true;
+    c.mesh = new THREE.Mesh(dome, c.row % 2 === 0 ? M.popA : M.popB); c.mesh.position.set(c.x, 0, c.z); c.mesh.castShadow = true; c.mesh.receiveShadow = true;
     c.up = true; c.s = 1; c.target = 1;
     flipper.add(c.mesh);
   });
   root.position.y = PO.thick / 2 + PO.bevel;
   const b = blob(half * 2.6, 0.32); b.position.y = -root.position.y + 0.05; root.add(b);
-  function recolor(white) {
-    slab.material = white ? M.silRed : M.silWhite;
-    cells.forEach(c => { c.mesh.material = (c.row % 2 === 0) === white ? M.silWhite : M.silRed; });
-  }
-  return { root, flipper, cells, half, recolor, flip: null };
+  return { root, flipper, cells, half, flip: null };
 }
 
 /* ------------------------------ fidget cube ------------------------------
@@ -452,11 +605,94 @@ function buildCube() {
   return { root, spin, els, faces, sw, dial, gears, ball, joy, stone };
 }
 
-const spinner = buildSpinner();
+let spinner = buildSpinner(design());
 const popit = buildPopit();
 const cube = buildCube();
 scene.add(spinner.root, popit.root, cube.root);
-applyTheme();
+applyPaint();
+/* the tools you can see: a can of air with a straw, and a motor that sits on the cap */
+function softDot() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+}
+const props = (() => {
+  const air = new THREE.Group();
+  const red = paintMat('red'), white = paintMat('white');
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 44, 40), red); can.position.y = 22; can.castShadow = true; air.add(can);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(10.15, 10.15, 9, 40), white); band.position.y = 30; air.add(band);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.chrome); dome.scale.y = 0.35; dome.position.y = 44; air.add(dome);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 7), white); tip.position.set(0, 48, 0); air.add(tip);
+  air.userData.nozzle = new THREE.Vector3(0, 48.5, 0);
+  const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1, 12), red); air.add(straw); air.userData.straw = straw;
+  air.visible = false;
+  // a puff of air: little soft dots flying from the straw
+  const NP = 70, pos = new Float32Array(NP * 3), life = new Float32Array(NP), vel = [];
+  for (let i = 0; i < NP; i++) { life[i] = -1; vel.push(new THREE.Vector3()); }
+  const pg2 = new THREE.BufferGeometry(); pg2.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const puff = new THREE.Points(pg2, new THREE.PointsMaterial({ size: 5, map: softDot(), transparent: true, opacity: 0.55, depthWrite: false, color: 0xffffff }));
+  puff.frustumCulled = false; puff.visible = false;
+  const motor = new THREE.Group();
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 11.5, 15, 48), M.chrome); housing.position.y = 7.5; housing.castShadow = true; motor.add(housing);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(11.0, 11.2, 3.2, 48), paintMat('redMetal')); stripe.position.y = 6; motor.add(stripe);
+  const vent = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 1.2, 40), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 })); vent.position.y = 15.4; motor.add(vent);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(10.5, 16, 48), new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.3; motor.add(halo); motor.userData.halo = halo;
+  motor.visible = false;
+  scene.add(air, puff, motor);
+  return { air, puff, motor, life, vel, pos, NP };
+})();
+function placeProps() {
+  const o = spinner.outer, A = props.air;
+  A.position.set(o + 4, 0, 26);
+  // the straw runs from the nozzle down to the edge of a lobe, blowing the way it turns
+  const from = A.userData.nozzle.clone(), to = new THREE.Vector3(o - 6, 6, 6).sub(A.position);
+  const dir = to.clone().sub(from), len = dir.length(), st = A.userData.straw;
+  st.scale.y = len; st.position.copy(from).addScaledVector(dir, 0.5);
+  st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  A.userData.end = to.clone().add(A.position); A.userData.dir = dir;
+}
+placeProps();
+function updateProps(dt) {
+  const showSp = S.toy === 'spinner' && spinner.root.visible && !shopOpen;
+  props.air.visible = showSp && S.tool === 'air';
+  props.motor.visible = showSp && S.tool === 'turbo';
+  const blowing = props.air.visible && toolOn;
+  props.puff.visible = props.air.visible;
+  const { life, vel, pos, NP } = props;
+  for (let i = 0; i < NP; i++) {
+    if (life[i] < 0 && blowing && Math.random() < dt * 60) {
+      const e = props.air.userData.end, d = props.air.userData.dir;
+      pos[i * 3] = e.x; pos[i * 3 + 1] = e.y; pos[i * 3 + 2] = e.z; life[i] = 0.35;
+      vel[i].copy(d).multiplyScalar(160).add(new THREE.Vector3((Math.random() - 0.5) * 60, (Math.random() - 0.2) * 40, (Math.random() - 0.5) * 60));
+    }
+    if (life[i] >= 0) {
+      life[i] -= dt;
+      pos[i * 3] += vel[i].x * dt; pos[i * 3 + 1] += vel[i].y * dt; pos[i * 3 + 2] += vel[i].z * dt;
+      if (life[i] < 0) pos[i * 3 + 1] = -999;
+    }
+  }
+  props.puff.geometry.attributes.position.needsUpdate = true;
+  const m = props.motor;
+  if (m.visible) {
+    const on = toolOn, j = on ? 0.25 : 0;
+    m.position.set((Math.random() - 0.5) * j, spinner.root.position.y + 3.5 + 3.95 + (Math.random() - 0.5) * j, (Math.random() - 0.5) * j);
+    m.userData.halo.material.opacity += ((on ? 0.8 : 0) - m.userData.halo.material.opacity) * Math.min(1, dt * 8);
+  }
+}
+function rebuildSpinner() {
+  const vis = spinner.root.visible;
+  scene.remove(spinner.root); disposeTree(spinner.root);
+  spinner = buildSpinner(design());
+  spinner.root.visible = vis;
+  scene.add(spinner.root);
+  const cap = RAD(spinner.bearing.cap);
+  if (Math.abs(sp.w) > cap) sp.w = Math.sign(sp.w) * cap;
+  wasFull = false;
+  placeProps();
+  fit();
+}
 
 /* ------------------------------ sound ------------------------------ */
 const AC = window.AudioContext || window.webkitAudioContext;
@@ -482,7 +718,13 @@ function audio() {
     src.connect(bp); bp.connect(am); am.connect(g); g.connect(master);
     hum.connect(hg); hg.connect(lp); lp.connect(master);
     src.start(); lfo.start(); hum.start();
-    whir = { bp, lfo, g, hum, hg };
+    // the air blaster's hiss and the turbo motor's whine
+    const asrc = ac.createBufferSource(); asrc.buffer = buf; asrc.loop = true;
+    const ahp = ac.createBiquadFilter(); ahp.type = 'highpass'; ahp.frequency.value = 2500;
+    const ag = ac.createGain(); ag.gain.value = 0; asrc.connect(ahp); ahp.connect(ag); ag.connect(master); asrc.start();
+    const mo = ac.createOscillator(); mo.type = 'sawtooth'; const mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 1800;
+    const mg = ac.createGain(); mg.gain.value = 0; mo.connect(mlp); mlp.connect(mg); mg.connect(master); mo.start();
+    whir = { bp, lfo, g, hum, hg, ag, mo, mg };
   }
   if (ac.state === 'suspended') ac.resume();
   return ac;
@@ -513,22 +755,29 @@ const sfx = {
   tick: (v) => { burst(0.016, 5200, 3200, 0.28 * (v || 1), 'noise'); },
   roll: () => { burst(0.08, 900, 600, 0.06, 'noise'); },
   boing: () => { burst(0.16, 240, 330, 0.14, 'triangle'); },
-  swish: () => { burst(0.12, 700, 450, 0.07, 'noise'); }
+  swish: () => { burst(0.12, 700, 450, 0.07, 'noise'); },
+  zip: () => { burst(0.28, 600, 5200, 0.4, 'noise'); },
+  coin: () => { burst(0.09, 1580, 1580, 0.12, 'square'); setTimeout(() => burst(0.2, 2100, 2100, 0.1, 'square'), 70); }
 };
 function updateWhir(rps, braking) {
   if (!whir) return;
   const t = ac.currentTime, on = S.sound && S.toy === 'spinner';
   const v = on ? Math.min(0.32, rps * 0.011) * (rps > 0.3 ? 1 : 0) + (braking && rps > 0.5 ? 0.08 : 0) : 0;
   whir.g.gain.setTargetAtTime(v, t, 0.05);
-  whir.bp.frequency.setTargetAtTime(260 + rps * 42, t, 0.05);
+  whir.bp.frequency.setTargetAtTime(Math.min(7000, 260 + rps * 42), t, 0.05);
   whir.lfo.frequency.setTargetAtTime(Math.min(160, Math.max(0.5, rps * 3)), t, 0.05);
-  whir.hum.frequency.setTargetAtTime(Math.max(20, rps * 6.5), t, 0.05);
+  whir.hum.frequency.setTargetAtTime(Math.min(1800, Math.max(20, rps * 6.5)), t, 0.05);
   whir.hg.gain.setTargetAtTime(on ? Math.min(0.06, rps * 0.0025) : 0, t, 0.08);
+  whir.ag.gain.setTargetAtTime(on && toolOn && S.tool === 'air' ? 0.22 : 0, t, 0.04);
+  whir.mg.gain.setTargetAtTime(on && toolOn && S.tool === 'turbo' ? 0.07 : 0, t, 0.05);
+  whir.mo.frequency.setTargetAtTime(Math.min(2400, 90 + rps * 4), t, 0.05);
 }
 
 /* --------------------------- the spinner game --------------------------- */
 const W_MAX = 285;                         // about 2,700 RPM: a very good flick
 const sp = { th: 0, w: 0, prevTh: 0, wob: 0, wobPh: 0, grab: null, braking: false, spinT: 0, spinning: false };
+let toolOn = false, capWarned = false;
+const capW = () => RAD(spinner.bearing.cap);
 const rpm = () => Math.abs(sp.w) * 60 / (2 * Math.PI);
 const STARS = [
   { id: 'r500', label: '500 RPM', test: () => rpm() >= 500 },
@@ -537,7 +786,10 @@ const STARS = [
   { id: 't30', label: 'Spin 30 sec', test: () => sp.spinning && sp.spinT >= 30 },
   { id: 't60', label: 'Spin 1 min', test: () => sp.spinning && sp.spinT >= 60 },
   { id: 't120', label: 'Spin 2 min', test: () => sp.spinning && sp.spinT >= 120 },
-  { id: 'f50', label: '50 flicks', test: () => S.flicks >= 50 }
+  { id: 'f50', label: '50 flicks', test: () => S.flicks >= 50 },
+  { id: 'r5000', label: '5,000 RPM', test: () => rpm() >= 5000 },
+  { id: 'r10000', label: '10,000 RPM', test: () => rpm() >= 10000 },
+  { id: 'r20000', label: '20,000 RPM', test: () => rpm() >= 20000 }
 ];
 const POP_STARS = [
   { id: 'p1', label: 'Pop them all', test: () => S.flips >= 1 },
@@ -550,13 +802,25 @@ function spinnerPhysics(dt) {
   const w = Math.abs(sp.w);
   if (sp.grab && sp.grab.mode === 'grab') return;            // following his finger
   if (w > 0) {
-    let dec = 0.22 + 0.012 * w + 0.00003 * w * w;            // bearing drag + air
+    const drag = spinner.bearing.drag * (WEIGHTS[design().weight] || WEIGHTS.none).drag;
+    let dec = (0.22 + 0.012 * w + 0.00003 * w * w) * drag;   // bearing drag + air, less with better bearings and heavy rims
     if (w < 0.8) dec += 1.2;                                  // settling to a stop
     if (sp.braking) dec += 18 + 0.9 * w;                      // a finger on the lobes
     const nw = Math.max(0, w - dec * dt);
     sp.w = Math.sign(sp.w) * nw;
     if (nw < 0.05) sp.w = 0;
   }
+  // the speed tools push it faster, up to what the tool and the bearings can take
+  if (toolOn && (S.tool === 'air' || S.tool === 'turbo') && !sp.grab) {
+    const T = toolBy(S.tool), top = Math.min(RAD(T.max), capW()), dir = Math.sign(sp.w) || 1;
+    const acc = S.tool === 'air' ? 95 : 430;
+    if (Math.abs(sp.w) < top) sp.w = dir * Math.min(top, Math.abs(sp.w) + acc * dt);
+    else if (RAD(T.max) > capW() && !capWarned) { capWarned = true; toast('Max for these bearings!'); setTimeout(() => toast('Get faster bearings in the 🛠️ Shop'), 1800); }
+    sp.wob = Math.min(0.02, sp.wob + dt * 0.004);
+  }
+  if (Math.abs(sp.w) > capW()) sp.w = Math.sign(sp.w) * capW();
+  // coins: one for every 25 turns
+  earn(Math.abs(sp.w) * dt / (2 * Math.PI) / 25);
   sp.th += sp.w * dt;
   sp.wob *= Math.exp(-0.9 * dt);
   sp.wobPh += dt * (2.2 + 0.015 * w);
@@ -574,6 +838,11 @@ function spinClock(dt) {
   if (r > S.topRpm + 0.5) { S.topRpm = r; topDirty = true; }
 }
 let topDirty = false;
+let coinDirty = false;
+function earn(x) {
+  S.coinBank = (S.coinBank || 0) + x;
+  if (S.coinBank >= 1) { const k = Math.floor(S.coinBank); S.coinBank -= k; S.coins += k; coinDirty = true; }
+}
 function clock(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
 /* ---------------------------- the pop-it game ---------------------------- */
@@ -581,7 +850,7 @@ const pg = { t0: 0, running: false, popped: 0 };
 function popAt(c) {
   if (!c || !c.up || popit.flip) return;
   c.up = false; c.target = -1;
-  pg.popped++; S.pops++;
+  pg.popped++; S.pops++; earn(0.5);
   if (!pg.running) { pg.running = true; pg.t0 = performance.now(); }
   sfx.pop();
   if (pg.popped === popit.cells.length) {
@@ -654,8 +923,8 @@ function cubeDown(e) {
   const el = cubePick(e);
   if (!el || el === 'body') return false;
   cg.el = el; cg.last = faceHit(e, el.face, el.h);
-  if (el.kind === 'button') { el.target = -1.25; S.cubeClicks++; el.quiet ? sfx.soft() : sfx.click(); }
-  else if (el.kind === 'switch') { el.on = !el.on; el.target = el.on ? 0.45 : -0.45; S.switches++; sfx.clack(); }
+  if (el.kind === 'button') { el.target = -1.25; S.cubeClicks++; earn(0.25); el.quiet ? sfx.soft() : sfx.click(); }
+  else if (el.kind === 'switch') { el.on = !el.on; el.target = el.on ? 0.45 : -0.45; S.switches++; earn(0.25); sfx.clack(); }
   else if (el.kind === 'joy') { el.held = true; }
   save();
   return true;
@@ -667,13 +936,13 @@ function cubeMove(e) {
   if (el.kind === 'dial') {
     let da = Math.atan2(-p.z, p.x) - Math.atan2(-q.z, q.x);
     while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-    el.a += da; el.acc += da; S.dialTurns += Math.abs(da) / (2 * Math.PI);
+    el.a += da; el.acc += da; S.dialTurns += Math.abs(da) / (2 * Math.PI); earn(Math.abs(da) / (2 * Math.PI));
     while (Math.abs(el.acc) > Math.PI / 12) { el.acc -= Math.sign(el.acc) * Math.PI / 12; sfx.tick(); }
   } else if (el.kind === 'gears' || (el.kind === 'ball')) {
     const dx = p.x - q.x, dz = p.z - q.z;
     if (el.kind === 'gears') {
       const da = dz / 4.1;           // rolled by the finger: turns by distance over radius
-      el.a += da; el.acc += da; S.gearTurns += Math.abs(da) / (2 * Math.PI);
+      el.a += da; el.acc += da; S.gearTurns += Math.abs(da) / (2 * Math.PI); earn(Math.abs(da) / (2 * Math.PI) * 0.5);
       el.list.forEach(m => { m.rotation.x = el.a; });
       while (Math.abs(el.acc) > Math.PI / 6) { el.acc -= Math.sign(el.acc) * Math.PI / 6; sfx.tick(0.6); }
     } else {
@@ -811,7 +1080,8 @@ function release(e) {
     }
     if (Math.abs(wf) > 2.5) {
       const add = wf * 3.2;
-      sp.w = Math.max(-W_MAX, Math.min(W_MAX, (ptr.mode === 'grab' ? 0 : sp.w) + add));
+      const base = ptr.mode === 'grab' ? 0 : sp.w, lim = Math.max(Math.abs(base), W_MAX);
+      sp.w = Math.max(-lim, Math.min(lim, base + add));
       sp.wob = Math.min(0.03, sp.wob + 0.004 + Math.abs(add) * 0.00008);
       S.flicks++; save();
       sfx.flick();
@@ -827,7 +1097,8 @@ $('flip').addEventListener('click', () => { audio(); doFlip(); });
 
 /* ------------------------------- HUD ------------------------------- */
 const tabs = [...document.querySelectorAll('.tab')];
-function setToy(t) {
+function setToy(t, inShop) {
+  if (t === 'shop') { openShop(); return; }
   S.toy = t; save();
   tabs.forEach(b => b.classList.toggle('on', b.dataset.toy === t));
   spinner.root.visible = t === 'spinner';
@@ -838,10 +1109,12 @@ function setToy(t) {
   $('hint').innerHTML = t === 'spinner' ? 'Swipe across the spinner to flick it!' + sub('Hold your finger on it to stop it. Drag the background to look around.')
     : t === 'popit' ? 'Tap the bubbles to pop them!' + sub('Slide your finger to pop a whole row. Pop them all, then flip it.')
     : 'Click, flip, spin and roll!' + sub('Drag the cube to turn it and find all 6 sides.');
-  $('hint').style.opacity = '1';
+  $('hint').style.opacity = inShop ? '0' : '1';
   view.el = t === 'spinner' ? 1.02 : t === 'popit' ? 1.08 : 0.5;
   fit();
   renderStars();
+  updateToolUI();
+  if (shopOpen) ['flip', 'hint'].forEach(id => $(id).classList.add('hide'));
 }
 tabs.forEach(b => b.addEventListener('click', () => { audio(); setToy(b.dataset.toy); }));
 let hintTimer = null;
@@ -852,7 +1125,7 @@ function renderStars() {
 }
 function checkStars() {
   const list = S.toy === 'spinner' ? STARS : S.toy === 'popit' ? POP_STARS : CUBE_STARS;
-  list.forEach(s => { if (!S.stars[s.id] && s.test()) { S.stars[s.id] = true; save(); toast('⭐ ' + s.label + '!'); sfx.chime(); renderStars(); } });
+  list.forEach(s => { if (!S.stars[s.id] && s.test()) { S.stars[s.id] = true; S.coins += 25; coinDirty = true; save(); toast('⭐ ' + s.label + '! +25 🪙'); sfx.chime(); renderStars(); } });
 }
 let toastT = null;
 function toast(text) {
@@ -861,6 +1134,12 @@ function toast(text) {
 }
 let hudT = 0;
 function hud() {
+  if (coinDirty) {
+    coinDirty = false; save();
+    const c = $('coins'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+    if (shopOpen) renderShopCoins();
+  }
+  $('coins').textContent = '🪙 ' + S.coins.toLocaleString();
   if (S.toy === 'spinner') {
     $('big').innerHTML = Math.round(rpm()).toLocaleString() + '<small>RPM</small>';
     $('sub').innerHTML = 'Spin <b>' + clock(sp.spinning ? sp.spinT : 0) + '</b> · Best <b>' + clock(S.bestSpin) + '</b> · Top <b>' + Math.round(S.topRpm).toLocaleString() + '</b> RPM';
@@ -875,7 +1154,202 @@ function hud() {
   }
 }
 
-$('bColor').addEventListener('click', () => { S.theme = S.theme === 'white' ? 'red' : 'white'; save(); applyTheme(); });
+// 🎨 swaps the two main colors of whatever is on screen
+$('bColor').addEventListener('click', () => {
+  if (S.toy === 'spinner') { const d = design(), b = d.body; d.body = d.parts; d.parts = b; rebuildSpinner(); }
+  else if (S.toy === 'popit') { const P = S.paint, f = P.popFrame; P.popFrame = P.popA; P.popA = f; applyPaint(); }
+  else { const P = S.paint, b = P.cubeBody; P.cubeBody = P.cubePart; P.cubePart = b; applyPaint(); }
+  save(); if (shopOpen) renderShop();
+});
+
+/* ------------------------------ speed tools ------------------------------ */
+const owns = (k) => k === 'finger' || k === 'b_hybrid' || k === 'w_none' || !!S.owned[k];
+function updateToolUI() {
+  if (!owns(S.tool)) S.tool = 'finger';
+  const show = S.toy === 'spinner' && !shopOpen;
+  const mine = TOOLS.filter(t => owns(t.id));
+  $('tools').classList.toggle('hide', !show || mine.length < 2);
+  $('tools').innerHTML = mine.map(t => '<button data-t="' + t.id + '" class="' + (S.tool === t.id ? 'on' : '') + '" aria-label="' + t.name + '">' + t.em + '</button>').join('');
+  $('hold').classList.toggle('hide', !(show && (S.tool === 'air' || S.tool === 'turbo')));
+  $('hold').innerHTML = '<b>' + toolBy(S.tool).em + '</b>HOLD';
+  $('cord').classList.toggle('hide', !(show && S.tool === 'cord'));
+}
+$('tools').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  audio(); S.tool = b.dataset.t; save(); updateToolUI();
+  toast(toolBy(S.tool).em + ' ' + toolBy(S.tool).name);
+  capWarned = false;
+});
+const holdOn = (e) => { e.preventDefault(); audio(); toolOn = true; $('hold').classList.add('down'); hideHint(); };
+const holdOff = () => { toolOn = false; $('hold').classList.remove('down'); };
+$('hold').addEventListener('pointerdown', holdOn);
+['pointerup', 'pointercancel', 'pointerleave'].forEach(k => $('hold').addEventListener(k, holdOff));
+// the ripcord: pull the handle down fast, and let go
+(() => {
+  const grip = document.querySelector('#cord .grip'), box = $('cord');
+  let pull = null;
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); audio();
+    try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+    grip.classList.remove('back');
+    pull = { y0: e.clientY, s: [{ t: e.timeStamp, y: 0 }] };
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!pull) return;
+    const y = Math.max(0, Math.min(box.clientHeight - 46, e.clientY - pull.y0));
+    grip.style.top = y + 'px';
+    pull.s.push({ t: e.timeStamp, y }); while (pull.s.length > 2 && e.timeStamp - pull.s[0].t > 90) pull.s.shift();
+  });
+  const let_go = (e) => {
+    if (!pull) return;
+    const s = pull.s.filter(q => e.timeStamp - q.t < 110), last = s[s.length - 1], first = s[0];
+    const v = last && first && last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;      // pixels per millisecond
+    pull = null;
+    grip.classList.add('back'); grip.style.top = '0px';
+    if (v > 0.25 && last.y > 40) {
+      const target = Math.min(RAD(toolBy('cord').max), capW(), v * 520), dir = Math.sign(sp.w) || 1;
+      if (target > Math.abs(sp.w)) sp.w = dir * target;
+      sp.wob = Math.min(0.03, sp.wob + 0.012);
+      S.flicks++; save();
+      sfx.zip();
+      if (target > RAD(4000)) toast('🚀 LAUNCH! ' + Math.round(target * 60 / (2 * Math.PI)).toLocaleString() + ' RPM');
+      if (v * 520 > capW() + 1 && !capWarned) { capWarned = true; setTimeout(() => toast('Max for these bearings!'), 1500); }
+    }
+  };
+  grip.addEventListener('pointerup', let_go); grip.addEventListener('pointercancel', let_go);
+})();
+
+/* ------------------------------ the shop ------------------------------ */
+let shopOpen = false, shopSec = 'build', paintToy = 'popit';
+const hexOf = (k) => '#' + (PAINT[k] || PAINT.white).c.toString(16).padStart(6, '0');
+function swatches(list, cur, attr) {
+  return '<div class="swrow">' + list.map(k => '<button class="sw' + (k === cur ? ' on' : '') + '" data-' + attr + '="' + k + '" style="background:' + PAINT[k].hex + '" aria-label="' + PAINT[k].name + '"><i>' + PAINT[k].name + '</i></button>').join('') + '</div>';
+}
+function buyCard(o, key, equipped, kind) {
+  const has = owns(key), afford = S.coins >= o.price;
+  const btn = equipped ? '<button class="buy got">✓ On</button>'
+    : has ? '<button class="buy use" data-use="' + key + '">Use</button>'
+    : '<button class="buy" data-buy="' + key + '"' + (afford ? '' : ' disabled') + '>🪙 ' + o.price.toLocaleString() + '</button>';
+  return '<div class="card' + (equipped ? ' on' : '') + '"><div class="em">' + o.em + '</div><div class="tx"><b>' + o.name + '</b><span>' + o.tip + '</span></div>' + btn + '</div>';
+}
+function spinnerIcon(d) {
+  const n = d.arms, R = 15, D = n === 2 ? 27 : Math.max(27, 18 / Math.sin(Math.PI / n)), sc = 44 / (D + R + 2);
+  let g = '';
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / n; g += '<line x1="50" y1="50" x2="' + (50 + D * sc * Math.cos(a)) + '" y2="' + (50 + D * sc * Math.sin(a)) + '" stroke="' + hexOf(d.body) + '" stroke-width="' + 22 * sc + '"/>'; }
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / n, x = 50 + D * sc * Math.cos(a), y = 50 + D * sc * Math.sin(a); g += '<circle cx="' + x + '" cy="' + y + '" r="' + R * sc + '" fill="' + hexOf(d.body) + '"/><circle cx="' + x + '" cy="' + y + '" r="' + 10 * sc + '" fill="' + hexOf(d.parts) + '"/><circle cx="' + x + '" cy="' + y + '" r="' + 4 * sc + '" fill="#222"/>'; }
+  g += '<circle cx="50" cy="50" r="' + 17 * sc + '" fill="' + hexOf(d.body) + '"/><circle cx="50" cy="50" r="' + 11 * sc + '" fill="' + hexOf(d.parts) + '"/>';
+  return '<svg viewBox="0 0 100 100">' + g + '</svg>';
+}
+function renderShop() {
+  document.querySelectorAll('#shopTabs button').forEach(b => b.classList.toggle('on', b.dataset.s === shopSec));
+  const d = design(), B = $('shopBody');
+  let h = '';
+  if (shopSec === 'build') {
+    h += '<div class="sec">✏️ Name</div><input class="inp" id="dName" maxlength="18" value="' + (d.name || '').replace(/"/g, '') + '">';
+    h += '<div class="sec">🔩 Arms</div><div class="row">' + [2, 3, 4, 5, 6].map(n => '<button class="chip' + (d.arms === n ? ' on' : '') + '" data-arms="' + n + '">' + n + '</button>').join('') + '</div>';
+    h += '<div class="sec">🎨 Body</div>' + swatches(Object.keys(PAINT), d.body, 'body');
+    h += '<div class="sec">🎨 Caps and rings</div>' + swatches(Object.keys(PAINT), d.parts, 'parts');
+    h += '<div class="sec">🔦 Laser engraving <small>up to 10 letters</small></div><input class="inp" id="dText" maxlength="10" value="' + (d.text || '').replace(/"/g, '') + '">';
+    h += '<div class="sec">⚙️ Bearings <small>they set the top speed</small></div>' + Object.keys(BEARINGS).map(k => buyCard(BEARINGS[k], 'b_' + k, d.bearing === k)).join('');
+    h += '<div class="sec">⚖️ Weights <small>heavier rims spin longer</small></div>' + Object.keys(WEIGHTS).map(k => buyCard(WEIGHTS[k], 'w_' + k, d.weight === k)).join('');
+    h += '<div class="row" style="margin-top:14px"><button class="buy use" id="dSave">💾 Save as a new fidget</button></div>';
+  } else if (shopSec === 'tools') {
+    h += '<div class="sec">⚡ Speed tools <small>buy one, then pick it on the left side of the spinner</small></div>';
+    h += TOOLS.map(t => buyCard(t, t.id, S.tool === t.id)).join('');
+    h += '<div class="sec">⚙️ Top speed by bearing</div><div class="card"><div class="tx"><span>Ceramic hybrid 8,000 RPM · Full ceramic 15,000 RPM · Mag-lev 30,000 RPM. Get them in 🔧 Build.</span></div></div>';
+    h += '<div class="sec">🪙 Earning coins</div><div class="card"><div class="tx"><span>Every 25 turns of the spinner = 1 coin, so faster spins earn more. Pop-it and cube clicks earn coins too, and every ⭐ is worth 25.</span></div></div>';
+  } else if (shopSec === 'paint') {
+    h += '<div class="row" style="margin:8px 0">' + [['popit', '🔴 Pop-It'], ['cube', '🎛️ Cube']].map(([k, l]) => '<button class="chip' + (paintToy === k ? ' on' : '') + '" data-ptoy="' + k + '">' + l + '</button>').join('') + '</div>';
+    const P = S.paint, CUBE = SOFT.concat(['redMetal', 'blueMetal', 'gold', 'chrome', 'rainbow']);
+    if (paintToy === 'popit') h += '<div class="sec">Frame</div>' + swatches(SOFT, P.popFrame, 'pf') + '<div class="sec">Bubbles, row 1</div>' + swatches(SOFT, P.popA, 'pa') + '<div class="sec">Bubbles, row 2</div>' + swatches(SOFT, P.popB, 'pb');
+    else h += '<div class="sec">Cube</div>' + swatches(CUBE, P.cubeBody, 'cb') + '<div class="sec">Buttons and parts</div>' + swatches(CUBE, P.cubePart, 'cp');
+  } else {
+    h += '<div class="sec">⭐ My fidgets <small>tap Spin to use one</small></div><div class="mine">';
+    h += S.designs.map((x, i) => '<div class="card' + (i === S.cur ? ' on' : '') + '">' + spinnerIcon(x) + '<b>' + (x.name || 'Fidget') + '</b><span style="font-size:12px;color:#a9afbd;font-weight:700">' + x.arms + ' arms · ' + BEARINGS[x.bearing].name + '</span><div class="acts">' +
+      (i === S.cur ? '<button data-go="' + i + '">▶ Spin</button>' : '<button data-go="' + i + '">▶ Spin</button>') + '<button data-edit="' + i + '">🔧</button>' + (S.designs.length > 1 ? '<button data-del="' + i + '">🗑️</button>' : '') + '</div></div>').join('');
+    if (S.designs.length < 12) h += '<div class="card" style="justify-content:center"><button class="buy use" id="dNew">➕ New fidget</button></div>';
+    h += '</div>';
+  }
+  B.innerHTML = h;
+}
+function renderShopCoins() {      // affordability changes as coins come in
+  document.querySelectorAll('#shopBody [data-buy]').forEach(b => {
+    const k = b.dataset.buy, o = k.startsWith('b_') ? BEARINGS[k.slice(2)] : k.startsWith('w_') ? WEIGHTS[k.slice(2)] : toolBy(k);
+    b.disabled = S.coins < o.price;
+  });
+}
+function buy(key) {
+  const o = key.startsWith('b_') ? BEARINGS[key.slice(2)] : key.startsWith('w_') ? WEIGHTS[key.slice(2)] : toolBy(key);
+  if (!o || owns(key) || S.coins < o.price) return;
+  S.coins -= o.price; S.owned[key] = true; coinDirty = true;
+  sfx.coin(); toast('🛠️ ' + o.name + '!');
+  use(key);
+}
+function use(key) {
+  const d = design();
+  if (key.startsWith('b_')) { d.bearing = key.slice(2); rebuildSpinner(); capWarned = false; }
+  else if (key.startsWith('w_')) { d.weight = key.slice(2); rebuildSpinner(); }
+  else { S.tool = key; capWarned = false; }
+  save(); renderShop(); updateToolUI();
+}
+let textT = null;
+$('shopBody').addEventListener('input', (e) => {
+  const d = design();
+  if (e.target.id === 'dName') { d.name = e.target.value.slice(0, 18); save(); }
+  if (e.target.id === 'dText') { d.text = e.target.value.toUpperCase().replace(/[^A-Z0-9 !?&+.-]/g, '').slice(0, 10); clearTimeout(textT); textT = setTimeout(() => { save(); rebuildSpinner(); }, 450); }
+});
+$('shopBody').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  audio();
+  const d = design(), ds = b.dataset;
+  if (ds.arms) { d.arms = +ds.arms; rebuildSpinner(); sfx.click(0.6); }
+  else if (ds.body) { d.body = ds.body; rebuildSpinner(); }
+  else if (ds.parts) { d.parts = ds.parts; rebuildSpinner(); }
+  else if (ds.buy) { buy(ds.buy); return; }
+  else if (ds.use) { use(ds.use); return; }
+  else if (ds.ptoy) { paintToy = ds.ptoy; setToy(paintToy, true); }
+  else if (ds.pf || ds.pa || ds.pb || ds.cb || ds.cp) {
+    const P = S.paint;
+    if (ds.pf) P.popFrame = ds.pf; if (ds.pa) P.popA = ds.pa; if (ds.pb) P.popB = ds.pb; if (ds.cb) P.cubeBody = ds.cb; if (ds.cp) P.cubePart = ds.cp;
+    applyPaint();
+  }
+  else if (ds.go != null) { S.cur = +ds.go; rebuildSpinner(); save(); closeShop(); setToy('spinner'); return; }
+  else if (ds.edit != null) { S.cur = +ds.edit; rebuildSpinner(); shopSec = 'build'; setToy('spinner', true); }
+  else if (ds.del != null) {
+    const i = +ds.del, x = S.designs[i];
+    if (S.designs.length > 1 && confirm('Throw away "' + (x.name || 'this fidget') + '"?')) {
+      S.designs.splice(i, 1); if (S.cur >= S.designs.length || S.cur === i) S.cur = 0; else if (S.cur > i) S.cur--;
+      rebuildSpinner();
+    }
+  }
+  else if (b.id === 'dSave' || b.id === 'dNew') {
+    if (S.designs.length >= 12) { toast('The shelf is full (12)'); return; }
+    const src = b.id === 'dSave' ? design() : newDesign();
+    S.designs.push(Object.assign({}, src, { name: b.id === 'dSave' ? (src.name || 'Fidget') + ' 2' : 'My Fidget ' + (S.designs.length + 1) }));
+    S.cur = S.designs.length - 1; rebuildSpinner();
+    shopSec = 'build'; setToy('spinner', true);
+    toast('💾 Saved to My fidgets');
+  }
+  save(); renderShop();
+});
+document.querySelectorAll('#shopTabs button').forEach(b => b.addEventListener('click', () => {
+  audio(); shopSec = b.dataset.s;
+  if (shopSec === 'paint') setToy(paintToy, true); else if (S.toy !== 'spinner') setToy('spinner', true);
+  renderShop();
+}));
+function openShop() {
+  shopOpen = true; $('shop').classList.remove('hide');
+  ['tabs', 'stars', 'hint', 'flip', 'readout'].forEach(id => $(id).classList.add('hide'));
+  if (shopSec === 'paint') setToy(paintToy, true); else setToy('spinner', true);
+  renderShop(); updateToolUI(); toolOn = false;
+}
+function closeShop() {
+  shopOpen = false; $('shop').classList.add('hide');
+  ['tabs', 'stars', 'hint', 'readout'].forEach(id => $(id).classList.remove('hide'));
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  setToy(S.toy);
+}
+$('shopX').addEventListener('click', () => { audio(); closeShop(); });
 $('bSnd').addEventListener('click', () => { S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
 let stream = null;
@@ -956,10 +1430,13 @@ function fit() {
   smpRT.setSize(bw, bh); accRT.setSize(bw, bh);
   camera.aspect = w / h;
   // fill most of the screen, like it is held close
-  const radius = S.toy === 'spinner' ? 46 : S.toy === 'popit' ? popit.half * 1.15 : 31;
+  const radius = S.toy === 'spinner' ? spinner.outer + 3 : S.toy === 'popit' ? popit.half * 1.15 : 31;
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const fill = S.toy === 'spinner' ? 0.74 : S.toy === 'popit' ? 0.8 : 0.66;
-  view.dist = radius / (t * Math.min(1, camera.aspect) * fill);
+  // with the shop open, the toy sits in the space above the panel
+  const panel = shopOpen ? $('shop').offsetHeight : 0, topBar = shopOpen ? 64 : 0, vis = Math.max(120, h - panel - topBar);
+  view.dist = radius / (t * Math.min(vis / h, camera.aspect) * fill);
+  if (shopOpen) camera.setViewOffset(w, h, 0, (panel - topBar) / 2, w, h); else camera.clearViewOffset();
   view.target.y = S.toy === 'spinner' ? 7 : S.toy === 'popit' ? 6 : 30;
   camera.updateProjectionMatrix();
 }
@@ -968,6 +1445,8 @@ addEventListener('resize', fit);
 function placeCamera() {
   const { az, el, dist, target } = view;
   camera.position.set(target.x + dist * Math.cos(el) * Math.sin(az), target.y + dist * Math.sin(el), target.z + dist * Math.cos(el) * Math.cos(az));
+  const shake = S.toy === 'spinner' ? Math.max(0, rpm() - 15000) / 15000 * 0.5 : 0;     // it hums so fast the table shakes
+  if (shake) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   // keep the toy a little above the buttons
   camera.lookAt(target.x, target.y - dist * 0.03, target.z);
 }
@@ -993,13 +1472,18 @@ function frame(now) {
   if (S.toy === 'spinner') { spinnerPhysics(dt); spinClock(dt); }
   else if (S.toy === 'popit') popitAnim(dt);
   else cubeAnim(dt);
+  if (shopOpen && S.toy === 'spinner' && Math.abs(sp.w) < 1) sp.th += dt * 0.5;     // a slow turn on the showroom table
   updateWhir(Math.abs(sp.w) / (2 * Math.PI), sp.braking);
+  updateProps(dt);
+  spinner.glow.material.opacity = Math.max(0, Math.min(0.85, (rpm() - 7000) / 12000));
 
+  hudT += dt;
+  if (hudT > 0.1) { hudT = 0; hud(); checkStars(); }
   if (window.FIDGET && FIDGET.noDraw) return;      // tests only: skip the drawing to keep input fast
   placeCamera();
   // how far did it turn while the "shutter" was open? (the spinner looks the same every 120 degrees)
   let sweep = S.toy === 'spinner' ? Math.abs(sp.th - sp.prevTh) * 0.9 : 0;
-  sweep = Math.min(sweep, (2 * Math.PI) / 3);
+  sweep = Math.min(sweep, (2 * Math.PI) / spinner.arms);
   const N = Math.max(1, Math.min(maxN, Math.ceil(sweep / THREE.MathUtils.degToRad(5))));
   const dir = Math.sign(sp.th - sp.prevTh) || 1;
 
@@ -1011,7 +1495,7 @@ function frame(now) {
     outMat.uniforms.t.value = smpRT.texture;
   } else {
     // at full blur (a third of a turn or more per frame) the picture hardly changes, so blend with the frames before
-    const full = sweep >= (2 * Math.PI) / 3 * 0.98, k = full && wasFull ? 0.35 : 1;
+    const full = sweep >= (2 * Math.PI) / spinner.arms * 0.98, k = full && wasFull ? 0.35 : 1;
     renderer.setRenderTarget(accRT);
     if (k === 1) renderer.clear(); else { fadeMat.uniforms.k.value = k; renderer.render(fadeScene, quadCam); }
     wasFull = full;
@@ -1032,12 +1516,11 @@ function frame(now) {
   if (N > 3 && ms > 26) { if (++slowFrames > 20) { slowFrames = 0; if (maxN > 4) maxN -= 2; else if (dpr > 1.25) { dpr -= 0.25; fit(); } } }
   else slowFrames = Math.max(0, slowFrames - 1);
 
-  hudT += dt;
-  if (hudT > 0.1) { hudT = 0; hud(); checkStars(); }
 }
 
 setToy(['popit', 'cube'].indexOf(S.toy) >= 0 ? S.toy : 'spinner');
-window.FIDGET = { ok: true, S, sp, pg, popit, spinner, setToy, popAt, doFlip, rpm, view, camera, cube, cubeTurn };
+hud();
+window.FIDGET = { ok: true, S, sp, pg, popit, get spinner() { return spinner; }, setToy, popAt, doFlip, rpm, view, camera, cube, cubeTurn, design, rebuildSpinner, openShop, closeShop, buy, use, get toolOn() { return toolOn; }, set toolOn(v) { toolOn = v; } };
 requestAnimationFrame((t) => { last = t; frame(t); });
 </script>
 <script>setTimeout(function () { if (!window.FIDGET || !window.FIDGET.ok) { var m = document.getElementById('msg'); if (m && m.classList.contains('hide')) { m.textContent = 'Fidget Lab needs a browser with 3D graphics (WebGL 2). Try Safari or Chrome.'; m.classList.remove('hide'); } } }, 6000);</script>
