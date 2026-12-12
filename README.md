@@ -1,4 +1,4 @@
-> This repo is a small **retro arcade** with fifteen self-contained browser games,
+> This repo is a small **retro arcade** with sixteen self-contained browser games,
 > plus a learning app. Open [`index.html`](index.html) for the **menu**, then
 > pick one:
 >
@@ -21,6 +21,7 @@
 > | **Vector Guard** | [`vector.html`](vector.html) | neon vector-style grid shooter: build energy blocks, blast Hackers, beat the Mother Saucer: 12 levels — see below |
 > | **Sky Shield** | [`shield.html`](shield.html) | Missile Command style city defense: 12 waves, Easy, Medium or Hard — see below |
 > | **Grand Slam Tennis** | [`tennis.html`](tennis.html) | 3D tennis with topspin, slice and lobs, real serving and scoring, and a world tour of the four majors — see below |
+> | **Fidget Lab** | [`fidget.html`](fidget.html) | a realistic 3D fidget spinner in white and red (his name engraved on the cap) with flick physics, motion blur and a whir, plus a pop-it to pop and flip |
 >
 > **Island Dreams**, our family camp journal, also lives here at
 > [`island/`](island/index.html) but is deliberately left off the arcade menu:

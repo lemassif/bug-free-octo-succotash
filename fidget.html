@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16171c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Fidget Lab</title>
+<style>
+  :root { --ink: #f5f6fa; --mute: #a9afbd; --red: #e3263a; --glass: rgba(14,15,20,.62); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: -apple-system, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: none; background: #121317; }
+  /* the studio backdrop (hidden when the camera is on) */
+  #studio { position: fixed; inset: 0; background:
+      radial-gradient(ellipse 70% 55% at 50% 46%, #4a4c55 0%, #30323a 42%, #1b1c21 78%, #111216 100%); }
+  #studio::after { content: ''; position: absolute; inset: 0; opacity: .5; mix-blend-mode: overlay;
+    background-image: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px); background-size: 3px 3px; }
+  #cam { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  body.camera #cam { display: block; }
+  body.camera #studio { display: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  .hide { display: none !important; }
+
+  #top { position: fixed; left: 0; right: 0; top: 0; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    display: flex; align-items: center; gap: 8px; pointer-events: none; z-index: 3; }
+  #top > * { pointer-events: auto; }
+  .ib { width: 46px; height: 46px; border-radius: 14px; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,.14); font-size: 21px; display: grid; place-items: center; text-decoration: none; color: inherit; }
+  .ib.on { background: rgba(227,38,58,.85); border-color: rgba(255,255,255,.4); }
+  #title { flex: 1; text-align: center; font-weight: 900; letter-spacing: 3px; font-size: 15px; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none !important; }
+  #title b { color: #ff4a5c; }
+
+  #readout { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 58px); transform: translateX(-50%); text-align: center; z-index: 2; pointer-events: none;
+    background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 8px 18px 9px; min-width: 210px; }
+  #big { font-size: 40px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  #big small { font-size: 15px; font-weight: 800; color: var(--mute); margin-left: 4px; letter-spacing: 2px; }
+  #sub { font-size: 13px; color: var(--mute); font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #sub b { color: var(--ink); }
+
+  #stars { position: fixed; left: 0; right: 0; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 12px; z-index: 2; pointer-events: none; }
+  .st { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: rgba(14,15,20,.55); border: 1px solid rgba(255,255,255,.12); color: var(--mute); white-space: nowrap; }
+  .st.got { background: rgba(227,38,58,.82); color: #fff; border-color: rgba(255,255,255,.35); }
+
+  #tabs { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 20px; z-index: 3;
+    background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); }
+  .tab { padding: 11px 18px; border-radius: 15px; background: transparent; font-weight: 900; font-size: 16px; color: var(--mute); white-space: nowrap; }
+  .tab.on { background: #f5f6fa; color: #1a1b20; }
+
+  #flip { position: fixed; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 3; padding: 15px 30px; border-radius: 18px;
+    font-weight: 900; font-size: 21px; background: linear-gradient(180deg, #ff5466, #c8142a); box-shadow: 0 6px 0 #7a0c19, 0 10px 24px rgba(0,0,0,.4); color: #fff; animation: bob 1s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, -5px); } }
+
+  #hint { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 140px); transform: translateX(-50%); z-index: 2; pointer-events: none; text-align: center; font-weight: 800; font-size: 17px;
+    background: rgba(14,15,20,.72); padding: 10px 18px; border-radius: 16px; max-width: min(92vw, 440px); transition: opacity .5s; }
+  #toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); z-index: 5; pointer-events: none; opacity: 0; text-align: center;
+    font-weight: 900; font-size: clamp(26px, 6vw, 44px); color: #fff; text-shadow: 0 3px 0 #9a0d1d, 0 0 24px rgba(0,0,0,.6); transition: opacity .25s, transform .35s cubic-bezier(.2,1.6,.4,1); white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; padding: 24px; text-align: center; font-weight: 800; font-size: 18px; background: #121317; }
+</style>
+</head>
+<body>
+<div id="studio"></div>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="c"></canvas>
+
+<div id="top">
+  <a class="ib" href="index.html" aria-label="Back to the arcade">🏠</a>
+  <div id="title">FIDGET <b>LAB</b></div>
+  <button class="ib" id="bColor" aria-label="Swap the colors">🎨</button>
+  <button class="ib" id="bCam" aria-label="Use the camera">📷</button>
+  <button class="ib" id="bSnd" aria-label="Sound on or off">🔊</button>
+</div>
+
+<div id="readout"><div id="big">0<small>RPM</small></div><div id="sub"></div></div>
+<div id="stars"></div>
+<div id="hint">Swipe across the spinner to flick it!<br><span style="font-weight:700;color:#a9afbd;font-size:14px">Hold your finger on it to stop it. Drag the background to look around.</span></div>
+<div id="toast"></div>
+<button id="flip" class="hide">🔄 Flip it!</button>
+
+<div id="tabs">
+  <button class="tab on" data-toy="spinner">🌀 Spinner</button>
+  <button class="tab" data-toy="popit">🔴 Pop-It</button>
+</div>
+<div id="msg" class="hide"></div>
+
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+/* ================================================================
+   FIDGET LAB: a 3D fidget spinner and pop-it, in red and white.
+
+   Realism comes from three things:
+   - studio lighting: a soft-box "photo studio" is rendered once into
+     an environment map, so glossy plastic, chrome and anodized metal
+     all pick up real-looking reflections;
+   - motion blur: when the spinner turns fast, each frame is the
+     average of many renders across the time the "shutter" is open,
+     exactly how a camera (or an eye) sees a fast spinner;
+   - physics and sound: bearing friction, flick speed, a little
+     wobble, and a whir that rises with the speed.
+   ================================================================ */
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); }
+catch (e) { renderer = null; }
+if (!renderer || !renderer.capabilities.isWebGL2) {
+  $('msg').textContent = 'Fidget Lab needs a browser with 3D graphics (WebGL 2). Try Safari or Chrome.';
+  $('msg').classList.remove('hide');
+  throw new Error('no webgl2');
+}
+renderer.autoClear = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping;     // tone mapping happens in the final pass
+
+/* ----------------------------- save ----------------------------- */
+const KEY = 'arcade.fidget.v1';
+const S = Object.assign({ theme: 'white', toy: 'spinner', sound: true, bestSpin: 0, topRpm: 0, flicks: 0, pops: 0, popBest: 0, flips: 0, stars: {}, hinted: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------------------------- scene ----------------------------- */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 5, 2000);
+const view = { az: -0.35, el: 1.02, dist: 300, target: new THREE.Vector3(0, 6, 0) };
+
+// the photo studio, rendered once into an environment map
+function studioEnvironment() {
+  const s = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.11, 0.11, 0.12), side: THREE.BackSide }));
+  room.position.y = 3;
+  s.add(room);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.15, 0.14) }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.99; s.add(floor);
+  const panel = (w, h, x, y, z, look, k, tint) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...(tint || [1, 1, 1])).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(...look); s.add(m);
+  };
+  panel(5, 3.2, 0, 6.8, 0.5, [0, 0, 0], 7);                       // big soft box overhead
+  panel(1.0, 5, -5.8, 3, -1, [0, 2, 0], 9);                        // strip left
+  panel(1.0, 5, 5.8, 3, 1.5, [0, 2, 0], 6, [1, 0.97, 0.93]);       // strip right, warm
+  panel(4, 1.2, 0, 2.5, -5.8, [0, 1, 0], 4, [0.92, 0.96, 1]);      // rim behind, cool
+  panel(3, 1.6, 2, 3.5, 5.8, [0, 1, 0], 2.5);                      // fill in front
+  panel(7, 2.6, 0, 5.4, -5.6, [0, 0, 0], 3.2);                     // wide soft box behind and above (the glossy sheen on top)
+  panel(2.2, 2.2, -3.5, 5.5, 4.5, [0, 0, 0], 3.5);                 // small box front-left
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = pm.fromScene(s, 0.035).texture;
+  pm.dispose();
+  return env;
+}
+scene.environment = studioEnvironment();
+
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(-60, 160, 70);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+Object.assign(key.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 20, far: 420 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.25;
+scene.add(key);
+
+// the table: only its shadows show, so it works over the studio and over the camera picture
+const table = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.ShadowMaterial({ opacity: 0.42 }));
+table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
+function blobTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.45, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const blobTex = blobTexture();
+function blob(size, opacity) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: blobTex, transparent: true, opacity, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.renderOrder = -1;
+  return m;
+}
+
+/* --------------------------- materials --------------------------- */
+function nameTexture(text) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '800 86px "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+  g.save(); g.translate(256, 256); g.scale(1, 1);
+  g.fillText(text.split('').join(String.fromCharCode(8202)), 0, 4);
+  g.restore();
+  g.lineWidth = 6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  return t;
+}
+const M = {
+  gloss: new THREE.MeshPhysicalMaterial({ color: 0xf2f2ef, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.07 }),
+  anod: new THREE.MeshPhysicalMaterial({ color: 0xc80f22, metalness: 1, roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.2 }),
+  chrome: new THREE.MeshPhysicalMaterial({ color: 0xdfe1e4, metalness: 1, roughness: 0.1 }),
+  ceramic: new THREE.MeshPhysicalMaterial({ color: 0xf6f6f4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 }),
+  darkGap: new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.7 }),
+  engrave: new THREE.MeshPhysicalMaterial({ color: 0xe9e9ec, metalness: 1, roughness: 0.42, alphaMap: nameTexture('CHANCE'), alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
+  silRed: new THREE.MeshPhysicalMaterial({ color: 0xd3152b, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffb0b8), side: THREE.DoubleSide }),
+  silWhite: new THREE.MeshPhysicalMaterial({ color: 0xf1efea, roughness: 0.58, clearcoat: 0.22, clearcoatRoughness: 0.45, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide })
+};
+function applyTheme() {
+  const white = S.theme === 'white';
+  // spinner: glossy body in one color, anodized caps and rings in the other
+  M.gloss.color.set(white ? 0xf2f2ef : 0xc4101f);
+  M.gloss.roughness = white ? 0.32 : 0.26;
+  if (white) { M.anod.color.set(0xc80f22); M.anod.metalness = 1; M.anod.roughness = 0.3; }
+  else { M.anod.color.set(0xf4f4f1); M.anod.metalness = 0; M.anod.roughness = 0.16; }
+  M.anod.needsUpdate = true;
+  M.engrave.color.set(white ? 0xe9e9ec : 0xc80f22); M.engrave.metalness = white ? 1 : 0.2;
+  // pop-it: the frame in one color, the bubbles in rows of both
+  if (popit) popit.recolor(white);
+}
+
+/* ---------------------------- spinner ---------------------------- */
+const SP = { D: 27, R: 15, Rc: 12, hole: 12.2, thick: 7, bevel: 1.2 };
+function spinnerOutline() {
+  const { D, R, Rc } = SP, sh = new THREE.Shape();
+  const Dc = (D + Math.sqrt(D * D - 4 * (D * D - (R + Rc) * (R + Rc)))) / 2;
+  const lobes = [0, 1, 2].map(i => { const a = Math.PI / 2 + i * 2 * Math.PI / 3; return { a, x: D * Math.cos(a), y: D * Math.sin(a) }; });
+  const conc = [0, 1, 2].map(i => { const a = lobes[i].a + Math.PI / 3; return { a, x: Dc * Math.cos(a), y: Dc * Math.sin(a) }; });
+  const tan = (L, C) => { const dx = C.x - L.x, dy = C.y - L.y, d = Math.hypot(dx, dy); return { x: L.x + R * dx / d, y: L.y + R * dy / d }; };
+  for (let i = 0; i < 3; i++) {
+    const L = lobes[i], Cp = conc[(i + 2) % 3], Cn = conc[i];
+    const t1 = tan(L, Cp), t2 = tan(L, Cn);
+    let s1 = Math.atan2(t1.y - L.y, t1.x - L.x), s2 = Math.atan2(t2.y - L.y, t2.x - L.x);
+    while (s2 <= s1) s2 += Math.PI * 2;      // long way round the outside of the lobe
+    if (i === 0) sh.moveTo(t1.x, t1.y);
+    sh.absarc(L.x, L.y, R, s1, s2, false);
+    const Ln = lobes[(i + 1) % 3], t3 = tan(Ln, Cn);
+    sh.absarc(Cn.x, Cn.y, Rc, Math.atan2(t2.y - Cn.y, t2.x - Cn.x), Math.atan2(t3.y - Cn.y, t3.x - Cn.x), true);
+  }
+  const hole = (x, y) => { const p = new THREE.Path(); p.absarc(x, y, SP.hole, 0, Math.PI * 2, true); return p; };
+  sh.holes.push(hole(0, 0));
+  lobes.forEach(L => sh.holes.push(hole(L.x, L.y)));
+  return { shape: sh, lobes };
+}
+function lathe(pts, seg) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 96); }
+function ring(r0, r1, h, ch) {          // a bearing race: a ring with small chamfers
+  const c = ch || 0.35, y = h / 2;
+  return lathe([[r0 + c, -y], [r1 - c, -y], [r1, -y + c], [r1, y - c], [r1 - c, y], [r0 + c, y], [r0, y - c], [r0, -y + c], [r0 + c, -y]], 96);
+}
+function buildSpinner() {
+  const root = new THREE.Group(), rotor = new THREE.Group(), fixed = new THREE.Group();
+  root.add(rotor); root.add(fixed);
+  const { shape, lobes } = spinnerOutline();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: SP.thick, bevelEnabled: true, bevelThickness: SP.bevel, bevelSize: SP.bevel, bevelSegments: 6, curveSegments: 72 });
+  g.translate(0, 0, -SP.thick / 2); g.rotateX(-Math.PI / 2);
+  const body = new THREE.Mesh(g, M.gloss); body.castShadow = true; body.receiveShadow = true; rotor.add(body);
+
+  // the three outer bearings: anodized housing, chrome inner race, white ceramic balls
+  const housing = ring(8.6, 11, 7.6), inner = ring(4, 5.6, 7), ball = new THREE.SphereGeometry(1.62, 24, 16), gap = ring(5.5, 8.7, 2.2, 0.01);
+  lobes.forEach(L => {
+    const b = new THREE.Group(); b.position.set(L.x, 0, -L.y);
+    const h = new THREE.Mesh(housing, M.anod); h.castShadow = true; b.add(h);
+    b.add(new THREE.Mesh(inner, M.chrome));
+    const gp = new THREE.Mesh(gap, M.darkGap); b.add(gp);           // the shadowy cage behind the balls
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.2, s = new THREE.Mesh(ball, M.ceramic); s.position.set(7.1 * Math.cos(a), 0, 7.1 * Math.sin(a)); b.add(s); }
+    rotor.add(b);
+  });
+  // the middle bearing: its outer race turns with the body, the caps stay still under your fingers
+  rotor.add(new THREE.Mesh(ring(8.4, 11, 7), M.chrome));
+  fixed.add(new THREE.Mesh(ring(4, 8.2, 7, 0.25), M.chrome));
+  const capPts = [[0, 0], [5.6, 0], [5.6, 0.55], [10.1, 0.55], [10.55, 0.85], [10.75, 1.5], [10.75, 2.9], [10.55, 3.5], [10.1, 3.85], [9.3, 3.92], [9.1, 3.75], [8.2, 3.68], [8.0, 3.52], [6.0, 3.38], [5.8, 3.22], [3, 3.1], [0, 3.06]];
+  const capG = lathe(capPts, 112);
+  const top = new THREE.Mesh(capG, M.anod); top.position.y = 3.5; top.castShadow = true;
+  const bot = new THREE.Mesh(capG, M.anod); bot.position.y = -3.5; bot.scale.y = -1; bot.castShadow = true;
+  fixed.add(top, bot);
+  // his name, laser-engraved on the top cap (the caps stay still, so it stays readable while it spins)
+  const dish = (r) => { for (let i = 1; i < capPts.length; i++) { const a = capPts[i - 1], b = capPts[i]; if (a[1] > 3 && b[0] <= r && a[0] >= r) return a[1] + (b[1] - a[1]) * (a[0] - r) / ((a[0] - b[0]) || 1); } return 3.06; };
+  const dg = new THREE.CircleGeometry(7.6, 64); dg.rotateX(-Math.PI / 2);
+  const pos = dg.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, dish(Math.hypot(pos.getX(i), pos.getZ(i))) + 0.04);
+  dg.computeVertexNormals();
+  const decal = new THREE.Mesh(dg, M.engrave); decal.position.y = 3.5; fixed.add(decal);
+  root.position.y = 3.5 + 3.92;          // resting on the bottom cap
+  root.add(blobFor(root));
+  return { root, rotor, fixed };
+}
+function blobFor(root) { const b = blob(118, 0.38); b.position.y = -root.position.y + 0.05; return b; }
+
+/* ----------------------------- pop-it ----------------------------- */
+const PO = { n: 6, pitch: 19, r: 7.5, margin: 8, thick: 4, bevel: 1, h: 6.4 };
+function buildPopit() {
+  const root = new THREE.Group(), flipper = new THREE.Group(); root.add(flipper);
+  const half = (PO.n * PO.pitch) / 2 + PO.margin, cr = 16, sh = new THREE.Shape();
+  sh.moveTo(-half + cr, -half); sh.lineTo(half - cr, -half); sh.quadraticCurveTo(half, -half, half, -half + cr);
+  sh.lineTo(half, half - cr); sh.quadraticCurveTo(half, half, half - cr, half); sh.lineTo(-half + cr, half);
+  sh.quadraticCurveTo(-half, half, -half, half - cr); sh.lineTo(-half, -half + cr); sh.quadraticCurveTo(-half, -half, -half + cr, -half);
+  const cells = [];
+  for (let i = 0; i < PO.n; i++) for (let j = 0; j < PO.n; j++) {
+    const x = (i - (PO.n - 1) / 2) * PO.pitch, y = (j - (PO.n - 1) / 2) * PO.pitch;
+    const p = new THREE.Path(); p.absarc(x, y, PO.r + PO.bevel, 0, Math.PI * 2, true); sh.holes.push(p);
+    cells.push({ x, z: -y, row: j, col: i });
+  }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: PO.thick, bevelEnabled: true, bevelThickness: PO.bevel, bevelSize: PO.bevel, bevelSegments: 4, curveSegments: 40 });
+  g.translate(0, 0, -PO.thick / 2); g.rotateX(-Math.PI / 2);
+  const slab = new THREE.Mesh(g, M.silRed); slab.castShadow = true; slab.receiveShadow = true; flipper.add(slab);
+  // a bubble: a thin silicone dome joined to the slab at its middle
+  const dome = lathe([[PO.r, 0], [7.42, 1.4], [7.1, 2.9], [6.45, 4.2], [5.4, 5.3], [4.0, 6.0], [2.2, 6.35], [0, 6.45]], 48);
+  cells.forEach(c => {
+    c.mesh = new THREE.Mesh(dome, M.silWhite); c.mesh.position.set(c.x, 0, c.z); c.mesh.castShadow = true; c.mesh.receiveShadow = true;
+    c.up = true; c.s = 1; c.target = 1;
+    flipper.add(c.mesh);
+  });
+  root.position.y = PO.thick / 2 + PO.bevel;
+  const b = blob(half * 2.6, 0.32); b.position.y = -root.position.y + 0.05; root.add(b);
+  function recolor(white) {
+    slab.material = white ? M.silRed : M.silWhite;
+    cells.forEach(c => { c.mesh.material = (c.row % 2 === 0) === white ? M.silWhite : M.silRed; });
+  }
+  return { root, flipper, cells, half, recolor, flip: null };
+}
+
+const spinner = buildSpinner();
+const popit = buildPopit();
+scene.add(spinner.root, popit.root);
+applyTheme();
+
+/* ------------------------------ sound ------------------------------ */
+const AC = window.AudioContext || window.webkitAudioContext;
+let ac = null, whir = null;
+function audio() {
+  if (!AC) return null;
+  if (!ac) {
+    ac = new AC();
+    const master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+    ac.master = master;
+    // the whir: noise through a band filter, fluttering as each lobe passes
+    const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    ac.noise = buf;
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.value = 400;
+    const am = ac.createGain(); am.gain.value = 0.7;
+    const lfo = ac.createOscillator(); lfo.frequency.value = 10; const depth = ac.createGain(); depth.gain.value = 0.3;
+    lfo.connect(depth); depth.connect(am.gain);
+    const g = ac.createGain(); g.gain.value = 0;
+    const hum = ac.createOscillator(); hum.type = 'triangle'; const hg = ac.createGain(); hg.gain.value = 0;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    src.connect(bp); bp.connect(am); am.connect(g); g.connect(master);
+    hum.connect(hg); hg.connect(lp); lp.connect(master);
+    src.start(); lfo.start(); hum.start();
+    whir = { bp, lfo, g, hum, hg };
+  }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function burst(dur, f0, f1, vol, type) {          // pops, clicks and chimes
+  if (!S.sound || !ac) return;
+  const t = ac.currentTime;
+  if (type === 'noise') {
+    const s = ac.createBufferSource(); s.buffer = ac.noise;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = 0.9;
+    const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(f); f.connect(g); g.connect(ac.master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+  } else {
+    const o = ac.createOscillator(); o.type = type || 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g); g.connect(ac.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+}
+const sfx = {
+  flick: () => { burst(0.09, 2600, 700, 0.35, 'noise'); },
+  pop: () => { const k = 0.85 + Math.random() * 0.3; burst(0.07, 520 * k, 150 * k, 0.55, 'sine'); burst(0.035, 3200, 1400, 0.25, 'noise'); },
+  chime: () => { burst(0.5, 880, 878, 0.18, 'sine'); setTimeout(() => burst(0.6, 1320, 1318, 0.16, 'sine'), 110); },
+  flip: () => { burst(0.35, 300, 900, 0.18, 'noise'); }
+};
+function updateWhir(rps, braking) {
+  if (!whir) return;
+  const t = ac.currentTime, on = S.sound && S.toy === 'spinner';
+  const v = on ? Math.min(0.32, rps * 0.011) * (rps > 0.3 ? 1 : 0) + (braking && rps > 0.5 ? 0.08 : 0) : 0;
+  whir.g.gain.setTargetAtTime(v, t, 0.05);
+  whir.bp.frequency.setTargetAtTime(260 + rps * 42, t, 0.05);
+  whir.lfo.frequency.setTargetAtTime(Math.min(160, Math.max(0.5, rps * 3)), t, 0.05);
+  whir.hum.frequency.setTargetAtTime(Math.max(20, rps * 6.5), t, 0.05);
+  whir.hg.gain.setTargetAtTime(on ? Math.min(0.06, rps * 0.0025) : 0, t, 0.08);
+}
+
+/* --------------------------- the spinner game --------------------------- */
+const W_MAX = 285;                         // about 2,700 RPM: a very good flick
+const sp = { th: 0, w: 0, prevTh: 0, wob: 0, wobPh: 0, grab: null, braking: false, spinT: 0, spinning: false };
+const rpm = () => Math.abs(sp.w) * 60 / (2 * Math.PI);
+const STARS = [
+  { id: 'r500', label: '500 RPM', test: () => rpm() >= 500 },
+  { id: 'r1000', label: '1,000 RPM', test: () => rpm() >= 1000 },
+  { id: 'r2000', label: '2,000 RPM', test: () => rpm() >= 2000 },
+  { id: 't30', label: 'Spin 30 sec', test: () => sp.spinning && sp.spinT >= 30 },
+  { id: 't60', label: 'Spin 1 min', test: () => sp.spinning && sp.spinT >= 60 },
+  { id: 't120', label: 'Spin 2 min', test: () => sp.spinning && sp.spinT >= 120 },
+  { id: 'f50', label: '50 flicks', test: () => S.flicks >= 50 }
+];
+const POP_STARS = [
+  { id: 'p1', label: 'Pop them all', test: () => S.flips >= 1 },
+  { id: 'p20', label: 'Under 20 sec', test: () => S.popBest > 0 && S.popBest <= 20 },
+  { id: 'p12', label: 'Under 12 sec', test: () => S.popBest > 0 && S.popBest <= 12 },
+  { id: 'p500', label: '500 pops', test: () => S.pops >= 500 },
+  { id: 'f10', label: 'Flip 10 times', test: () => S.flips >= 10 }
+];
+function spinnerPhysics(dt) {
+  const w = Math.abs(sp.w);
+  if (sp.grab && sp.grab.mode === 'grab') return;            // following his finger
+  if (w > 0) {
+    let dec = 0.22 + 0.012 * w + 0.00003 * w * w;            // bearing drag + air
+    if (w < 0.8) dec += 1.2;                                  // settling to a stop
+    if (sp.braking) dec += 18 + 0.9 * w;                      // a finger on the lobes
+    const nw = Math.max(0, w - dec * dt);
+    sp.w = Math.sign(sp.w) * nw;
+    if (nw < 0.05) sp.w = 0;
+  }
+  sp.th += sp.w * dt;
+  sp.wob *= Math.exp(-0.9 * dt);
+  sp.wobPh += dt * (2.2 + 0.015 * w);
+}
+function spinClock(dt) {
+  if (!sp.spinning && Math.abs(sp.w) > 0.6) { sp.spinning = true; sp.spinT = 0; }
+  if (sp.spinning) {
+    sp.spinT += dt;
+    if (sp.w === 0 && !(sp.grab && sp.grab.mode === 'grab')) {
+      sp.spinning = false;
+      if (sp.spinT > S.bestSpin) { const had = S.bestSpin; S.bestSpin = sp.spinT; save(); if (had > 5) toast('🏆 Longest spin! ' + clock(sp.spinT)); }
+    }
+  }
+  const r = rpm();
+  if (r > S.topRpm + 0.5) { S.topRpm = r; topDirty = true; }
+}
+let topDirty = false;
+function clock(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+/* ---------------------------- the pop-it game ---------------------------- */
+const pg = { t0: 0, running: false, popped: 0 };
+function popAt(c) {
+  if (!c || !c.up || popit.flip) return;
+  c.up = false; c.target = -1;
+  pg.popped++; S.pops++;
+  if (!pg.running) { pg.running = true; pg.t0 = performance.now(); }
+  sfx.pop();
+  if (pg.popped === popit.cells.length) {
+    pg.running = false;
+    const secs = (performance.now() - pg.t0) / 1000;
+    pg.last = secs;
+    if (!S.popBest || secs < S.popBest) { if (S.popBest) toast('🏆 New best! ' + secs.toFixed(1) + ' sec'); S.popBest = secs; }
+    S.flips++;
+    $('flip').classList.remove('hide');
+  }
+  save();
+}
+function doFlip() {
+  if (popit.flip) return;
+  $('flip').classList.add('hide');
+  popit.flip = { t: 0 };
+  sfx.flip();
+}
+function popitAnim(dt) {
+  popit.cells.forEach(c => {
+    if (c.s !== c.target) {
+      const v = 16 * dt * 1.6;
+      c.s = c.target > c.s ? Math.min(c.target, c.s + v) : Math.max(c.target, c.s - v);
+      c.mesh.scale.y = Math.abs(c.s) < 0.04 ? 0.04 * Math.sign(c.target) : c.s;
+    }
+  });
+  if (popit.flip) {
+    const f = popit.flip; f.t += dt / 0.75;
+    const k = Math.min(1, f.t), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    popit.flipper.rotation.x = Math.PI * e;
+    popit.flipper.position.y = Math.sin(Math.PI * k) * 55;
+    if (k >= 1) {
+      // the far side is the mirror image: every popped bubble is now a fresh one
+      popit.flipper.rotation.x = 0; popit.flipper.position.y = 0;
+      popit.cells.forEach(c => { c.up = true; c.s = c.target = 1; c.mesh.scale.y = 1; });
+      popit.flip = null; pg.popped = 0;
+    }
+  }
+}
+
+/* ------------------------------- input ------------------------------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+function planeHit(e, y) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), hit) ? hit.clone() : null;
+}
+const fingerAngle = (p) => Math.atan2(-p.z, p.x);
+function cellAt(e) {
+  const p = planeHit(e, popit.root.position.y + 3);
+  if (!p) return null;
+  let best = null, bd = 1e9;
+  popit.cells.forEach(c => { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = c; } });
+  return bd < PO.pitch * 0.55 ? best : null;
+}
+let ptr = null;
+canvas.addEventListener('pointerdown', (e) => {
+  audio();
+  if (ptr) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), mode: 'orbit' };
+  if (S.toy === 'spinner') {
+    const p = planeHit(e, spinner.root.position.y);
+    if (p && Math.hypot(p.x, p.z) < 48) {
+      const a = fingerAngle(p);
+      ptr.mode = Math.abs(sp.w) < 3 ? 'grab' : 'flick';
+      ptr.a = a; ptr.unwrapped = a; ptr.samples = [{ t: e.timeStamp, a }];
+      ptr.th0 = sp.th; ptr.u0 = a;
+      if (ptr.mode === 'grab') { sp.w = 0; }
+      sp.grab = ptr;
+      hideHint();
+    }
+  } else {
+    const c = cellAt(e);
+    if (c || popit.flip) { ptr.mode = 'pop'; popAt(c); hideHint(); }
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  if (ptr.mode === 'orbit') {
+    view.az -= (e.clientX - ptr.x) * 0.006;
+    view.el = Math.min(1.5, Math.max(0.42, view.el + (e.clientY - ptr.y) * 0.004));
+    ptr.x = e.clientX; ptr.y = e.clientY;
+    wasFull = false;            // the view moved: start the blur fresh
+  } else if (ptr.mode === 'pop') {
+    popAt(cellAt(e));
+  } else {
+    const p = planeHit(e, spinner.root.position.y);
+    if (!p) return;
+    let a = fingerAngle(p), da = a - ptr.a;
+    while (da > Math.PI) da -= 2 * Math.PI;
+    while (da < -Math.PI) da += 2 * Math.PI;
+    ptr.a = a; ptr.unwrapped += da;
+    const now = e.timeStamp;      // when his finger really moved, even if the page was busy
+    ptr.samples.push({ t: now, a: ptr.unwrapped });
+    while (ptr.samples.length > 2 && now - ptr.samples[0].t > 90) ptr.samples.shift();
+    if (ptr.mode === 'grab') sp.th = ptr.th0 + (ptr.unwrapped - ptr.u0);
+  }
+});
+function release(e) {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  if (ptr.mode === 'grab' || ptr.mode === 'flick') {
+    const now = e.timeStamp, s = ptr.samples.filter(q => now - q.t < 90);
+    let wf = 0;
+    if (s.length >= 2 && now - s[s.length - 1].t < 70) {
+      const dt = (s[s.length - 1].t - s[0].t) / 1000;
+      if (dt > 0.008) wf = (s[s.length - 1].a - s[0].a) / dt;
+    }
+    if (Math.abs(wf) > 2.5) {
+      const add = wf * 3.2;
+      sp.w = Math.max(-W_MAX, Math.min(W_MAX, (ptr.mode === 'grab' ? 0 : sp.w) + add));
+      sp.wob = Math.min(0.03, sp.wob + 0.004 + Math.abs(add) * 0.00008);
+      S.flicks++; save();
+      sfx.flick();
+    }
+    sp.grab = null; sp.braking = false;
+  }
+  ptr = null;
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+$('flip').addEventListener('click', () => { audio(); doFlip(); });
+
+/* ------------------------------- HUD ------------------------------- */
+const tabs = [...document.querySelectorAll('.tab')];
+function setToy(t) {
+  S.toy = t; save();
+  tabs.forEach(b => b.classList.toggle('on', b.dataset.toy === t));
+  spinner.root.visible = t === 'spinner';
+  popit.root.visible = t === 'popit';
+  $('flip').classList.toggle('hide', !(t === 'popit' && pg.popped === popit.cells.length && !popit.flip));
+  $('hint').innerHTML = t === 'spinner'
+    ? 'Swipe across the spinner to flick it!<br><span style="font-weight:700;color:#a9afbd;font-size:14px">Hold your finger on it to stop it. Drag the background to look around.</span>'
+    : 'Tap the bubbles to pop them!<br><span style="font-weight:700;color:#a9afbd;font-size:14px">Slide your finger to pop a whole row. Pop them all, then flip it.</span>';
+  $('hint').style.opacity = '1';
+  view.el = t === 'spinner' ? 1.02 : 1.08;
+  fit();
+  renderStars();
+}
+tabs.forEach(b => b.addEventListener('click', () => { audio(); setToy(b.dataset.toy); }));
+let hintTimer = null;
+function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 900); }
+function renderStars() {
+  const list = S.toy === 'spinner' ? STARS : POP_STARS;
+  $('stars').innerHTML = list.map(s => '<span class="st' + (S.stars[s.id] ? ' got' : '') + '">' + (S.stars[s.id] ? '⭐ ' : '☆ ') + s.label + '</span>').join('');
+}
+function checkStars() {
+  const list = S.toy === 'spinner' ? STARS : POP_STARS;
+  list.forEach(s => { if (!S.stars[s.id] && s.test()) { S.stars[s.id] = true; save(); toast('⭐ ' + s.label + '!'); sfx.chime(); renderStars(); } });
+}
+let toastT = null;
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1700);
+}
+let hudT = 0;
+function hud() {
+  if (S.toy === 'spinner') {
+    $('big').innerHTML = Math.round(rpm()).toLocaleString() + '<small>RPM</small>';
+    $('sub').innerHTML = 'Spin <b>' + clock(sp.spinning ? sp.spinT : 0) + '</b> · Best <b>' + clock(S.bestSpin) + '</b> · Top <b>' + Math.round(S.topRpm).toLocaleString() + '</b> RPM';
+    if (topDirty) { save(); topDirty = false; }
+  } else {
+    const secs = pg.running ? (performance.now() - pg.t0) / 1000 : (pg.popped === popit.cells.length ? pg.last || 0 : 0);
+    $('big').innerHTML = pg.popped + '<small>/ ' + popit.cells.length + '</small>';
+    $('sub').innerHTML = 'Time <b>' + secs.toFixed(1) + '</b> · Best <b>' + (S.popBest ? S.popBest.toFixed(1) : '–') + '</b> · Pops <b>' + S.pops.toLocaleString() + '</b>';
+  }
+}
+
+$('bColor').addEventListener('click', () => { S.theme = S.theme === 'white' ? 'red' : 'white'; save(); applyTheme(); });
+$('bSnd').addEventListener('click', () => { S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
+$('bSnd').textContent = S.sound ? '🔊' : '🔇';
+let stream = null;
+$('bCam').addEventListener('click', async () => {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; document.body.classList.remove('camera'); $('bCam').classList.remove('on'); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    const v = $('cam'); v.srcObject = stream; await v.play().catch(() => {});
+    document.body.classList.add('camera'); $('bCam').classList.add('on');
+    toast('📷 Hold the iPad over your hand!');
+  } catch (err) { toast('The camera is not available'); stream = null; }
+});
+
+/* ------------------------- rendering with motion blur -------------------------
+   Every frame is drawn N times with the spinner at different angles
+   across the time the shutter is open, and the pictures are averaged.
+   The averaged picture keeps its transparency, so the blur shows the
+   studio (or the camera picture) through the blurred arms, just like
+   a real spinner. Tone mapping happens once, on the average. */
+const rtOpts = { type: THREE.HalfFloatType, depthBuffer: true };
+const smpRT = new THREE.WebGLRenderTarget(4, 4, Object.assign({ samples: 4 }, rtOpts));
+const accRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const accMat = new THREE.ShaderMaterial({
+  uniforms: { t: { value: null }, w: { value: 1 } }, vertexShader: VS,
+  fragmentShader: 'uniform sampler2D t; uniform float w; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv) * w; }',
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true
+});
+const outMat = new THREE.ShaderMaterial({
+  uniforms: { t: { value: null }, exposure: { value: 1.0 } }, vertexShader: VS,
+  fragmentShader: `
+    uniform sampler2D t; uniform float exposure; varying vec2 vUv;
+    vec3 neutral(vec3 color) {              // Khronos PBR Neutral: keeps a red looking red
+      const float start = 0.76; const float desat = 0.15;
+      float x = min(color.r, min(color.g, color.b));
+      float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+      color -= offset;
+      float peak = max(color.r, max(color.g, color.b));
+      if (peak < start) return color;
+      float d = 1.0 - start;
+      float newPeak = 1.0 - d * d / (peak + d - start);
+      color *= newPeak / peak;
+      float g = 1.0 - 1.0 / (desat * (peak - newPeak) + 1.0);
+      return mix(color, vec3(newPeak), g);
+    }
+    vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+    void main() {
+      vec4 c = texture2D(t, vUv);
+      float a = clamp(c.a, 0.0, 1.0);
+      vec3 col = a > 0.0001 ? c.rgb / c.a : vec3(0.0);
+      col = srgb(clamp(neutral(max(col, 0.0) * exposure), 0.0, 1.0));
+      gl_FragColor = vec4(col * a, a);
+    }`,
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, transparent: true
+});
+// fades last frame's blur a little, so at full speed each frame blends with the ones before it (a smooth blur even with few steps)
+const fadeMat = new THREE.ShaderMaterial({
+  uniforms: { k: { value: 0.4 } }, vertexShader: VS,
+  fragmentShader: 'uniform float k; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, k); }',
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, transparent: true
+});
+const fadeScene = new THREE.Scene(); fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fadeMat));
+let wasFull = false;
+const accScene = new THREE.Scene(), outScene = new THREE.Scene();
+accScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), accMat));
+outScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outMat));
+
+let dpr = Math.min(window.devicePixelRatio || 1, 2), maxN = 12;
+function fit() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  smpRT.setSize(bw, bh); accRT.setSize(bw, bh);
+  camera.aspect = w / h;
+  // fill most of the screen, like it is held close
+  const radius = S.toy === 'spinner' ? 46 : popit.half * 1.15;
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fill = S.toy === 'spinner' ? 0.74 : 0.8;
+  view.dist = radius / (t * Math.min(1, camera.aspect) * fill);
+  view.target.y = S.toy === 'spinner' ? 7 : 6;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', fit);
+
+function placeCamera() {
+  const { az, el, dist, target } = view;
+  camera.position.set(target.x + dist * Math.cos(el) * Math.sin(az), target.y + dist * Math.sin(el), target.z + dist * Math.cos(el) * Math.cos(az));
+  // keep the toy a little above the buttons
+  camera.lookAt(target.x, target.y - dist * 0.03, target.z);
+}
+
+function poseSpinner(th) {
+  spinner.rotor.rotation.y = th;
+  spinner.root.rotation.x = sp.wob * Math.sin(sp.wobPh);
+  spinner.root.rotation.z = sp.wob * Math.cos(sp.wobPh);
+}
+
+let last = performance.now(), slowFrames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
+
+  // braking: a finger resting on a fast spinner
+  if (sp.grab && sp.grab.mode === 'flick') {
+    const s = sp.grab.samples, held = performance.now() - sp.grab.t;
+    const moving = s.length >= 2 && Math.abs(s[s.length - 1].a - s[0].a) > 0.12 && performance.now() - s[s.length - 1].t < 120;
+    sp.braking = held > 160 && !moving;
+  }
+  sp.prevTh = sp.th;
+  if (S.toy === 'spinner') { spinnerPhysics(dt); spinClock(dt); }
+  else popitAnim(dt);
+  updateWhir(Math.abs(sp.w) / (2 * Math.PI), sp.braking);
+
+  if (window.FIDGET && FIDGET.noDraw) return;      // tests only: skip the drawing to keep input fast
+  placeCamera();
+  // how far did it turn while the "shutter" was open? (the spinner looks the same every 120 degrees)
+  let sweep = S.toy === 'spinner' ? Math.abs(sp.th - sp.prevTh) * 0.9 : 0;
+  sweep = Math.min(sweep, (2 * Math.PI) / 3);
+  const N = Math.max(1, Math.min(maxN, Math.ceil(sweep / THREE.MathUtils.degToRad(5))));
+  const dir = Math.sign(sp.th - sp.prevTh) || 1;
+
+  renderer.setClearColor(0x000000, 0);
+  if (N === 1) {
+    wasFull = false;
+    poseSpinner(sp.th);
+    renderer.setRenderTarget(smpRT); renderer.clear(); renderer.render(scene, camera);
+    outMat.uniforms.t.value = smpRT.texture;
+  } else {
+    // at full blur (a third of a turn or more per frame) the picture hardly changes, so blend with the frames before
+    const full = sweep >= (2 * Math.PI) / 3 * 0.98, k = full && wasFull ? 0.35 : 1;
+    renderer.setRenderTarget(accRT);
+    if (k === 1) renderer.clear(); else { fadeMat.uniforms.k.value = k; renderer.render(fadeScene, quadCam); }
+    wasFull = full;
+    const jit = Math.random();
+    for (let i = 0; i < N; i++) {
+      poseSpinner(sp.th - dir * sweep * ((i + jit) / N));
+      renderer.setRenderTarget(smpRT); renderer.clear(); renderer.render(scene, camera);
+      accMat.uniforms.t.value = smpRT.texture; accMat.uniforms.w.value = k / N;
+      renderer.setRenderTarget(accRT); renderer.render(accScene, quadCam);
+    }
+    poseSpinner(sp.th);
+    outMat.uniforms.t.value = accRT.texture;
+  }
+  renderer.setRenderTarget(null); renderer.clear(); renderer.render(outScene, quadCam);
+
+  // keep it smooth on older iPads: fewer blur steps, then a softer picture
+  const ms = dt * 1000;
+  if (N > 3 && ms > 26) { if (++slowFrames > 20) { slowFrames = 0; if (maxN > 4) maxN -= 2; else if (dpr > 1.25) { dpr -= 0.25; fit(); } } }
+  else slowFrames = Math.max(0, slowFrames - 1);
+
+  hudT += dt;
+  if (hudT > 0.1) { hudT = 0; hud(); checkStars(); }
+}
+
+setToy(S.toy === 'popit' ? 'popit' : 'spinner');
+window.FIDGET = { ok: true, S, sp, pg, popit, spinner, setToy, popAt, doFlip, rpm, view, camera };
+requestAnimationFrame((t) => { last = t; frame(t); });
+</script>
+<script>setTimeout(function () { if (!window.FIDGET || !window.FIDGET.ok) { var m = document.getElementById('msg'); if (m && m.classList.contains('hide')) { m.textContent = 'Fidget Lab needs a browser with 3D graphics (WebGL 2). Try Safari or Chrome.'; m.classList.remove('hide'); } } }, 6000);</script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }</script>
+</body>
+</html>
