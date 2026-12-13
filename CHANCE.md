@@ -345,6 +345,66 @@ shoe covers) because no suitable free photo was found.
 
 ---
 
+## 🌌 Star Show: a star explodes and becomes a black hole
+
+Tap **🌌 Star Show** on the home screen, then **▶️ Play the show**. A
+60-second 3D show, read aloud in the app's voice (Zoe) with the words on
+screen:
+
+| Time | What he sees |
+|---|---|
+| 0 s | Flying out past a spiral galaxy and colored clouds of gas |
+| 8 s | A giant red supergiant, pulsing |
+| 19 s | The star runs out of fuel and squeezes in, glowing blue-white |
+| 27 s | **BOOM.** A supernova: a white flash, a shockwave ring and a cloud of glowing dust |
+| 31 s | A black hole forms in the middle, with a ring of hot gas spinning around it |
+| 54 s | The camera pulls back and the names of 20 real stars appear |
+
+Then the stars are his. He drags to look around, pinches to zoom, and taps
+any star (or the black hole) to hear its name, how far it is from Earth in
+light-years, how long its light takes to reach us, and a fun fact. The 20
+include Sirius, Betelgeuse, Proxima Centauri, Polaris, Rigel, a real black
+hole (Cygnus X-1) and the Andromeda Galaxy. **⏭️ Skip to the stars** jumps
+straight there. Stars are not drawn to real size or distance, and the screen
+says so.
+
+If the voice is slower than the pictures, the show waits at the start of
+each line for the line before it to finish, so the words never talk over
+each other. 🛑 Stop and the mute setting work here like everywhere else.
+
+The 3D engine is the copy of three.js already in the repo, cached for
+offline use the first time the show opens.
+
+**Everything he might want to change** (the words, every color, the stars he
+can tap) is in `chance/data/starshow.js`. See the next section.
+
+---
+
+## 💡 My Idea: Chance changes his own app
+
+Tap **💡 My Idea** on the home screen (or **💡 My idea for Claude** at the end
+of the Star Show). The owl asks what Claude should change. He taps **🎤 Say
+it** and tells it, or types it, then **✅ Save my idea**. The tile shows how
+many ideas are waiting.
+
+**📨 Send to Papa** opens the iPad's share sheet (Messages, Mail, AirDrop)
+with every new idea written as a command:
+
+```
+Chance says: make the black hole purple (in Star Show)
+```
+
+Paste that into Claude with this repo attached. `CLAUDE.md` tells Claude
+what to do with it: find the right file, make the change, keep it true and
+kid-safe, bump the version, run the tests, publish, and reply with a line to
+read back to Chance. The iPad picks up the new version through
+**Grown-Ups → ⬆️ Update the app**, like any other fix.
+
+Ideas stay on the iPad (`chance.ideas` in localStorage). The app never sends
+anything by itself: every idea goes through a grown-up first.
+
+---
+
 ## 🚀 Spelling Rocket: this week's spelling words, as a space game
 
 Tap **🚀 Spelling Rocket** on the home screen.

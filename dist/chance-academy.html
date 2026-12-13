@@ -752,6 +752,57 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
 .st-speed-label { font-weight: 800; font-size: 17px; color: var(--ink); margin: 2px 0 0 100px; }
 @media (max-width: 560px) { .st-speed-label { margin-left: 0; } .st-pick-row.st-speed-row > b { min-width: 0; } }
 
+/* ---------------------------- STAR SHOW ---------------------------- */
+.tile-stars { border-color: #c9c2ff; background: #f4f2ff; }
+.tile-idea  { border-color: #ffe48a; background: #fffbea; }
+#screen-starshow .bar-top { position: relative; z-index: 6; pointer-events: none; }
+#screen-starshow .bar-top .icon-btn { pointer-events: auto; }
+#screen-starshow .bar-top h2 { color: #fff; text-shadow: 0 1px 6px #000; }
+.starshow { position: fixed; inset: 0; z-index: 0; background: #02030a; color: #f3f1ff; overflow: hidden; }
+.starshow [hidden] { display: none !important; }
+.ss-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.ss-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.ss-lbl { position: fixed; left: 0; top: 0; font-size: 14px; font-weight: 800; color: #e4eaff; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; opacity: 0; z-index: 3; }
+.ss-intro { position: absolute; inset: 0; display: grid; place-items: center; padding: 90px 20px 20px; text-align: center; background: radial-gradient(ellipse at center, rgba(2,3,10,.3), rgba(2,3,10,.85)); z-index: 4; }
+.ss-intro-in { max-width: 32em; }
+.ss-intro-em { font-size: 64px; line-height: 1; }
+.ss-intro h3 { font-size: clamp(36px, 7vw, 58px); line-height: 1.05; margin: 8px 0 10px; color: #fff; text-shadow: 0 0 30px rgba(255,140,60,.55); }
+.ss-intro p { color: #d6dbff; margin: 0 0 6px; }
+.ss-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px 20px; border-radius: 999px; font: inherit; font-weight: 800; color: #fff; background: rgba(255,255,255,.12); border: 2px solid rgba(160,180,255,.35); cursor: pointer; }
+.ss-btn .em { font-size: 22px; }
+.ss-btn:focus-visible { outline: 3px solid #8fdcff; outline-offset: 3px; }
+.ss-btn:disabled { opacity: .5; }
+.ss-play, .ss-again { background: #ffb347; color: #1b0d00; border-color: #ffb347; }
+.ss-play { font-size: 24px; padding: 14px 34px; margin: 18px 0 10px; box-shadow: 0 0 40px rgba(255,170,70,.55); }
+.ss-status { min-height: 1.4em; font-size: 15px; }
+.ss-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,.08); z-index: 5; }
+.ss-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb347, #8fdcff); }
+.ss-skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 7; }
+.ss-cap { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(760px, calc(100% - 28px)); padding: 14px 20px; border-radius: 18px; background: rgba(9,11,28,.84); border: 1px solid rgba(160,180,255,.25); font-size: clamp(19px, 3.2vw, 24px); line-height: 1.35; text-align: center; font-weight: 700; z-index: 5; }
+.ss-hint { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 70px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); text-align: center; padding: 10px 18px; border-radius: 16px; background: rgba(9,11,28,.84); border: 1px solid rgba(160,180,255,.25); z-index: 5; pointer-events: none; }
+.ss-hint b { display: block; font-size: 21px; color: #fff; }
+.ss-hint span { font-size: 14px; color: #aab3e6; }
+.ss-tools { position: absolute; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; flex-wrap: wrap; z-index: 5; }
+.ss-card { position: absolute; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); width: min(400px, calc(100% - 28px)); padding: 18px 20px 16px; border-radius: 20px; background: rgba(9,11,28,.9); border: 1px solid rgba(160,180,255,.3); box-shadow: 0 10px 40px rgba(0,0,0,.5); z-index: 6; }
+.ss-card h3 { margin: 0 44px 0 0; font-size: 28px; line-height: 1.1; color: #fff; }
+.ss-kind { margin: 4px 0 10px; color: #8fdcff; font-weight: 800; font-size: 15px; }
+.ss-dist { font-size: 25px; font-weight: 800; color: #ffb347; line-height: 1.15; }
+.ss-light { margin: 4px 0 10px; color: #cfd5ff; font-size: 15px; }
+.ss-fact { margin: 0 0 14px; font-size: 18px; }
+.ss-card small { display: block; margin-top: 12px; font-size: 13px; color: #9aa3d6; }
+.ss-x { position: absolute; top: 10px; right: 10px; min-height: 44px; width: 44px; padding: 0; justify-content: center; }
+@media (max-width: 640px) {
+  .ss-card { left: 14px; right: 14px; width: auto; bottom: 84px; }
+  .ss-card h3 { font-size: 24px; }
+}
+
+/* ------------------------- MY IDEA FOR CLAUDE ---------------------- */
+.idea-box { width: 100%; font: inherit; font-size: 20px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); margin: 8px 0 4px; resize: vertical; }
+.idea-list { text-align: left; margin-top: 10px; }
+.idea-list-title { font-weight: 800; margin: 8px 0 4px; }
+.idea-item { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
+.idea-item.sent { opacity: .6; }
+
 </style>
 </head>
 <body>
@@ -797,6 +848,9 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
     <button class="tile tile-body" data-go="body">
       <span class="tile-icon">🩺</span><span class="tile-label">My Body</span>
     </button>
+    <button class="tile tile-stars" data-go="starshow">
+      <span class="tile-icon">🌌</span><span class="tile-label">Star Show</span>
+    </button>
     <button class="tile tile-map" data-go="map">
       <span class="tile-icon">🗺️</span><span class="tile-label">Mission Map</span>
     </button>
@@ -810,6 +864,10 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
     <button class="tile tile-hw" data-go="homework">
       <span class="tile-icon">📸</span><span class="tile-label">Scan Homework</span>
       <span class="tile-count" id="tileHwCount" hidden>0</span>
+    </button>
+    <button class="tile tile-idea" id="tileIdea">
+      <span class="tile-icon">💡</span><span class="tile-label">My Idea</span>
+      <span class="tile-count" id="tileIdeaCount" hidden>0</span>
     </button>
   </nav>
 
@@ -937,6 +995,16 @@ table.tbl th { background: #eef4fb; font-size: 13px; letter-spacing: .5px; }
     <span class="spacer"></span>
   </header>
   <div class="scroll" id="bodyBody"></div>
+</section>
+
+<!-- =========================== STAR SHOW ======================== -->
+<section class="screen" id="screen-starshow" data-screen="starshow" hidden>
+  <header class="bar-top">
+    <button class="icon-btn" data-go="home" aria-label="Home">🏠</button>
+    <h2>Star Show</h2>
+    <span class="spacer"></span>
+  </header>
+  <div class="starshow" id="starshowBody"></div>
 </section>
 
 <!-- ============================ STUDIO ========================== -->
@@ -5689,8 +5757,8 @@ window.Updater = (function () {
 
   /* Bumped by the build. Compared against the copy on the server to
      decide whether there is anything to get. */
-  var VERSION = '1.14.0';
-  var BUILT = '2026-11-28';
+  var VERSION = '1.15.0';
+  var BUILT = '2026-12-13';
 
   function current() { return { version: VERSION, built: BUILT }; }
 
@@ -14968,6 +15036,792 @@ window.Stories = (function () {
 })();
 
 
+/* ===== data/starshow.js ===== */
+/* ============================================================
+   data/starshow.js: everything in the Star Show that can change
+
+   The Star Show (🌌 tile) is a 60-second 3D show: a giant red star
+   collapses, explodes as a supernova and becomes a black hole. Then
+   Chance drags around the universe and taps real stars to hear their
+   names, how far away they are, and a fun fact.
+
+   This file is the part to edit when Chance asks for a change ("make
+   the black hole purple", "add Saturn", "say my cousin's name"). The
+   engine in js/starshow.js reads it and needs no change for:
+     - the words the narrator says, and when
+     - every color in the show
+     - the stars he can tap: add, remove or rename any of them
+   See CLAUDE.md, "Chance's commands", for the rules.
+
+   Colors are CSS hex. Times are seconds into the show. {name} in a
+   line becomes the child's name from the app (Chance).
+
+   Facts must be true. Distances are from Earth in light-years,
+   rounded the way a science museum would; "about" means scientists
+   still disagree on the exact number.
+   ============================================================ */
+
+window.STARSHOW = {
+  title: 'Star Show',
+  sub: 'Watch a giant star explode and turn into a black hole. Then tap the stars to meet them.',
+
+  /* The show's clock is fixed: the star shrinks at 19 s, explodes at
+     27 s, the black hole appears from 31 s, the camera pulls back at
+     54 s, and he takes over at 60 s. A line waits for the line before
+     it to finish, so a slow voice never talks over itself. */
+  lines: [
+    { at: 0,  text: 'Hi, {name}! Let’s fly out into the universe. Every tiny light out here is a star.' },
+    { at: 8,  text: 'Look at this giant red star. It is so big, more than a billion Earths could fit inside it!' },
+    { at: 17, text: 'This star has been shining for millions of years. Now its fuel is running out, and it starts to squeeze in on itself.' },
+    { at: 27, text: 'Then... BOOM! A supernova! One exploding star can shine brighter than a whole galaxy.' },
+    { at: 34, text: 'The middle of the star gets crushed into a black hole. Its gravity is so strong that not even light can get out.' },
+    { at: 44, text: 'That glowing ring is hot gas, spinning around the black hole super fast. Dust from the explosion will one day make new stars and planets.' },
+    { at: 54, text: 'Now it’s your turn. Tap any star to learn its name and how far away it is!' }
+  ],
+
+  explore: {
+    hint: 'Tap a star to meet it',
+    help: 'Drag to look around. Pinch to zoom. Stars are not drawn to real size or distance.'
+  },
+
+  colors: {
+    sky: '#02030a',
+    giant: '#d8431c',          // the red supergiant's surface
+    giantGlow: '#ff7a30',      // its glow
+    collapseGlow: '#aad8ff',   // the glow as it squeezes in
+    blast: ['#ffd98c', '#ff8033', '#8cbfff', '#ffffff', '#ff66a6'],
+    shockwave: '#9fd4ff',
+    diskInner: '#fff2d9',      // hottest gas, next to the black hole
+    diskOuter: '#cc3314',      // coolest gas, at the edge of the ring
+    photonRing: '#ffd9a0',
+    halo: '#ff8a3a',
+    galaxyCore: '#ffd18c',
+    galaxyArms: '#9ebdff',
+    galaxySpots: '#ff73b3',
+    nebulas: ['#5b35ff', '#14a0b8', '#c2358a', '#3456ff', '#ff7a3c', '#7a3cff']
+  },
+
+  /* The middle of the show, also tappable */
+  blackHole: {
+    name: 'The black hole from our show',
+    kind: 'Black hole',
+    where: 'Right here in the middle',
+    light: 'This one is made up for our show.',
+    fact: 'The closest real black hole we know of is called Gaia BH1. It is about 1,560 light-years from Earth.'
+  },
+
+  /* The stars to tap. size: how big it looks (8 small, 16 huge).
+     about: true adds "about" to the distance. galaxy: true draws a
+     fuzzy oval instead of a star. */
+  stars: [
+    { name: 'Sirius', ly: '8.6', kind: 'The brightest star in our night sky', color: '#d6e4ff', size: 12, fact: 'People call it the Dog Star. It shines twice as bright as any other star we can see at night.' },
+    { name: 'Betelgeuse', ly: '550', about: true, kind: 'Red supergiant', color: '#ff6a3a', size: 16, fact: 'A giant red star in Orion, just like the star in our show. One day it will explode as a supernova!' },
+    { name: 'Proxima Centauri', ly: '4.2', kind: 'The closest star to our Sun', color: '#ff5a40', size: 8, fact: 'It is a small red star. It is so dim that you need a telescope to see it.' },
+    { name: 'Polaris', ly: '430', about: true, kind: 'The North Star', color: '#fff1c8', size: 12, fact: 'It stays almost still in the sky, so sailors used it to find their way north.' },
+    { name: 'Vega', ly: '25', kind: 'Blue-white star', color: '#cfe0ff', size: 12, fact: 'In about 12,000 years, Vega will become our North Star.' },
+    { name: 'Cygnus X-1', ly: '7,200', about: true, kind: 'A real black hole', color: '#9fc8ff', size: 11, fact: 'This black hole pulls gas off a giant blue star right next to it.' },
+    { name: 'Rigel', ly: '860', about: true, kind: 'Blue supergiant', color: '#a9c8ff', size: 15, fact: 'The brightest star in Orion. It glows more than 100,000 times brighter than our Sun.' },
+    { name: 'Alpha Centauri A', ly: '4.4', kind: 'A star a lot like our Sun', color: '#fff0b0', size: 11, fact: 'It has a star buddy, Alpha Centauri B, and the two circle around each other.' },
+    { name: 'Arcturus', ly: '37', kind: 'Orange giant', color: '#ffb46a', size: 13, fact: 'It is the brightest star in the northern half of the sky.' },
+    { name: 'Antares', ly: '550', about: true, kind: 'Red supergiant', color: '#ff5530', size: 15, fact: 'Its name means rival of Mars, because it glows red just like Mars.' },
+    { name: 'Andromeda Galaxy', ly: '2.5 million', kind: 'A whole galaxy, our neighbor', color: '#c8d4ff', size: 12, galaxy: true, fact: 'It has about a trillion stars. It is one of the farthest things you can see with just your eyes.' },
+    { name: 'Altair', ly: '17', kind: 'Fast spinning star', color: '#f2f4ff', size: 11, fact: 'It spins so fast that it is squished into an egg shape!' },
+    { name: 'Aldebaran', ly: '65', kind: 'Orange giant', color: '#ffa050', size: 13, fact: 'It is the glowing orange eye of Taurus the Bull.' },
+    { name: 'Canopus', ly: '310', about: true, kind: 'Second brightest star in our night sky', color: '#fff8e8', size: 13, fact: 'Spacecraft use Canopus like a road sign to find their way.' },
+    { name: 'Capella', ly: '43', kind: 'Four stars in one', color: '#ffe9a0', size: 12, fact: 'It looks like one star, but it is really two pairs of stars. That makes four!' },
+    { name: 'Spica', ly: '250', about: true, kind: 'Two hot blue stars', color: '#b0caff', size: 12, fact: 'Its two stars spin so close together that they pull each other into egg shapes.' },
+    { name: 'Barnard’s Star', ly: '6', kind: 'Speedy little red star', color: '#ff6650', size: 8, fact: 'It moves across our sky faster than any other star.' },
+    { name: 'Pollux', ly: '34', kind: 'Orange giant', color: '#ffbe78', size: 12, fact: 'It is one of the Gemini twins, and a planet circles around it!' },
+    { name: 'Procyon', ly: '11.5', kind: 'Yellow-white star', color: '#fff5d6', size: 11, fact: 'Its name means before the dog, because it rises just before Sirius, the Dog Star.' },
+    { name: 'Regulus', ly: '79', kind: 'The heart of Leo the Lion', color: '#d0ddff', size: 12, fact: 'It spins very fast, once every 16 hours.' }
+  ]
+};
+
+
+/* ===== js/starshow.js ===== */
+/* ============================================================
+   starshow.js: the Star Show (🌌 tile)
+
+   A 60-second 3D show in Zoe's voice: a red supergiant collapses,
+   explodes as a supernova and leaves a black hole with a glowing
+   disk of gas. Then the camera is his: drag to look around, pinch
+   to zoom, tap a star to hear its name, its distance from Earth and
+   a fun fact.
+
+   Everything a child might ask to change (words, colors, stars)
+   lives in data/starshow.js. This file is the engine.
+
+   three.js is the copy already in the repo (../three.module.min.js),
+   loaded the first time the tile is opened and cached by sw.js, so
+   the show works offline like the rest of the app.
+
+   The narration goes through Voice.say, so it uses the same voice,
+   speed, mute and Stop as every other screen. The show's clock
+   waits at the start of a line while the line before it is still
+   being said, so the pictures never get ahead of the words.
+   ============================================================ */
+
+window.StarShow = (function () {
+
+  var D = window.STARSHOW;
+  var THREE = null, loading = null;
+  var box = null, ui = {}, built = false, raf = 0;
+  var renderer, scene, cam, parts = {}, targets = [];
+  var mode = 'intro', T = 0, li = 0, boomed = false, last = 0, idle = 0;
+  var sph = null, picked = null, ac = null;
+  var LEN = 60, BOOM = 27;
+
+  function el(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+  function button(em, label, cls, fn) {
+    var b = el('button', 'ss-btn ' + (cls || ''));
+    if (em) b.appendChild(el('span', 'em', em));
+    b.appendChild(el('span', null, label));
+    b.addEventListener('click', fn);
+    return b;
+  }
+  var clamp = function (x, a, b) { a = a == null ? 0 : a; b = b == null ? 1 : b; return Math.min(b, Math.max(a, x)); };
+  var ease = function (x) { x = clamp(x); return x * x * (3 - 2 * x); };
+  var lerp = function (a, b, k) { return a + (b - a) * k; };
+  var R = Math.random;
+  function childName() { return (window.Progress && Progress.data && Progress.data.name) || 'space explorer'; }
+  function lineText(i) { return D.lines[i].text.replace(/\{name\}/g, childName()); }
+
+  /* ------------------------------ page ------------------------------ */
+  function buildUI() {
+    box.innerHTML = '';
+    ui.canvas = el('canvas', 'ss-canvas');
+    ui.canvas.setAttribute('aria-label', '3D view of space');
+    ui.flash = el('div', 'ss-flash');
+    ui.labels = el('div', 'ss-labels');
+
+    ui.intro = el('div', 'ss-intro');
+    var inner = el('div', 'ss-intro-in');
+    inner.appendChild(el('div', 'ss-intro-em', '🌌'));
+    inner.appendChild(el('h3', null, D.title));
+    inner.appendChild(el('p', null, D.sub));
+    ui.play = button('▶️', 'Play the show', 'ss-play', play);
+    ui.status = el('p', 'ss-status');
+    inner.appendChild(ui.play);
+    inner.appendChild(ui.status);
+    ui.intro.appendChild(inner);
+
+    ui.cap = el('div', 'ss-cap');
+    ui.prog = el('div', 'ss-prog');
+    ui.bar = el('i');
+    ui.prog.appendChild(ui.bar);
+    ui.skip = button('⏭️', 'Skip to the stars', 'ss-skip', function () { toExplore(true); });
+
+    ui.hint = el('div', 'ss-hint');
+    ui.hint.appendChild(el('b', null, D.explore.hint));
+    ui.hint.appendChild(el('span', null, D.explore.help));
+    ui.tools = el('div', 'ss-tools');
+    ui.tools.appendChild(button('🔁', 'Watch again', 'ss-again', play));
+    ui.tools.appendChild(button('💡', 'My idea for Claude', 'ss-idea', function () {
+      if (window.Ideas) Ideas.open('Star Show');
+    }));
+
+    ui.card = el('div', 'ss-card');
+    ui.cardX = button(null, '✖️', 'ss-x', closeCard);
+    ui.cardX.setAttribute('aria-label', 'Close');
+    ui.cn = el('h3'); ui.ck = el('div', 'ss-kind'); ui.cd = el('div', 'ss-dist');
+    ui.cl = el('div', 'ss-light'); ui.cf = el('p', 'ss-fact');
+    ui.again = button('🔊', 'Hear it again', '', function () { if (picked) speak(picked.speak, true); });
+    [ui.cardX, ui.cn, ui.ck, ui.cd, ui.cl, ui.cf, ui.again].forEach(function (n) { ui.card.appendChild(n); });
+    ui.card.appendChild(el('small', null, 'A light-year is how far light travels in one year: about 6 trillion miles.'));
+
+    [ui.canvas, ui.flash, ui.labels, ui.intro, ui.prog, ui.skip, ui.cap, ui.hint, ui.tools, ui.card]
+      .forEach(function (n) { box.appendChild(n); });
+    bindPointer();
+  }
+
+  function show(node, on) { node.hidden = !on; }
+  function setMode(m) {
+    mode = m;
+    show(ui.intro, m === 'intro');
+    show(ui.prog, m === 'show'); show(ui.skip, m === 'show');
+    show(ui.hint, m === 'explore'); show(ui.tools, m === 'explore');
+    if (m !== 'explore') closeCard();
+    if (m !== 'show') ui.cap.hidden = true;
+  }
+
+  /* ----------------------------- three.js --------------------------- */
+  function loadThree() {
+    if (THREE) return Promise.resolve(THREE);
+    if (!loading) {
+      var url = new URL('../three.module.min.js', location.href).href;
+      loading = import(url).then(function (m) { THREE = m; return m; });
+      loading.catch(function () { loading = null; });
+    }
+    return loading;
+  }
+
+  function col(hex) { return new THREE.Color(hex); }
+  function grad(stops, size) {
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var g = c.getContext('2d'), r = size / 2, gr = g.createRadialGradient(r, r, 0, r, r, r);
+    stops.forEach(function (s) { gr.addColorStop(s[0], 'rgba(255,255,255,' + s[1] + ')'); });
+    g.fillStyle = gr; g.fillRect(0, 0, size, size);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function surface(hex) {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    var g = c.getContext('2d'); g.fillStyle = hex; g.fillRect(0, 0, 512, 256);
+    for (var i = 0; i < 420; i++) {
+      var x = R() * 512, y = R() * 256, r = 6 + R() * 30, hot = R() < .5, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, hot ? 'rgba(255,200,90,.55)' : 'rgba(60,10,2,.45)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function sprite(tex, color, scale, opacity, depthTest) {
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color: col(color), transparent: true, opacity: opacity == null ? 1 : opacity,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: depthTest !== false
+    }));
+    s.scale.setScalar(scale); return s;
+  }
+  function cloud(n, fn, size, att, opacity) {
+    var P = new Float32Array(n * 3), C = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { var v = fn(i); P.set(v.slice(0, 3), i * 3); C.set(v.slice(3), i * 3); }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    var p = new THREE.Points(g, new THREE.PointsMaterial({
+      size: size, map: parts.dot, vertexColors: true, transparent: true, opacity: opacity == null ? 1 : opacity,
+      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: att
+    }));
+    p.frustumCulled = false; return p;
+  }
+  var gauss = function () { return (R() + R() + R() - 1.5) / 1.5; };
+  var dir = function () { var u = R() * 2 - 1, a = R() * 6.2832, s = Math.sqrt(1 - u * u); return [s * Math.cos(a), u, s * Math.sin(a)]; };
+  var rgb = function (hex, k) { var c = col(hex); k = k == null ? 1 : k; return [c.r * k, c.g * k, c.b * k]; };
+
+  function buildScene() {
+    var C = D.colors, pr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: true });
+    renderer.setPixelRatio(pr);
+    scene = new THREE.Scene();
+    scene.background = col(C.sky);
+    cam = new THREE.PerspectiveCamera(60, 1, .1, 7000);
+    sph = new THREE.Spherical();
+    var add = function (o) { scene.add(o); return o; };
+
+    parts.dot = grad([[0, 1], [.2, .85], [.5, .2], [1, 0]], 64);
+    parts.soft = grad([[0, .9], [.25, .4], [.6, .08], [1, 0]], 256);
+    parts.ring = grad([[0, 0], [.5, 0], [.6, 1], [.68, .35], [.85, .05], [1, 0]], 256);
+    var tints = ['#ffffff', '#ffffff', '#b8c8ff', '#ffe6b8', '#ffb080'];
+
+    // far stars
+    [[5200, 1.4, .85], [700, 2.6, 1]].forEach(function (s) {
+      add(cloud(s[0], function () {
+        var d = dir(), r = 2000 + R() * 1600;
+        return [d[0] * r, d[1] * r, d[2] * r].concat(rgb(tints[Math.floor(R() * tints.length)], s[2] * (.45 + R() * .55)));
+      }, s[1] * pr, false));
+    });
+
+    // a spiral galaxy
+    parts.GC = new THREE.Vector3(-650, 180, -1500);
+    var galaxy = add(new THREE.Group());
+    galaxy.position.copy(parts.GC); galaxy.rotation.set(1.1, 0, .35);
+    parts.arms = cloud(20000, function (i) {
+      var arm = i % 3, r = Math.pow(R(), 1.7) * 520, a = arm * 2.094 + r * .011 + gauss() * .35 * (1 - r / 700), core = r < 70;
+      var c = core ? C.galaxyCore : (R() < .08 ? C.galaxySpots : C.galaxyArms);
+      return [Math.cos(a) * r + gauss() * 8, gauss() * (core ? 25 : 8), Math.sin(a) * r + gauss() * 8].concat(rgb(c, .35 + R() * .6));
+    }, 2.2 * pr, false, .9);
+    galaxy.add(parts.arms);
+    galaxy.add(sprite(parts.soft, C.galaxyCore, 380, .9));
+
+    // colored clouds of gas far away
+    var spots = [[-1300, 400, -1900, 1500, .17], [1500, -300, -1300, 1400, .14], [900, 600, 1700, 1600, .13],
+                 [-1700, -500, 900, 1400, .13], [200, -900, -2000, 1200, .09], [1700, 700, 300, 1300, .12]];
+    spots.forEach(function (s, i) {
+      var sp = add(sprite(parts.soft, C.nebulas[i % C.nebulas.length], s[3], s[4]));
+      sp.position.set(s[0], s[1], s[2]);
+    });
+
+    // the red supergiant
+    parts.giant = add(new THREE.Mesh(new THREE.SphereGeometry(20, 64, 48), new THREE.MeshBasicMaterial({ map: surface(C.giant) })));
+    parts.corona = add(sprite(parts.soft, C.giantGlow, 125, .95));
+    parts.core = add(sprite(parts.soft, '#ffffff', 0, 1));
+    parts.cGlow = col(C.giantGlow); parts.cCollapse = col(C.collapseGlow);
+
+    // the supernova
+    var EN = 9000; parts.EN = EN; parts.eDir = new Float32Array(EN * 3); parts.eSpd = new Float32Array(EN);
+    parts.blast = add(cloud(EN, function (i) {
+      var d = dir(); parts.eDir.set(d, i * 3); parts.eSpd[i] = .3 + Math.pow(R(), .6) * .95;
+      return [0, 0, 0].concat(rgb(C.blast[Math.floor(R() * C.blast.length)]));
+    }, 3.2, true));
+    parts.flash = add(sprite(parts.soft, '#ffffff', 0, 1, false));
+    parts.shock = add(sprite(parts.ring, C.shockwave, 0, 1));
+
+    // the black hole
+    parts.bh = add(new THREE.Group());
+    parts.hole = new THREE.Mesh(new THREE.SphereGeometry(6, 48, 32), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    parts.bh.add(parts.hole);
+    var DN = 7000; parts.DN = DN; parts.dR = new Float32Array(DN); parts.dA = new Float32Array(DN); parts.dY = new Float32Array(DN);
+    var inner = col(C.diskInner), outer = col(C.diskOuter);
+    parts.disk = cloud(DN, function (i) {
+      var r = 8.5 + Math.pow(R(), 1.6) * 42; parts.dR[i] = r; parts.dA[i] = R() * 6.2832; parts.dY[i] = gauss() * .5 * (r / 18);
+      var k = clamp((r - 8.5) / 40), b = lerp(1, .5, k), c = inner.clone().lerp(outer, k);
+      return [0, 0, 0, c.r * b, c.g * b, c.b * b];
+    }, 1.3, true, .9);
+    var tilt = new THREE.Group(); tilt.rotation.x = .28; tilt.add(parts.disk); parts.bh.add(tilt);
+    parts.photon = sprite(parts.ring, C.photonRing, 21, 1, false); parts.bh.add(parts.photon);
+    parts.halo = sprite(parts.ring, C.halo, 46, .45, false); parts.bh.add(parts.halo);
+
+    // the stars he can tap, spread in a band around the show
+    targets = D.stars.map(function (s, i, all) {
+      var a = i / all.length * 6.2832 + .4, e = ((i * 7) % 5 - 2) * .24, r = 225 + (i % 3) * 45;
+      var p = new THREE.Vector3(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
+      var t = { name: s.name, kind: s.kind, fact: s.fact, p: p, galaxy: !!s.galaxy, i: i };
+      if (s.galaxy) {
+        t.o = add(sprite(parts.soft, s.color, 1, .9)); t.o.scale.set(46, 16, 1); t.o.material.rotation = .5;
+        t.g = add(sprite(parts.dot, '#ffe6c0', 10, .8));
+      } else {
+        t.o = add(sprite(parts.dot, s.color, s.size || 12));
+        t.g = add(sprite(parts.soft, s.color, (s.size || 12) * 3, .35));
+      }
+      t.o.position.copy(p); t.g.position.copy(p);
+      t.where = (s.about ? 'About ' : '') + s.ly + ' light-years away';
+      t.light = 'Its light takes ' + (s.about ? 'about ' : '') + s.ly + ' years to reach Earth.';
+      return t;
+    });
+    var B = D.blackHole;
+    targets.push({ name: B.name, label: 'Black hole', kind: B.kind, where: B.where, light: B.light, fact: B.fact, p: new THREE.Vector3(), hole: true });
+    targets.forEach(function (t) {
+      t.speak = t.hole ? t.name + '. ' + t.fact : t.name + '. ' + t.where + '. ' + t.fact;
+      t.el = el('div', 'ss-lbl', t.label || t.name);
+      ui.labels.appendChild(t.el);
+    });
+    parts.sel = add(sprite(parts.ring, '#ffffff', 0, .9, false));
+
+    // the camera's path through the show: [time, where it is, what it looks at]
+    var O = [0, 0, 0], G = parts.GC.toArray();
+    var K = [[0, [60, 30, 520], G], [7, [30, 22, 230], [-200, 60, -450]], [11, [10, 14, 105], O], [17, [78, 22, 62], O],
+             [26, [38, 10, 48], O], [30, [70, 25, 150], O], [36, [110, 45, 210], O], [44, [24, 12, 72], O],
+             [53, [-48, 16, 42], O], [60, [0, 150, 340], O]];
+    parts.K = K;
+    parts.posC = new THREE.CatmullRomCurve3(K.map(function (k) { return new THREE.Vector3().fromArray(k[1]); }), false, 'centripetal');
+    parts.tgtC = new THREE.CatmullRomCurve3(K.map(function (k) { return new THREE.Vector3().fromArray(k[2]); }), false, 'centripetal');
+    parts.tgt = new THREE.Vector3(); parts.pv = new THREE.Vector3();
+  }
+
+  function resize() {
+    if (!renderer) return;
+    var w = ui.canvas.clientWidth || innerWidth, h = ui.canvas.clientHeight || innerHeight;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  function pathU(t) {
+    var K = parts.K;
+    for (var i = 0; i < K.length - 1; i++) if (t < K[i + 1][0]) return (i + (t - K[i][0]) / (K[i + 1][0] - K[i][0])) / (K.length - 1);
+    return 1;
+  }
+
+  /* --------------------------- the show ----------------------------- */
+  function speak(text, cut) {
+    if (cut) Voice.stop();
+    return Voice.say(text);
+  }
+  function runLines() {
+    while (li < D.lines.length && D.lines[li].at <= T) {
+      var text = lineText(li);
+      ui.cap.textContent = text; ui.cap.hidden = false;
+      speak(text);
+      li++;
+    }
+  }
+  function play() {
+    if (!renderer) return;
+    Voice.stop();
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+    if (ac && ac.state === 'suspended') ac.resume();
+    T = 0; li = 0; boomed = false; picked = null;
+    setMode('show');
+    ui.cap.textContent = '';
+    runLines();
+  }
+  function boom() {
+    if (!ac || (Voice.isMuted && Voice.isMuted())) return;
+    try {
+      var n = ac.sampleRate * 4, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - i / n, 2.5);
+      var s = ac.createBufferSource(); s.buffer = b;
+      var f = ac.createBiquadFilter(); f.type = 'lowpass';
+      f.frequency.setValueAtTime(1600, ac.currentTime);
+      f.frequency.exponentialRampToValueAtTime(70, ac.currentTime + 3.5);
+      var g = ac.createGain(); g.gain.value = .5;
+      s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+    } catch (e) {}
+  }
+  function toExplore(skipped) {
+    if (skipped) Voice.stop();
+    T = Math.max(T, LEN); boomed = true;
+    setMode('explore');
+    sph.setFromVector3(cam.position);
+    if (skipped) sph.set(370, 1.15, 0);
+    idle = 0;
+  }
+
+  /* ----------------------- look around and tap ---------------------- */
+  function bindPointer() {
+    var ptrs = new Map(), moved = 0, pinch0 = 1, cv = ui.canvas;
+    var pd = function () { var v = Array.from(ptrs.values()); return Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]) || 1; };
+    cv.addEventListener('pointerdown', function (e) {
+      try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; idle = 0;
+      if (ptrs.size === 2) pinch0 = pd();
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!ptrs.has(e.pointerId)) return;
+      var p = ptrs.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); idle = 0;
+      if (mode !== 'explore') return;
+      if (ptrs.size === 1) { sph.theta -= dx * .005; sph.phi = clamp(sph.phi - dy * .005, .2, 2.94); }
+      else if (ptrs.size === 2) { var d = pd(); sph.radius = clamp(sph.radius * pinch0 / d, 70, 560); pinch0 = d; }
+    });
+    cv.addEventListener('pointerup', function (e) {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (moved < 10 && mode === 'explore') pick(e.clientX, e.clientY);
+    });
+    cv.addEventListener('pointercancel', function (e) { ptrs.delete(e.pointerId); });
+    cv.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      if (mode === 'explore') { sph.radius = clamp(sph.radius * (1 + e.deltaY * .001), 70, 560); idle = 0; }
+    }, { passive: false });
+  }
+  function toScreen(p) {
+    var v = parts.pv.copy(p).project(cam);
+    if (v.z >= 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return null;
+    var r = ui.canvas.getBoundingClientRect();
+    return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height];
+  }
+  function pick(x, y) {
+    var best = null, bd = 48;
+    targets.forEach(function (t) {
+      var q = toScreen(t.p); if (!q) return;
+      var d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = t; }
+    });
+    if (best) openCard(best); else closeCard();
+  }
+  function openCard(t) {
+    picked = t;
+    ui.cn.textContent = t.name; ui.ck.textContent = t.kind; ui.cd.textContent = t.where;
+    ui.cl.textContent = t.light; ui.cf.textContent = t.fact;
+    ui.card.hidden = false;
+    speak(t.speak, true);
+  }
+  function closeCard() { if (ui.card) ui.card.hidden = true; picked = null; }
+
+  /* --------------------------- every frame -------------------------- */
+  function update(t, dt, time) {
+    var P, i, colK = ease((t - 19) / 8);
+    parts.giant.visible = t < BOOM; parts.corona.visible = parts.core.visible = t < BOOM + .2;
+    if (parts.giant.visible) {
+      parts.giant.scale.setScalar(t < 19 ? 1 + .025 * Math.sin(time * 2.2) : lerp(1, .08, colK));
+      parts.giant.rotation.y += dt * .05;
+    }
+    parts.corona.scale.setScalar(lerp(125, 38, colK) * (1 + .03 * Math.sin(time * 1.7)));
+    parts.corona.material.color.copy(parts.cGlow).lerp(parts.cCollapse, colK);
+    parts.core.scale.setScalar(colK * 30); parts.core.material.opacity = colK;
+
+    var fk = (t - BOOM) / 3; parts.flash.visible = fk >= 0 && fk < 1;
+    if (parts.flash.visible) { parts.flash.scale.setScalar(30 + 1100 * ease(fk)); parts.flash.material.opacity = Math.pow(1 - fk, 2); }
+    var sk = (t - BOOM) / 6; parts.shock.visible = sk >= 0 && sk < 1;
+    if (parts.shock.visible) { parts.shock.scale.setScalar(20 + 900 * sk); parts.shock.material.opacity = (1 - sk) * .9; }
+    ui.flash.style.opacity = t >= BOOM && t < BOOM + 1.6 ? .85 * Math.pow(1 - (t - BOOM) / 1.6, 2) : 0;
+
+    parts.blast.visible = t >= BOOM;
+    if (parts.blast.visible) {
+      var a = t - BOOM, rr = 260 * (1 - Math.exp(-a * .75)) + a * 3;
+      P = parts.blast.geometry.attributes.position.array;
+      for (i = 0; i < parts.EN; i++) {
+        var r = rr * parts.eSpd[i];
+        P[i * 3] = parts.eDir[i * 3] * r; P[i * 3 + 1] = parts.eDir[i * 3 + 1] * r; P[i * 3 + 2] = parts.eDir[i * 3 + 2] * r;
+      }
+      parts.blast.geometry.attributes.position.needsUpdate = true;
+      parts.blast.material.opacity = a < 1.5 ? 1 : Math.max(.3, 1 - (a - 1.5) * .07);
+      parts.blast.rotation.y += dt * .01;
+    }
+
+    var bk = ease((t - 31) / 5); parts.bh.visible = t >= 31;
+    if (parts.bh.visible) {
+      parts.hole.scale.setScalar(Math.max(.01, bk));
+      parts.disk.material.opacity = .9 * bk; parts.photon.material.opacity = bk; parts.halo.material.opacity = .45 * bk;
+      P = parts.disk.geometry.attributes.position.array;
+      for (i = 0; i < parts.DN; i++) {
+        var dr = parts.dR[i]; parts.dA[i] += dt * 2.4 * Math.pow(8.5 / dr, 1.5);
+        P[i * 3] = Math.cos(parts.dA[i]) * dr; P[i * 3 + 1] = parts.dY[i]; P[i * 3 + 2] = Math.sin(parts.dA[i]) * dr;
+      }
+      parts.disk.geometry.attributes.position.needsUpdate = true;
+    }
+    parts.arms.rotation.y += dt * .012;
+    targets.forEach(function (s) { if (s.g) s.g.material.opacity = (s.galaxy ? .7 : .3) + .12 * Math.sin(time * 2 + s.i); });
+    parts.sel.visible = !!picked && mode === 'explore';
+    if (parts.sel.visible) { parts.sel.position.copy(picked.p); parts.sel.scale.setScalar((picked.hole ? 70 : 28) * (1 + .08 * Math.sin(time * 4))); }
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    var dt = Math.min(.05, (now - last) / 1000); last = now;
+    var time = now / 1000;
+    if (mode === 'show') {
+      var next = D.lines[li];
+      // hold at the start of a line until the line before it is finished
+      var hold = next && li > 0 && T + dt >= next.at && Voice.isTalking();
+      if (!hold) T += dt;
+      runLines();
+      if (T >= BOOM && !boomed) { boomed = true; boom(); }
+      ui.bar.style.width = clamp(T / LEN) * 100 + '%';
+      if (T >= LEN) toExplore(false);
+    }
+    var t = mode === 'intro' ? 0 : T;
+    update(t, dt, time);
+    if (mode === 'explore') {
+      idle += dt; if (idle > 3) sph.theta += dt * .05;
+      cam.position.setFromSpherical(sph); cam.lookAt(0, 0, 0);
+      if (idle > 8 && !Voice.isTalking()) ui.cap.hidden = true;
+    } else {
+      var u = pathU(t);
+      parts.posC.getPoint(u, cam.position); parts.tgtC.getPoint(u, parts.tgt);
+      if (mode === 'intro') cam.position.x += Math.sin(time * .3) * 20;
+      if (mode === 'show' && T >= BOOM && T < BOOM + 4) {
+        var amp = 4 * (1 - (T - BOOM) / 4);
+        cam.position.x += (R() - .5) * amp; cam.position.y += (R() - .5) * amp;
+      }
+      cam.lookAt(parts.tgt);
+    }
+    var vis = mode === 'explore' ? 1 : (mode === 'show' ? clamp((T - 55) / 5) : 0);
+    targets.forEach(function (s) {
+      var q = vis > 0 && toScreen(s.p);
+      if (q) { s.el.style.transform = 'translate(' + (q[0] + 12) + 'px,' + (q[1] - 8) + 'px)'; s.el.style.opacity = vis; }
+      else s.el.style.opacity = 0;
+    });
+    renderer.render(scene, cam);
+  }
+
+  /* ------------------------------ public ---------------------------- */
+  function render(container) {
+    if (!built || box !== container) { box = container; buildUI(); built = true; renderer = null; }
+    setMode('intro');
+    T = 0;
+    if (renderer) { resize(); start(); return; }
+    ui.play.disabled = true;
+    ui.status.textContent = 'Getting the stars ready…';
+    loadThree().then(function () {
+      if (!renderer) buildScene();
+      ui.play.disabled = false; ui.status.textContent = '';
+      resize(); start();
+    }).catch(function () {
+      ui.status.textContent = 'The stars could not load. Connect to the internet once, then try again.';
+    });
+  }
+  function start() {
+    cancelAnimationFrame(raf);
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    cancelAnimationFrame(raf); raf = 0;
+    if (built) setMode('intro');
+  }
+  window.addEventListener('resize', resize);
+
+  return {
+    render: render, stop: stop,
+    state: function () { return { mode: mode, T: T, line: li, ready: !!renderer, targets: targets.length }; },
+    _pick: function (i) { if (targets[i]) openCard(targets[i]); },
+    _skip: function () { toExplore(true); },
+    _setT: function (t) { T = t; boomed = t >= BOOM; while (li < D.lines.length && D.lines[li].at <= t) li++; }
+  };
+})();
+
+
+/* ===== js/ideas.js ===== */
+/* ============================================================
+   ideas.js: 💡 "My idea for Claude"
+
+   Chance can change his own app. He taps 💡, says or types what he
+   wants ("make the black hole purple", "add a story about my dog"),
+   and it is saved on the iPad. Then "Send to Papa" opens the iPad's
+   share sheet (Messages, Mail, AirDrop) with every new idea written
+   as a command:
+
+       Chance says: make the black hole purple
+
+   Papa pastes that into Claude. Claude reads CLAUDE.md in this repo
+   ("Chance's commands"), makes the change, publishes a new version,
+   and the iPad picks it up through the updater like any other fix.
+
+   The ideas live in localStorage under chance.ideas. Nothing is
+   uploaded by the app itself; sending always goes through a grown-up.
+   ============================================================ */
+
+window.Ideas = (function () {
+
+  var KEY = 'chance.ideas';
+
+  function load() {
+    try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+  function unsent() { return load().filter(function (i) { return !i.sent; }); }
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function add(text, where) {
+    text = String(text || '').trim();
+    if (!text) return null;
+    var list = load();
+    var idea = { text: text, where: where || 'Home', day: today() };
+    list.push(idea);
+    save(list);
+    refreshTile();
+    return idea;
+  }
+
+  /* The text Papa pastes into Claude. One command per line. */
+  function message(list) {
+    var name = (window.Progress && Progress.data && Progress.data.name) || 'Chance';
+    return list.map(function (i) {
+      return name + ' says: ' + i.text + (i.where && i.where !== 'Home' ? ' (in ' + i.where + ')' : '');
+    }).join('\n') + '\n\n(Ideas from Chance Academy. Paste this into Claude to make the changes.)';
+  }
+
+  function markSent() {
+    var list = load();
+    list.forEach(function (i) { i.sent = true; });
+    save(list);
+    refreshTile();
+  }
+
+  /* iPad share sheet first, then the clipboard, then the text on screen
+     to copy by hand. Returns what happened. */
+  function send(status, box) {
+    var list = unsent();
+    if (!list.length) { status.textContent = 'No new ideas to send yet.'; return; }
+    var text = message(list);
+    if (navigator.share) {
+      navigator.share({ title: 'Chance has an idea for Claude', text: text }).then(function () {
+        markSent(); status.textContent = 'Sent! 🎉'; draw(box);
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') status.textContent = 'No problem. Send it any time.';
+        else copy(text, status, box);
+      });
+      return;
+    }
+    copy(text, status, box);
+  }
+  function copy(text, status, box) {
+    var done = function () { markSent(); status.textContent = 'Copied. Paste it into Claude.'; draw(box); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { showText(text, status); });
+    } else showText(text, status);
+  }
+  function showText(text, status) {
+    status.textContent = 'Copy this and paste it into Claude:';
+    var ta = document.createElement('textarea');
+    ta.className = 'idea-box'; ta.readOnly = true; ta.value = text;
+    status.after(ta); ta.select();
+  }
+
+  var currentBox = null;
+  function draw(box) {
+    if (!box) return;
+    box.innerHTML = '';
+    var list = load().slice(-6).reverse();
+    if (!list.length) return;
+    var u = App.ui;
+    box.appendChild(u.el('p', 'idea-list-title', 'Your ideas'));
+    list.forEach(function (i) {
+      var li = u.el('div', 'idea-item' + (i.sent ? ' sent' : ''));
+      li.appendChild(u.el('span', 'em', i.sent ? '✅' : '💡'));
+      li.appendChild(u.el('span', null, i.text));
+      box.appendChild(li);
+    });
+  }
+
+  function open(where) {
+    var u = App.ui;
+    where = where || 'Home';
+    Voice.stop();
+    Voice.say('What should Claude change? Tap the microphone and tell me, or type it.');
+
+    var ta = document.createElement('textarea');
+    ta.className = 'idea-box';
+    ta.rows = 3;
+    ta.placeholder = 'Make the black hole purple…';
+    ta.setAttribute('aria-label', 'Your idea');
+    var status = u.p('Papa sends your idea to Claude, and Claude changes the app.');
+    var listBox = u.el('div', 'idea-list');
+    currentBox = listBox;
+
+    var buttons = [];
+    if (Voice.canListen && Voice.canListen()) {
+      buttons.push(u.btn('🎤', 'Say it', function (e) {
+        var b = e.currentTarget;
+        Voice.stop();
+        b.disabled = true;
+        status.textContent = 'Listening…';
+        Voice.listen({ ms: 10000, onInterim: function (t) { ta.value = t; } }).then(function (r) {
+          b.disabled = false;
+          if (r.transcript) { ta.value = r.transcript; status.textContent = 'Is that right? Tap Save my idea.'; }
+          else status.textContent = r.reason === 'denied' ? 'The microphone is off. Type it instead.' : 'I didn’t hear it. Try again, or type it.';
+        });
+      }));
+    }
+    buttons.push(u.btn('✅', 'Save my idea', function () {
+      var idea = add(ta.value, where);
+      if (!idea) { status.textContent = 'Say or type your idea first.'; return; }
+      ta.value = '';
+      status.textContent = 'Saved! Now tap Send to Papa.';
+      Voice.stop(); Voice.say('Great idea! Now tap Send to Papa.');
+      App.burst(6);
+      draw(listBox);
+    }));
+
+    App.sheet([
+      u.big('💡'),
+      u.h3('My idea for Claude'),
+      ta,
+      u.row(buttons),
+      status,
+      u.row([
+        u.btn('📨', 'Send to Papa', function () { send(status, listBox); }),
+        u.btn('✖️', 'Close', function () { Voice.stop(); App.closeSheet(); })
+      ]),
+      listBox
+    ]);
+    draw(listBox);
+  }
+
+  function refreshTile() {
+    var c = document.getElementById('tileIdeaCount');
+    if (!c) return;
+    var n = unsent().length;
+    c.textContent = n; c.hidden = !n;
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var t = document.getElementById('tileIdea');
+    if (t) t.addEventListener('click', function () { open('Home'); });
+    refreshTile();
+  });
+
+  return { open: open, add: add, list: load, unsent: unsent, message: message, refreshTile: refreshTile };
+})();
+
+
 /* ===== js/app.js ===== */
 /* ============================================================
    app.js — the shell: icons, routing, rewards, sharing
@@ -15006,6 +15860,7 @@ window.App = (function () {
     if (name === 'home' && reloadPending) { location.reload(); return; }
     if (name !== 'rocket' && window.Rocket && Rocket.inGame()) Rocket.stopGame();
     if (name !== 'stories' && window.Stories) Stories.stop();     // the microphone and the reading buddy
+    if (name !== 'starshow' && window.StarShow) StarShow.stop();  // stop drawing space when he leaves it
     currentScreen = name;
     Voice.stop();
     hideCoach();
@@ -15023,6 +15878,7 @@ window.App = (function () {
     if (name === 'rocket') Rocket.render($('rocketBody'));
     if (name === 'body') BodyLab.render($('bodyBody'));
     if (name === 'stories') Stories.render($('storiesBody'));
+    if (name === 'starshow') StarShow.render($('starshowBody'));
     if (name === 'mission' && arg) Stations.run(arg.day, arg.station);
   }
 
@@ -15539,7 +16395,7 @@ window.App = (function () {
   }
 
   function boot() {
-    ['home', 'mission', 'map', 'rewards', 'wordwall', 'grownup', 'studio', 'homework', 'hwedit', 'rocket', 'body', 'stories'].forEach(function (k) {
+    ['home', 'mission', 'map', 'rewards', 'wordwall', 'grownup', 'studio', 'homework', 'hwedit', 'rocket', 'body', 'stories', 'starshow'].forEach(function (k) {
       screens[k] = $('screen-' + k);
     });
 

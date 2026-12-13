@@ -50,6 +50,9 @@ const SCRIPTS = [
   'js/body.js',
   'data/stories.js',
   'js/stories.js',
+  'data/starshow.js',
+  'js/starshow.js',
+  'js/ideas.js',
   'js/app.js'
 ];
 

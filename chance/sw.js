@@ -25,7 +25,7 @@
    pre-cached on install; they are saved the first time a homework
    photo is read. */
 
-const CACHE = 'chance-academy-v1.14.0';
+const CACHE = 'chance-academy-v1.15.0';
 const ASSETS = [
   './',
   './index.html',
@@ -56,6 +56,10 @@ const ASSETS = [
   './js/body.js',
   './data/stories.js',
   './js/stories.js',
+  './data/starshow.js',
+  './js/starshow.js',
+  './js/ideas.js',
+  '../three.module.min.js',  // the Star Show's 3D engine, shared with the arcade
   './js/app.js'
 ];
 
