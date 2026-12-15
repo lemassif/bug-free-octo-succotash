@@ -1,0 +1,15 @@
+{
+  "level": 4,
+  "use": "personal",
+  "core": "live conditions at Annapurna Base Camp (temperature, sky, wind) and on the sailfish grounds off Stuart, Florida (water temperature, wave height, wind), plus the trek's climb to 4,130 m",
+  "asked": "creative, sail fishing and trekking to Annapurna base camp",
+  "theme": true,
+  "build": "weather",
+  "things": ["prayer flags", "snow peak", "trail elevation profile", "sailfish dorsal fin", "ocean swell", "fishing rod and line"],
+  "ideas": [
+    {"name": "Peak and swell", "body": "split field: a white snow peak shape on deep blue at left, rolling teal swell waves at right", "holds": "the peak holds the base camp temperature, the swell rises with wave height and holds the water temperature", "detail": "no boats, no people, no sun rays", "own": true, "ground": "#0B2545 #FFFFFF #13A89E #8ECAE6, dark #06162B", "type": "rounded", "rows": "place name, value, short verdict", "fit": 4, "calm": false},
+    {"name": "Trail profile", "body": "the trek's elevation as a filled line climbing to base camp, a sea band along the bottom", "holds": "the profile shows the climb with ABC marked, the sea band holds the water temperature", "detail": "no map, no grid", "own": false, "ground": "#1D3557 #F1FAEE #E63946 #A8DADC, dark #0E1B2C", "type": "rounded", "rows": "stop name, altitude", "fit": 4, "calm": false},
+    {"name": "Two signs", "body": "two flat trail signs side by side, one stone gray for the mountain, one ocean blue for the sea", "holds": "each sign holds its place and its main value", "detail": "no wood grain, no posts", "own": false, "ground": "#F4F1EA #2F3E46 #0077B6 #6C757D, dark #1B1F22", "type": "default", "rows": "label and value", "fit": 5, "calm": false},
+    {"name": "Plain card", "body": "white card, ink, gray labels, one blue accent for the values", "holds": "two columns, each with its place and value", "detail": "nothing drawn", "own": false, "ground": "#FFFFFF #111111 #6B7280 #0A66C2, dark #1C1C1E", "type": "default", "rows": "label, value", "fit": 5, "calm": true}
+  ]
+}
