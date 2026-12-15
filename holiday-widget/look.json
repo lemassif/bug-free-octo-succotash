@@ -1,0 +1,15 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "days until the next holiday, its name and date, then the holidays after it",
+  "asked": "",
+  "theme": true,
+  "build": "holidays",
+  "things": ["tear-off calendar page", "gift tag", "advent calendar doors", "string of lights", "wrapped present", "party banner"],
+  "ideas": [
+    {"name": "Tear-off page", "body": "a white calendar page with a deep red top strip and big black day count", "holds": "the page holds the days left, the strip names the holiday", "detail": "no rings, no shadow, flat page", "own": false, "ground": "#1F3A5F #FFFFFF #C8102E #E8EDF3, dark #0E1A2B", "type": "rounded", "rows": "date at left in a small square, name, days at right", "fit": 5, "calm": false},
+    {"name": "Gift tag", "body": "a cream-free white tag shape on deep green with red string", "holds": "the tag holds the count, the name under it", "detail": "no bow art, no glitter", "own": false, "ground": "#14532D #FFFFFF #DC2626 #DCFCE7, dark #0B2E1A", "type": "rounded", "rows": "name and date, days in a tag pill", "fit": 4, "calm": false},
+    {"name": "Lights to go", "body": "a row of dots like bulbs, one per day left, lit in red, gold, green on navy", "holds": "the dots count the days left up to 30, the number leads", "detail": "no wire, no glow", "own": false, "ground": "#0F1B3D #F5C542 #E5484D #3FB950, dark #0A1229", "type": "rounded", "rows": "colored dot, name, date, days", "fit": 4, "calm": false},
+    {"name": "Plain card", "body": "white card, black ink, gray text, one red accent on the number", "holds": "big number of days with the name over it", "detail": "nothing drawn", "own": false, "ground": "#FFFFFF #111111 #6B7280 #C8102E, dark #1C1C1E", "type": "default", "rows": "name, date in gray, days right", "fit": 5, "calm": true}
+  ]
+}
