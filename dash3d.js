@@ -117,23 +117,127 @@ const trees = [];
 for (let i = 0; i < NP; i++) trees.push({ kind: 'pine', i, x: 0, z: 0, s: 1 });
 for (let i = 0; i < NB; i++) trees.push({ kind: 'bare', i, x: 0, z: 0, s: 1 });
 function setTree(t, x, z) {
+  if (typeof buildings !== 'undefined') buildings.forEach(b => { const [lx, lz] = local(b, x, z); if (inside(b, lx, lz, 2)) { x += b.w + 4; } });
   t.x = x; t.z = z; t.s = rnd(0.7, 1.6);
   tmpQ.setFromAxisAngle(Y, rnd(0, 6.28)); tmpS.setScalar(t.s); tmpP.set(x, 0, z);
   tmpM.compose(tmpP, tmpQ, tmpS);
   (t.kind === 'pine' ? pineParts : bareParts).forEach(m => { m.setMatrixAt(t.i, tmpM); m.instanceMatrix.needsUpdate = true; });
 }
-const houses = [];
-function house() {
-  const g = new THREE.Group();
-  const w = rnd(7, 11), d = rnd(6, 9), h = rnd(3.2, 4.5);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.wall); body.position.y = h / 2; body.castShadow = true; g.add(body);
-  const roofG = new THREE.CylinderGeometry(0.01, d * 0.62, w + 0.6, 4, 1); roofG.rotateZ(Math.PI / 2); roofG.rotateX(Math.PI / 4); roofG.scale(1, 0.55, 1);
-  const roof = new THREE.Mesh(roofG, M.roof); roof.position.y = h + d * 0.2; roof.castShadow = true; g.add(roof);
-  const snowRoof = new THREE.Mesh(roofG, M.snow); snowRoof.scale.set(0.98, 0.35, 0.9); snowRoof.position.y = h + d * 0.28; g.add(snowRoof);
-  for (let k = -1; k <= 1; k++) { const wi = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.1), M.win); wi.position.set(k * w / 3.2, h * 0.55, d / 2 + 0.02); g.add(wi); }
-  scene.add(g); return { g, r: Math.max(w, d) * 0.62 };
+/* Buildings he can jump onto and run across: houses with a sloped
+   roof, flat-roofed garages and shops, and tall towers with a ladder.
+   Each one knows how high its roof is at any spot, so he can land on
+   it, run over it and fall off the edge. */
+const BMAT = {
+  walls: [0xe9e6e0, 0xd9c8b0, 0xc8d4e0, 0xe0c8c0, 0xd0d8c8].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })),
+  trim: new THREE.MeshStandardMaterial({ color: 0x6a6f78, roughness: 0.8 }),
+  door: new THREE.MeshStandardMaterial({ color: 0x7a3a22, roughness: 0.7 }),
+  rail: new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.4 })
+};
+function windowsOn(g, w, h, d, floors) {
+  for (let f = 0; f < floors; f++) for (let k = 0; k < Math.max(1, Math.floor(w / 2.6)); k++) {
+    const n = Math.max(1, Math.floor(w / 2.6)), x = (k - (n - 1) / 2) * (w / n), y = 1.6 + f * 3;
+    [-1, 1].forEach(sd => { const wi = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 0.1), M.win); wi.position.set(x, y, sd * (d / 2 + 0.02)); g.add(wi); });
+  }
 }
-for (let i = 0; i < 7; i++) houses.push(house());
+function building(kind) {
+  const g = new THREE.Group(), wall = pick(BMAT.walls);
+  let w, d, h, roofAt, ladder = null;
+  if (kind === 'house') {
+    w = rnd(7, 10); d = rnd(6, 8); h = rnd(3.2, 4.2);
+    const rh = d * 0.36, hd = d / 2 + 0.35;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall); body.position.y = h / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    // the gable ends
+    const gs = new THREE.Shape(); gs.moveTo(-d / 2, 0); gs.lineTo(d / 2, 0); gs.lineTo(0, rh); gs.lineTo(-d / 2, 0);
+    const gg = new THREE.ExtrudeGeometry(gs, { depth: w, bevelEnabled: false }); gg.translate(0, 0, -w / 2); gg.rotateY(Math.PI / 2);
+    const gable = new THREE.Mesh(gg, wall); gable.position.y = h; gable.castShadow = true; g.add(gable);
+    // the roof: dark, with snow on top
+    const rs = new THREE.Shape(); rs.moveTo(-hd, -0.15); rs.lineTo(hd, -0.15); rs.lineTo(0, rh + 0.12); rs.lineTo(-hd, -0.15);
+    const rg = new THREE.ExtrudeGeometry(rs, { depth: w + 0.6, bevelEnabled: false }); rg.translate(0, 0, -(w + 0.6) / 2); rg.rotateY(Math.PI / 2);
+    const roof = new THREE.Mesh(rg, M.roof); roof.position.y = h; roof.castShadow = true; g.add(roof);
+    const snowRoof = new THREE.Mesh(rg, M.snow); snowRoof.scale.set(0.97, 1, 0.9); snowRoof.position.y = h + 0.1; g.add(snowRoof);
+    roofAt = (lx, lz) => h + Math.max(0, rh * (1 - Math.abs(lz) / hd)) + 0.1;
+    windowsOn(g, w, h, d, 1);
+  } else if (kind === 'flat') {
+    w = rnd(8, 12); d = rnd(6, 9); h = rnd(3, 4.2);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall); body.position.y = h / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), M.snow); top.position.y = h + 0.06; top.receiveShadow = true; g.add(top);
+    [[w, 0.35, 0.25, 0, d / 2], [w, 0.35, 0.25, 0, -d / 2], [0.25, 0.35, d, w / 2, 0], [0.25, 0.35, d, -w / 2, 0]].forEach(([a, b, c, x, z]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), BMAT.trim); r.position.set(x, h + 0.17, z); r.castShadow = true; g.add(r); });
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.1), BMAT.door); door.position.set(0, 1.2, d / 2 + 0.03); g.add(door);
+    roofAt = () => h + 0.12;
+  } else {
+    // a tall tower with a ladder up the front, a flag and a water tank on top
+    w = rnd(5, 6.5); d = rnd(5, 6.5); h = rnd(10, 13);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall); body.position.y = h / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), M.snow); top.position.y = h + 0.06; g.add(top);
+    [[w, 0.5, 0.2, 0, d / 2], [w, 0.5, 0.2, 0, -d / 2], [0.2, 0.5, d, w / 2, 0], [0.2, 0.5, d, -w / 2, 0]].forEach(([a, b, c, x, z]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), BMAT.trim); r.position.set(x, h + 0.25, z); g.add(r); });
+    windowsOn(g, w, h, d, Math.floor(h / 3));
+    const lad = new THREE.Group(); lad.position.set(0, 0, d / 2 + 0.18); g.add(lad);
+    [-0.28, 0.28].forEach(x => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, h + 1, 0.06), BMAT.rail); r.position.set(x, (h + 1) / 2, 0); lad.add(r); });
+    for (let y = 0.3; y < h + 0.8; y += 0.35) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6), BMAT.rail); r.rotation.z = Math.PI / 2; r.position.y = y; lad.add(r); }
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.6, 20), BMAT.trim); tank.position.set(-w / 4, h + 1.4, -d / 4); tank.castShadow = true; g.add(tank);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), BMAT.rail); l.position.set(-w / 4 + a * 0.6, h + 0.3, -d / 4 + b * 0.6); g.add(l); });
+    const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 8), BMAT.rail); fp.position.set(w / 4, h + 1.5, d / 4); g.add(fp);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.6), new THREE.MeshStandardMaterial({ color: 0xd8262e, side: THREE.DoubleSide })); flag.position.set(w / 4 + 0.52, h + 2.6, d / 4); g.add(flag);
+    roofAt = () => h + 0.12;
+    ladder = { lx: 0, lz: d / 2 + 0.18 };
+  }
+  scene.add(g);
+  return { g, kind, w, d, h, roofAt, ladder, rot: 0 };
+}
+const buildings = ['house', 'house', 'house', 'house', 'flat', 'flat', 'flat', 'tower', 'tower'].map(building);
+const houses = buildings;              // older code calls them houses
+// where a point is in a building's own frame
+function local(b, x, z) { const c = Math.cos(b.rot), sn = Math.sin(b.rot), dx = x - b.g.position.x, dz = z - b.g.position.z; return [dx * c - dz * sn, dx * sn + dz * c]; }
+function world(b, lx, lz) { const c = Math.cos(b.rot), sn = Math.sin(b.rot); return [b.g.position.x + lx * c + lz * sn, b.g.position.z - lx * sn + lz * c]; }
+const inside = (b, lx, lz, m) => Math.abs(lx) < b.w / 2 + (m || 0) && Math.abs(lz) < b.d / 2 + (m || 0);
+// the highest roof (or the ground) under a spot, no higher than he could step onto
+function groundAt(x, z, y) {
+  let best = 0;
+  buildings.forEach(b => { const [lx, lz] = local(b, x, z); if (inside(b, lx, lz, 0.1)) { const r = b.roofAt(lx, lz); if (r <= y + 0.6 && r > best) best = r; } });
+  return best;
+}
+// walls: if he is lower than the roof, he can't go through
+function pushOutOfBuildings(o, y, pad) {
+  buildings.forEach(b => {
+    const [lx, lz] = local(b, o.x, o.z), hw = b.w / 2 + (pad || 0.25), hd = b.d / 2 + (pad || 0.25);
+    if (Math.abs(lx) >= hw || Math.abs(lz) >= hd) return;
+    if (y > b.roofAt(Math.max(-b.w / 2, Math.min(b.w / 2, lx)), Math.max(-b.d / 2, Math.min(b.d / 2, lz))) - 0.45) return;
+    let nx = lx, nz = lz;
+    if (hw - Math.abs(lx) < hd - Math.abs(lz)) nx = Math.sign(lx || 1) * hw; else nz = Math.sign(lz || 1) * hd;
+    const [wx, wz] = world(b, nx, nz); o.x = wx; o.z = wz;
+  });
+}
+
+/* Poles to climb: tall flagpoles and wooden utility poles. */
+const PMAT = {
+  white: new THREE.MeshStandardMaterial({ color: 0xf0f2f5, metalness: 0.4, roughness: 0.35 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 1, roughness: 0.25 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: 0.95 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.2 })
+};
+const FLAGS = [0xd8262e, 0x2a6ad8, 0x1e8a3e, 0xffd34d];
+function makePole(kind) {
+  const g = new THREE.Group();
+  let top, r, flag = null;
+  if (kind === 'flag') {
+    top = 12; r = 0.08;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, top, 12), PMAT.white); p.position.y = top / 2; p.castShadow = true; g.add(p);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), PMAT.gold); ball.position.y = top + 0.1; g.add(ball);
+    flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1, 8, 1), new THREE.MeshStandardMaterial({ color: pick(FLAGS), side: THREE.DoubleSide, roughness: 0.7 }));
+    flag.geometry.translate(0.9, 0, 0); flag.position.set(0.06, top - 0.75, 0); flag.castShadow = true; g.add(flag);
+  } else {
+    top = 9; r = 0.13;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, top, 10), PMAT.wood); p.position.y = top / 2; p.castShadow = true; g.add(p);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.14), PMAT.wood); bar.position.y = top - 0.6; g.add(bar);
+    [-0.9, 0, 0.9].forEach(x => { const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 8), PMAT.glass); ins.position.set(x, top - 0.43, 0); g.add(ins); });
+  }
+  scene.add(g);
+  return { g, kind, top, r, flag, x: 0, z: 0 };
+}
+const poles = [];
+for (let i = 0; i < 9; i++) poles.push(makePole('flag'));
+for (let i = 0; i < 8; i++) poles.push(makePole('utility'));
+function placePole(pl, x, z) { pl.x = x; pl.z = z; pl.g.position.set(x, 0, z); pl.g.rotation.y = rnd(0, 6.28); }
 const hills = [];
 for (let i = 0; i < 12; i++) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), M.snow); h.receiveShadow = true; scene.add(h); hills.push(h); }
 
@@ -146,17 +250,30 @@ function spot(px, pz, dirx, dirz, near, far, spread) {
   const a = base + (moving ? rnd(-(spread || 1.3), spread || 1.3) : 0), d = rnd(near, far);
   return [px + Math.sin(a) * d, pz + Math.cos(a) * d];
 }
-function placeHouse(hs, x, z) { hs.g.position.set(x, 0, z); hs.g.rotation.y = rnd(0, 6.28); }
+function placeHouse(hs, x, z) {
+  hs.rot = rnd(0, 6.28); hs.g.position.set(x, 0, z); hs.g.rotation.y = hs.rot;
+  if (typeof loose !== 'undefined') roofTreasure(hs);
+}
+// treasure on the roofs of the flat buildings and towers: a reason to climb up
+function roofTreasure(hs) {
+  if (hs.kind !== 'house') {
+    const coins = loose.filter(it => it.userData.type === 'coin').sort(() => Math.random() - 0.5).slice(0, hs.kind === 'tower' ? 5 : 3);
+    coins.forEach((it, k) => { const [wx, wz] = world(hs, (k - (coins.length - 1) / 2) * 0.9, -hs.d / 4); it.position.set(wx, hs.h + 1.1, wz); });
+    if (hs.kind === 'tower') { const dm = loose.filter(it => it.userData.type === 'diamond')[Math.floor(Math.random() * 3)]; if (dm) { const [wx, wz] = world(hs, 0, 0); dm.position.set(wx, hs.h + 1.2, wz); } }
+  }
+}
 function placeHill(h, x, z) { h.position.set(x, -rnd(4, 9), z); h.scale.set(rnd(14, 30), rnd(8, 14), rnd(14, 30)); }
 function scatterAll(px, pz) {
   trees.forEach(t => { let x, z; do { x = px + rnd(-FAR, FAR); z = pz + rnd(-FAR, FAR); } while (Math.hypot(x - px, z - pz) < 9); setTree(t, x, z); });
-  houses.forEach(hs => { const [x, z] = spot(px, pz, 0, 0, 40, 200); placeHouse(hs, x, z); });
+  houses.forEach((hs, k) => { const [x, z] = spot(px, pz, 0, 0, k < 3 ? 22 : 40, k < 3 ? 60 : 200); placeHouse(hs, x, z); });
+  poles.forEach((pl, k) => { const [x, z] = spot(px, pz, 0, 0, k < 4 ? 12 : 30, k < 4 ? 40 : 200); placePole(pl, x, z); });
   hills.forEach(h => { const [x, z] = spot(px, pz, 0, 0, 60, 220); placeHill(h, x, z); });
 }
 function recycle(px, pz, vx, vz) {
   const far2 = FAR * FAR;
   trees.forEach(t => { const dx = t.x - px, dz = t.z - pz; if (dx * dx + dz * dz > far2) { const [x, z] = spot(px, pz, vx, vz, 150, FAR - 5); setTree(t, x, z); } });
   houses.forEach(hs => { if (Math.hypot(hs.g.position.x - px, hs.g.position.z - pz) > FAR + 20) { const [x, z] = spot(px, pz, vx, vz, 150, 220); placeHouse(hs, x, z); } });
+  poles.forEach(pl => { if (Math.hypot(pl.x - px, pl.z - pz) > FAR) { const [x, z] = spot(px, pz, vx, vz, 140, 220); placePole(pl, x, z); } });
   hills.forEach(h => { if (Math.hypot(h.position.x - px, h.position.z - pz) > FAR + 40) { const [x, z] = spot(px, pz, vx, vz, 160, 240); placeHill(h, x, z); } });
 }
 
@@ -492,7 +609,7 @@ for (let i = 0; i < 9; i++) loose.push(makeItem('gem'));
 for (let i = 0; i < 3; i++) loose.push(makeItem('diamond'));
 function placeLoose(it, px, pz, vx, vz, near, far) {
   const [x, z] = spot(px, pz, vx, vz, near, far);
-  it.position.set(x, 1.0, z); it.userData.base = rnd(0, 6.28);
+  it.position.set(x, 1.0 + groundAt(x, z, 99), z); it.userData.base = rnd(0, 6.28);
 }
 function scatterLoose(px, pz) { loose.forEach(it => placeLoose(it, px, pz, 0, 0, it.userData.type === 'coin' ? 10 : 40, it.userData.type === 'coin' ? 150 : 170)); }
 // coins in a little trail are more fun to grab: some coins come in lines
@@ -650,7 +767,7 @@ function startMission(i) {
   if (m.item && m.item !== 'coin') {
     // the mission's own things, scattered around, each with a beam of light so he can spot them
     for (let k = 0; k < ms.count + 1; k++) {
-      const it = makeItem(m.item); const [x, z] = spot(run.x, run.z, run.dx, run.dz, 35 + k * 12, 70 + k * 20); it.position.set(x, 1.0, z);
+      const it = makeItem(m.item); const [x, z] = spot(run.x, run.z, run.dx, run.dz, 35 + k * 12, 70 + k * 20); it.position.set(x, 1.0 + groundAt(x, z, 99), z);
       const beam = new THREE.Mesh(TG.beam, TM.beam); beam.scale.set(0.18, 0.5, 0.18); beam.position.y = 0.4; it.add(beam);
       ms.items.push(it);
     }
@@ -704,7 +821,7 @@ function updateMission(dt) {
     if (m.goal) {
       ms.phase = 'deliver';
       ms.goal = m.goal === 'tree' ? makeTree() : makeBasket();
-      const [x, z] = spot(run.x, run.z, run.dx, run.dz, 90, 130, 0.9); ms.goal.position.set(x, 0, z);
+      const [x, z] = spot(run.x, run.z, run.dx, run.dz, 90, 130, 0.9); ms.goal.position.set(x, 0, z); clearSpot(ms.goal.position, 7);
       ms.items.forEach(it => scene.remove(it)); ms.items = [];
       tip('<i>' + (m.goal === 'tree' ? '🎄' : '🧺') + '</i>' + m.goalText, 3000); sfx.tier();
       showMission();
@@ -738,6 +855,7 @@ function updateNpc(dt) {
   n.ph += dt * (speed > 0 ? 6 + speed * 0.4 : 2);
   // trees are in their way too
   trees.forEach(t => { const rr = (t.kind === 'pine' ? 1.2 : 0.4) * t.s + 0.3, ex = n.x - t.x, ez = n.z - t.z, e2 = ex * ex + ez * ez; if (e2 < rr * rr && e2 > 1e-6) { const e = Math.sqrt(e2); n.x = t.x + ex / e * rr; n.z = t.z + ez / e * rr; } });
+  pushOutOfBuildings(n, 0, 0.8);
   n.g.position.set(n.x, 0, n.z);
   const face = n.kind === 'ginger' ? Math.atan2(dx, dz) : n.dir;      // the Gingerbread Man looks back at him while he runs
   if (n.kind === 'ginger') {
@@ -752,6 +870,10 @@ function updateNpc(dt) {
   if (!n.sayT) n.sayT = 0;
   n.sayT -= dt; if (n.sayT < -6 && d < 70) say(n, n.say, 3);
 }
+// move a spot clear of buildings (for the Christmas tree and the Easter basket)
+function clearSpot(p, pad) {
+  for (let k = 0; k < 6; k++) { let hit = false; buildings.forEach(b => { const [lx, lz] = local(b, p.x, p.z); if (inside(b, lx, lz, pad)) { hit = true; p.x += b.w + pad * 2; } }); if (!hit) return; }
+}
 function say(n, text, secs) { n.saying = text; n.sayT = secs; }
 function updateBubble() {
   const n = ms.npc, b = $('bubble');
@@ -760,6 +882,70 @@ function updateBubble() {
   if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { b.classList.add('hide'); return; }
   b.textContent = n.saying; b.classList.remove('hide');
   b.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; b.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+}
+
+/* ---------------------------- climbing ----------------------------
+   Pine trees (up the outside of the branches to the very tip), bare
+   trees (up the trunk), flagpoles, utility poles, and the ladders on
+   the towers (which lead onto the roof). */
+const PINE = [[0.8, 3.2, 1.6], [2.05, 4.15, 1.25], [3.2, 5.0, 0.85], [4.75, 5.12, 0.5]];       // [bottom, top, radius] of each layer
+function pineR(y) { let r = 0.22; PINE.forEach(([b0, t0, r0]) => { if (y >= b0 && y <= t0) r = Math.max(r, r0 * (t0 - y) / (t0 - b0)); }); return r; }
+function climbables() {
+  const out = [];
+  trees.forEach(t => out.push(t.kind === 'pine'
+    ? { kind: 'pine', x: t.x, z: t.z, top: 5.1 * t.s, r: (y) => pineR(y / t.s) * t.s + 0.12 }
+    : { kind: 'bare', x: t.x, z: t.z, top: 8.6 * t.s, r: (y) => (0.22 - 0.12 * Math.min(1, y / (9 * t.s))) * t.s + 0.2 }));
+  poles.forEach(pl => out.push({ kind: pl.kind === 'flag' ? 'flagpole' : 'pole', x: pl.x, z: pl.z, top: pl.top, r: () => pl.r + 0.22 }));
+  buildings.forEach(b => { if (!b.ladder) return; const [x, z] = world(b, b.ladder.lx, b.ladder.lz); out.push({ kind: 'ladder', x, z, top: b.h + 0.1, r: () => 0.3, ang: b.rot, b }); });
+  return out;
+}
+// the nearest thing he could grab right now (within reach of his body at his height)
+function nearClimbable() {
+  let best = null, bd = 1e9;
+  climbables().forEach(c => {
+    if (run.y > c.top - 0.3) return;
+    const d = Math.hypot(run.x - c.x, run.z - c.z) - c.r(Math.max(0, run.y + 0.8));
+    if (d < 1.1 && d < bd) { bd = d; best = c; }
+  });
+  return best;
+}
+const TOPS = { pine: '🌲 Top of the tree!', bare: '🌳 Top of the tree!', flagpole: '🚩 Top of the flagpole!', pole: '⚡ Top of the pole!', ladder: '🏢 On the roof!' };
+function startClimb(c) {
+  if (!c || run.climb) return;
+  const ang = c.kind === 'ladder' ? c.ang : Math.atan2(run.x - c.x, run.z - c.z);
+  run.climb = { c, ang, y: Math.max(0, Math.min(c.top - 0.2, run.y)), ph: 0, top: false };
+  run.v = 0; run.vy = 0; run.jumps = 0;
+  sfx.grab(); S.climbs = (S.climbs || 0) + 1;
+  tip('<i>🧗</i>Push up to climb! Jump to leap off.', 2400);
+}
+function letGo() { if (!run.climb) return; run.lastGrab = run.climb.c; run.climb = null; run.vy = 0; run.grabCD = 1.2; }
+function climbStep(dt, s) {
+  const cl = run.climb, c = cl.c;
+  const up = Math.abs(s.y) > 0.2 ? -s.y : 0;
+  const was = cl.y;
+  cl.y = Math.max(0, Math.min(c.top, cl.y + up * (up > 0 ? 5.5 : 7) * dt));
+  if (c.kind !== 'ladder' && Math.abs(s.x) > 0.3) cl.ang += s.x * 2.2 * dt;          // circle round the trunk
+  cl.ph += Math.abs(cl.y - was) * 5 + Math.abs(s.x) * dt * 4;
+  if (cl.y <= 0 && up < 0) { letGo(); return; }
+  // the top of a ladder leads onto the roof
+  if (c.kind === 'ladder' && cl.y >= c.top - 0.02 && up > 0) {
+    const b = c.b, [wx, wz] = world(b, 0, b.d / 2 - 1.4);
+    run.climb = null; run.x = wx; run.z = wz; run.y = b.roofAt(0, b.d / 2 - 1.4); run.vy = 0;
+    if (!run.tops.ladder) { run.tops.ladder = 1; toast(TOPS.ladder); sfx.tier(); }
+    S.roofs = (S.roofs || 0) + 1; return;
+  }
+  const atTop = c.kind !== 'ladder' && cl.y >= c.top - 0.02;
+  if (atTop && !cl.top) { cl.top = true; if (!run.tops[c.kind]) { run.tops[c.kind] = 1; toast(TOPS[c.kind]); sfx.tier(); } S.tops = (S.tops || 0) + 1; }
+  if (!atTop) cl.top = false;
+  const rr = atTop ? 0 : c.r(cl.y + 0.8) + 0.15;
+  run.x = c.x + Math.sin(cl.ang) * rr; run.z = c.z + Math.cos(cl.ang) * rr; run.y = cl.y;
+  run.dx = -Math.sin(cl.ang); run.dz = -Math.cos(cl.ang);
+}
+function leap(s, fx, fz, rx, rz) {
+  const cl = run.climb; run.climb = null; run.lastGrab = cl.c; run.grabCD = 0.8;
+  let wx = Math.sin(cl.ang), wz = Math.cos(cl.ang);                 // away from the tree...
+  if (s.m > 0.2) { wx = fx * -s.y + rx * s.x; wz = fz * -s.y + rz * s.x; const l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l; }   // ...or where the joystick points
+  run.dx = wx; run.dz = wz; run.v = 14; run.vy = 12; run.jumps = 1; sfx.jump();
 }
 
 /* ---------------------------- speed tiers ---------------------------- */
@@ -829,23 +1015,34 @@ const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(0.35, f, f, 0.12, 'triangle', i * 0.12)),
   hug: () => { tone(0.4, 300, 120, 0.25, 'sine'); tone(0.4, 800, 200, 0.2, 'noise'); },
   boom: () => { tone(1.2, 70, 28, 0.6, 'sine'); tone(0.9, 300, 60, 0.5, 'noise'); },
-  bump: () => tone(0.12, 200, 120, 0.2, 'sine')
+  bump: () => tone(0.12, 200, 120, 0.2, 'sine'),
+  grab: () => { tone(0.08, 300, 200, 0.2, 'sine'); tone(0.06, 1200, 700, 0.1, 'noise'); }
 };
 
 /* ---------------------------- the run ---------------------------- */
-const run = { state: 'title', x: 0, z: 0, y: 0, vy: 0, v: 0, dx: 0, dz: -1, heading: Math.PI, prevHeading: Math.PI, bank: 0, spin: 0, spins: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 0, camYaw: 0, camYawT: 0, view: 0, bumped: 0, breathe: 0 };
+const run = { state: 'title', climb: null, tops: {}, tips: {}, jumps: 0, gh: 0, x: 0, z: 0, y: 0, vy: 0, v: 0, dx: 0, dz: -1, heading: Math.PI, prevHeading: Math.PI, bank: 0, spin: 0, spins: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 0, camYaw: 0, camYawT: 0, view: 0, bumped: 0, breathe: 0 };
 const input = { x: 0, y: 0, keys: {} };
 function startRun() {
   audio();
-  Object.assign(run, { state: 'run', y: 0, vy: 0, v: 0, spin: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 1.4 });
+  Object.assign(run, { state: 'run', y: 0, vy: 0, v: 0, spin: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 1.4, climb: null, tops: {}, jumps: 0 });
   $('title').classList.add('hide');
   ['hud', 'pad', 'acts'].forEach(id => $(id).classList.remove('hide'));
   S.runs++; save();
   scatterLoose(run.x, run.z);
+  buildings.forEach(roofTreasure);
   startMission(S.mission);
   tip('<i>🕹️</i>Drag on the left side to run!', 3400);
 }
-function jump() { if (run.state !== 'run' || run.y > 0.05) return; run.vy = 9.6; sfx.jump(); }
+// a super jump: the faster he runs, the higher he goes; and one more jump in the air
+let jumpReq = false;
+function jump() { if (run.state === 'run') jumpReq = true; }
+function doJump(s, fx, fz, rx, rz) {
+  jumpReq = false;
+  if (run.climb) { leap(s, fx, fz, rx, rz); return; }
+  const onGround = run.y <= run.gh + 0.05;
+  if (onGround) { run.vy = 9.6 + Math.min(9, run.v * 0.32); run.jumps = 1; sfx.jump(); }
+  else if (run.jumps < 2) { run.vy = Math.max(run.vy, 12.5); run.jumps = 2; run.spin = 0.65; sfx.spin(); }
+}
 function spin() { if (run.state !== 'run') return; run.spin = 0.65; run.spins++; sfx.spin(); }
 function turnView() { run.view = (run.view + 1) % 4; run.camYawT += Math.PI / 2; toast('🎥 ' + ['Behind', 'Side', 'Front', 'Other side'][run.view]); }
 
@@ -915,6 +1112,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { delete input.keys[e.key]; });
 const press = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); fn(); });
 press('bJump', jump); press('bSpin', spin); press('bView', turnView);
+press('bClimb', () => { if (run.climb) letGo(); else startClimb(nearClimbable()); });
 function stick() {
   let x = input.x, y = input.y;
   const k = input.keys;
@@ -992,7 +1190,11 @@ function hud() {
   $('mphN').innerHTML = fmtMph(mph) + '<small>mph</small>';
   const t = TIERS[run.tier]; $('tier').textContent = t[1] + ' ' + t[2];
   $('treasure').textContent = '🪙 ' + S.coins.toLocaleString() + '   💎 ' + (S.gems + S.diamonds);
-  $('bolts').textContent = Math.floor(run.dist).toLocaleString() + ' m · 🏆 ' + S.missions;
+  $('bolts').textContent = (run.y > 1.5 ? '⬆ ' + Math.round(run.y) + ' m up · ' : Math.floor(run.dist).toLocaleString() + ' m · ') + '🏆 ' + S.missions;
+  const nc = run.climb ? null : nearClimbable(), bc = $('bClimb');
+  bc.classList.toggle('hide', !run.climb && !nc);
+  bc.innerHTML = run.climb ? '<b>✋</b>LET GO' : '<b>🧗</b>CLIMB';
+  if (nc && !run.tips.climb) { run.tips.climb = 1; tip('<i>🧗</i>Tap CLIMB to climb ' + (nc.kind === 'ladder' ? 'the ladder' : nc.kind === 'flagpole' || nc.kind === 'pole' ? 'the pole' : 'the tree') + '!', 2600); }
   // the arrow points to the mission (relative to the way the camera looks)
   const tgt = nearestMissionTarget(), cp = $('compass');
   if (tgt && !ms.done && ms.next === 0) {
@@ -1066,13 +1268,33 @@ const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI;
 const ease = (cur, want, k) => cur + (want - cur) * k;
 function pose(dt) {
   const { B, arms, legs } = R, v = run.v, st = run.state, k = Math.min(1, dt * 14);
-  const air = run.y > 0.05, wheel = st === 'run' && v > WHEEL_V && !air;
+  const air = run.y > run.gh + 0.05 && !run.climb, wheel = st === 'run' && v > WHEEL_V && !air && !run.climb;
   const ph = run.phase, sp = Math.sin(ph);
   run.breathe += dt * 1.6;
   // banking into turns
   const turnRate = angDiff(run.heading, run.prevHeading) / Math.max(dt, 1e-3);
   run.bank = ease(run.bank, Math.max(-0.45, Math.min(0.45, turnRate * 0.06 * Math.min(1, v / 10))), Math.min(1, dt * 6));
-  if (st === 'title' || (v < 0.4 && !air)) {
+  if (run.climb && run.climb.top) {
+    // standing on the very top: arms out, wobbling a little to keep his balance
+    const w = Math.sin(run.breathe * 3) * 0.06;
+    B.hips.position.y = ease(B.hips.position.y, 0.66, k); B.hips.rotation.set(0, 0, w);
+    B.spine.rotation.set(0.05, 0, -w * 1.5); B.chest.rotation.set(0, 0, 0); B.neck.rotation.set(0.15, Math.sin(run.breathe * 0.7) * 0.5, 0); B.head.rotation.set(0.1, 0, 0);
+    [-1, 1].forEach(sd => {
+      const a = arms[sd], l = legs[sd];
+      a.ua.rotation.set(0, 0, ease(a.ua.rotation.z, sd * (1.35 + w * sd * 2), k)); a.fa.rotation.set(0.2, 0, 0);
+      l.th.rotation.set(0, 0, -sd * 0.08); l.shin.rotation.set(-0.15, 0, 0); l.foot.rotation.set(0.1, 0, 0);
+    });
+  } else if (run.climb) {
+    // climbing: hands reaching up one after the other, knees hugging the trunk
+    const c = Math.sin(run.climb.ph);
+    B.hips.position.y = ease(B.hips.position.y, 0.6, k); B.hips.rotation.set(0.15, 0, 0);
+    B.spine.rotation.set(-0.05, 0, 0); B.chest.rotation.set(0, 0, 0); B.neck.rotation.set(-0.35, 0, 0); B.head.rotation.set(-0.1, 0, 0);
+    [-1, 1].forEach(sd => {
+      const a = arms[sd], l = legs[sd], s2 = sd < 0 ? c : -c;
+      a.ua.rotation.set(2.5 + s2 * 0.45, 0, -sd * 0.28); a.fa.rotation.set(0.5 - s2 * 0.3, 0, 0); a.hand.rotation.set(0.3, 0, 0);
+      l.th.rotation.set(0.75 - s2 * 0.45, 0, sd * 0.25); l.shin.rotation.set(-1.25 - s2 * 0.3, 0, 0); l.foot.rotation.set(0.3, 0, 0);
+    });
+  } else if (st === 'title' || (v < 0.4 && !air)) {
     // standing: breathing, a slow weight shift, relaxed arms
     const b = Math.sin(run.breathe), sw = Math.sin(run.breathe * 0.37);
     B.hips.position.y = ease(B.hips.position.y, 0.66 - Math.abs(sw) * 0.005, k);
@@ -1154,6 +1376,10 @@ function frame(now) {
   if (st === 'run') {
     if (run.intro > 0) run.intro -= dt;
     const s = stick();
+    if (jumpReq) doJump(s, fx, fz, rx, rz);
+    if (run.grabCD > 0) run.grabCD -= dt;
+    if (run.climb) { climbStep(dt, s); run.gh = 0; }
+    else {
     if (s.m > 0.18 && run.intro < 0.6) {
       let wx = fx * -s.y + rx * s.x, wz = fz * -s.y + rz * s.x; const wl = Math.hypot(wx, wz) || 1; wx /= wl; wz /= wl;
       const dot = wx * run.dx + wz * run.dz;
@@ -1176,21 +1402,28 @@ function frame(now) {
     const step = run.v * dt;
     run.x += run.dx * step; run.z += run.dz * step; run.dist += step; S.total += step;
     trees.forEach(t => {
-      const rr = (t.kind === 'pine' ? 1.15 : 0.35) * t.s + 0.25, dx = run.x - t.x, dz = run.z - t.z, d2 = dx * dx + dz * dz;
+      if (run.y > (t.kind === 'pine' ? 4.6 : 8) * t.s) return;          // flying over the top of it
+      const rr = (t.kind === 'pine' ? Math.max(0.35, pineR(run.y + 0.8 / t.s) * 0.9) : 0.35) * t.s + 0.25, dx = run.x - t.x, dz = run.z - t.z, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); run.x = t.x + dx / d * rr; run.z = t.z + dz / d * rr; if (run.v > 10 && !run.bumped) { sfx.bump(); run.bumped = 0.3; } }
     });
-    houses.forEach(hs => { const dx = run.x - hs.g.position.x, dz = run.z - hs.g.position.z, d = Math.hypot(dx, dz); if (d < hs.r && d > 0.01) { run.x = hs.g.position.x + dx / d * hs.r; run.z = hs.g.position.z + dz / d * hs.r; } });
+    pushOutOfBuildings(run, run.y);
+    poles.forEach(pl => { const dx = run.x - pl.x, dz = run.z - pl.z, d = Math.hypot(dx, dz), rr = pl.r + 0.3; if (d < rr && d > 1e-6 && run.y < pl.top) { run.x = pl.x + dx / d * rr; run.z = pl.z + dz / d * rr; } });
     if (run.bumped) { run.bumped -= dt; if (run.bumped <= 0) run.bumped = 0; }
-    if (run.y > 0 || run.vy > 0) {
+    // the ground under him might be a roof; he can land on it, run on it, and fall off the edge
+    run.gh = groundAt(run.x, run.z, run.y);
+    if (run.y > run.gh + 0.001 || run.vy > 0) {
       run.vy -= 30 * dt; run.y += run.vy * dt;
-      if (run.y <= 0) { run.y = 0; run.vy = 0; sfx.land(); kick(run.x, 0.05, run.z, 10, 0, 2); }
+      if (run.y <= run.gh) { if (run.vy < -4) { sfx.land(); kick(run.x, run.gh + 0.05, run.z, 10, 0, 2); } run.y = run.gh; run.vy = 0; run.jumps = 0; if (run.gh > 2 && !run.tops.roof) { run.tops.roof = 1; toast('🏠 On the roof!'); } }
+      // jumping at a tree or a pole grabs it
+      else if (run.vy < 6 && !(run.grabCD > 0)) { const c = nearClimbable(); if (c && Math.hypot(run.x - c.x, run.z - c.z) - c.r(run.y + 0.8) < 0.35) startClimb(c); }
+    } else run.y = run.gh;
     }
     if (run.spin > 0) run.spin -= dt;
     // grabbing treasure (a little magnet pulls it in when he is close)
     const grab = (it) => {
       const dx = it.position.x - run.x, dz = it.position.z - run.z, d = Math.hypot(dx, dz);
-      if (d < 3.2 && d > 1.5) { it.position.x -= dx / d * dt * 14; it.position.z -= dz / d * dt * 14; }
-      return d < 1.5 && run.y < 2.4;
+      if (d < 3.2 && d > 1.5 && Math.abs(it.position.y - 1 - run.y) < 1.7) { it.position.x -= dx / d * dt * 14; it.position.z -= dz / d * dt * 14; }
+      return d < 1.5 && Math.abs(it.position.y - 1 - run.y) < 1.7;
     };
     loose.forEach(it => {
       if (!grab(it)) return;
@@ -1225,7 +1458,7 @@ function frame(now) {
       if (T[2] === 'FASTER THAN LIGHT') flash(0.9);
     }
     run.phase += dt * (run.v > WHEEL_V ? Math.min(42, 14 + run.v * 0.6) : Math.min(5.5, 1.2 + run.v * 0.25) * Math.PI * 2);
-    if (run.v > 0.3 && run.y === 0 && Math.random() < dt * (4 + run.v * 0.3)) kick(run.x, 0.05, run.z, run.v > 10 ? 4 : 2, 0.5 + run.v * 0.04, 0.8 + run.v * 0.05);
+    if (run.v > 0.3 && !run.climb && run.y <= run.gh + 0.01 && Math.random() < dt * (4 + run.v * 0.3)) kick(run.x, run.gh + 0.05, run.z, run.v > 10 ? 4 : 2, 0.5 + run.v * 0.04, 0.8 + run.v * 0.05);
     recycle(run.x, run.z, run.dx, run.dz);
     if (Math.random() < dt * 0.5) save();
   }
@@ -1234,7 +1467,7 @@ function frame(now) {
   const P = R.P, v = run.v;
   P.position.set(run.x, run.y, run.z);
   run.prevHeading = run.heading;
-  const want = st === 'title' ? Math.PI : (run.v > 0.3 ? Math.atan2(-run.dx, -run.dz) : (run.intro > 0 || run.heading === Math.PI ? Math.atan2(-fx, -fz) : run.heading));
+  const want = st === 'title' ? Math.PI : run.climb ? run.climb.ang + (run.climb.top ? Math.PI : 0) : (run.v > 0.3 ? Math.atan2(-run.dx, -run.dz) : (run.intro > 0 || run.heading === Math.PI ? Math.atan2(-fx, -fz) : run.heading));
   run.heading += angDiff(want, run.heading) * Math.min(1, dt * 10);
   P.rotation.y = run.heading + (run.spin > 0 ? (1 - run.spin / 0.65) * Math.PI * 4 : 0);
   const w01 = pose(dt);
@@ -1311,21 +1544,22 @@ function frame(now) {
     wind.wo.frequency.setTargetAtTime(60 + v * 4, t, 0.08);
   }
   scene.fog.color.lerpColors(SKY, new THREE.Color(0x6a7fd8), light && st === 'run' ? 0.6 : 0); scene.background.copy(scene.fog.color);
+  scene.fog.near = 50 + run.y * 3; scene.fog.far = 240 + run.y * 6;          // from up high he can see farther
 
   /* ---- the camera: in front of him on the start screen, then behind (turn it with 🎥) ---- */
   const fov = st === 'title' ? 42 : 55 + Math.min(24, v * 0.5);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
   let cw, cl;
-  if (st === 'title') { cw = new THREE.Vector3(0.3, 1.25, 2.4); cl = new THREE.Vector3(0, 0.95, 0); }
+  if (st === 'title') { cw = new THREE.Vector3(0.3, run.y + 1.25, 2.4); cl = new THREE.Vector3(0, run.y + 0.95, 0); }
   else {
-    const back = 3.4 + Math.min(1.6, v * 0.035), up = 1.5 + Math.min(1.0, v * 0.02);
-    cw = new THREE.Vector3(-fx * back, up + run.y * 0.5, -fz * back);
-    cl = new THREE.Vector3(fx * 5, 0.95 + run.y * 0.6, fz * 5);
+    const hi = Math.min(14, run.y), back = 3.4 + Math.min(1.6, v * 0.035) + hi * 0.45, up = 1.5 + Math.min(1.0, v * 0.02) + hi * 0.35;
+    cw = new THREE.Vector3(-fx * back, run.y + up, -fz * back);
+    cl = new THREE.Vector3(fx * (5 + hi * 0.8), run.y + 0.95 - hi * 0.55, fz * (5 + hi * 0.8));
     if (run.intro > 0) { const s = Math.sin(Math.min(1, run.intro / 1.4) * Math.PI); cw.x += rx * s * 3.5; cw.z += rz * s * 3.5; }
   }
   const k = st === 'title' ? Math.min(1, dt * 4) : Math.min(1, dt * (run.intro > 0 ? 2.4 : 8));
   camOff.lerp(cw, k); lookOff.lerp(cl, k);
-  camera.position.set(run.x + camOff.x, camOff.y, run.z + camOff.z);
+  camera.position.set(run.x + camOff.x, Math.max(0.4, camOff.y), run.z + camOff.z);
   if (st === 'run' && v > 25) camera.position.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(Math.min(0.05, (v - 25) * 0.0025)));
   camera.lookAt(run.x + lookOff.x, lookOff.y, run.z + lookOff.z);
   const snap = (z, s) => Math.round(z / s) * s;
@@ -1342,5 +1576,6 @@ function flash(o) { const f = $('flash'); f.style.transition = 'none'; f.style.o
 loadFace();
 scatterAll(0, 0);
 scatterLoose(0, 0);
-window.DASH = { ok: true, run, S, ms, MISSIONS, input, startRun, startMission, jump, spin, turnView, mphOf, tierOf, TIERS, crop, drawCrop, camera, R, loose, get face() { return !!faceImg; } };
+buildings.forEach(roofTreasure);
+window.DASH = { ok: true, buildings, poles, climbables, nearClimbable, startClimb, letGo, groundAt, run, S, ms, MISSIONS, input, startRun, startMission, jump, spin, turnView, mphOf, tierOf, TIERS, crop, drawCrop, camera, R, loose, get face() { return !!faceImg; } };
 requestAnimationFrame((t) => { last = t; frame(t); });

@@ -43,7 +43,7 @@
     color: #fff; text-shadow: 0 3px 0 #0d2a5c, 0 0 18px rgba(0,0,0,.45); white-space: nowrap; }
   #tip i { display: block; font-style: normal; font-size: 1.6em; animation: nudge .7s ease-in-out infinite; }
   @keyframes nudge { 50% { transform: translateY(-8px) scale(1.08); } }
-  #toast { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 130px); transform: translate(-50%, -50%) scale(.6); z-index: 4; pointer-events: none; opacity: 0; text-align: center; font-weight: 900;
+  #toast { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 245px); transform: translate(-50%, -50%) scale(.6); z-index: 4; pointer-events: none; opacity: 0; text-align: center; font-weight: 900;
     font-size: clamp(30px, 7vw, 58px); color: #fff; text-shadow: 0 4px 0 #0d2a5c, 0 0 24px rgba(0,0,0,.5); transition: opacity .25s, transform .35s cubic-bezier(.2,1.6,.4,1); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
@@ -83,6 +83,7 @@
   .act b { display: block; font-size: 30px; }
   .act:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
   #bJump { background: radial-gradient(circle at 35% 30%, #6fb2ff, #1e5fd6); }
+  #bClimb { background: radial-gradient(circle at 35% 30%, #8fe36a, #2f9a3e); width: 96px; height: 96px; }
   #bSpin { background: radial-gradient(circle at 35% 30%, #ffe07a, #e0a91a); color: #3a2600; width: 80px; height: 80px; }
   /* the mission, the compass and the speech bubbles */
   #mission { margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; background: rgba(10,24,48,.72); border-radius: 16px; padding: 6px 12px; font-weight: 900; font-size: 15px;
@@ -128,7 +129,8 @@
     <div class="how">
       <div><b>🕹️</b>Drag on the left to run any way</div>
       <div><b>➤</b>Follow the arrow to your mission</div>
-      <div><b>⬆</b>Tap or swipe up to jump</div>
+      <div><b>⬆</b>Jump, then jump again in the air</div>
+      <div><b>🧗</b>Climb trees, poles and ladders</div>
       <div><b>↻</b>Draw a circle to spin</div>
       <div><b>🎥</b>Turn the camera</div>
     </div>
@@ -152,6 +154,7 @@
 <!-- the controls -->
 <div id="pad" class="hide"><div class="lbl">RUN</div><div id="knob"></div></div>
 <div id="acts" class="hide">
+  <button class="act hide" id="bClimb" aria-label="Climb"><b>🧗</b>CLIMB</button>
   <button class="act" id="bSpin" aria-label="Spin"><b>↻</b>SPIN</button>
   <button class="act" id="bJump" aria-label="Jump"><b>⬆</b>JUMP</button>
 </div>
