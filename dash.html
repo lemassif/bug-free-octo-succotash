@@ -69,6 +69,21 @@
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
   .stats div { background: rgba(255,255,255,.07); border-radius: 14px; padding: 10px; font-weight: 800; color: var(--mute); font-size: 13px; }
   .stats b { display: block; color: #fff; font-size: 22px; }
+  /* the joystick (left) and the action buttons (right) */
+  #pad { position: fixed; left: max(24px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); width: 160px; height: 160px; z-index: 3; pointer-events: none;
+    border-radius: 50%; background: rgba(10,24,48,.32); border: 3px solid rgba(255,255,255,.55); box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: .75; }
+  #pad.live { opacity: 1; }
+  #pad .lbl { position: absolute; left: 0; right: 0; top: -26px; text-align: center; font-weight: 900; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #pad.live .lbl { display: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f4ff8a, #a8d400); border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  #acts { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 14px; align-items: flex-end; }
+  .act { width: 92px; height: 92px; border-radius: 50%; font-weight: 900; font-size: 14px; line-height: 1.1; color: #fff; touch-action: none;
+    border: 3px solid rgba(255,255,255,.7); box-shadow: 0 6px 0 rgba(0,0,0,.3), 0 10px 20px rgba(0,0,0,.25); }
+  .act b { display: block; font-size: 30px; }
+  .act:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+  #bJump { background: radial-gradient(circle at 35% 30%, #6fb2ff, #1e5fd6); }
+  #bSpin { background: radial-gradient(circle at 35% 30%, #ffe07a, #e0a91a); color: #3a2600; width: 80px; height: 80px; }
   #msg { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; padding: 24px; text-align: center; font-weight: 800; font-size: 18px; background: #0d1a30; }
 </style>
 </head>
@@ -80,7 +95,7 @@
 <div id="hud" class="hide">
   <div id="me"><img id="meImg" alt=""><div><span id="dist">0 m</span><small id="bolts">⚡ 0</small></div></div>
   <div id="speed"><div id="mph"><b id="mphN">0<small>mph</small></b><span id="tier">🐌 Snail</span></div></div>
-  <div id="right"><button class="ib" id="bSnd" aria-label="Sound on or off">🔊</button><a class="ib" href="index.html" aria-label="Back to the arcade">🏠</a></div>
+  <div id="right"><button class="ib" id="bView" aria-label="Turn the camera">🎥</button><button class="ib" id="bFace" aria-label="Change the face">📷</button><button class="ib" id="bSnd" aria-label="Sound on or off">🔊</button><a class="ib" href="index.html" aria-label="Back to the arcade">🏠</a></div>
 </div>
 <div id="tip" class="hide"></div>
 <div id="toast"></div>
@@ -89,17 +104,18 @@
 <div class="ov" id="title">
   <div class="card">
     <h1>CHANCE <b>DASH</b></h1>
-    <div class="tag">Start slow. Get faster than a cheetah, a jet, a rocket… faster than light!</div>
+    <div class="tag">Keep running to get faster: past a cheetah, a jet, a rocket… faster than light!</div>
     <canvas id="faceBig" width="300" height="300"></canvas>
     <div class="row">
       <button class="btn alt" id="bCam">📷 Take a photo</button>
       <button class="btn alt" id="bLib">🖼️ Pick a photo</button>
     </div>
     <div class="how">
-      <div><b>⬅ ➡</b>Swipe to switch lanes</div>
-      <div><b>⬆</b>Swipe up to jump</div>
-      <div><b>⬇</b>Swipe down to crawl</div>
+      <div><b>🕹️</b>Drag on the left to run any way</div>
+      <div><b>⬇</b>Drag down to run at the camera</div>
+      <div><b>⬆</b>Tap or swipe up to jump</div>
       <div><b>↻</b>Draw a circle to spin</div>
+      <div><b>🎥</b>Turn the camera</div>
     </div>
     <div class="row"><button class="btn big" id="bGo">▶ RUN!</button></div>
     <div class="row" style="margin:0"><a class="btn alt" href="index.html" style="text-decoration:none;font-size:15px;padding:10px 16px">🏠 Arcade</a></div>
@@ -118,21 +134,11 @@
   </div>
 </div>
 
-<!-- after a crash -->
-<div class="ov hide" id="crash">
-  <div class="card">
-    <h2 id="crashH">💥 Ouch!</h2>
-    <div class="tag" id="crashWhy"></div>
-    <div class="stats">
-      <div><b id="sDist">0 m</b>this run</div>
-      <div><b id="sTop">0 mph</b>top speed</div>
-      <div><b id="sBest">0 m</b>best run</div>
-      <div><b id="sBestTop">🐌</b>fastest ever</div>
-    </div>
-    <div class="tag" style="margin:4px 0">Back to the start line!</div>
-    <div class="row"><button class="btn big" id="bAgain">▶ Run again</button></div>
-    <div class="row" style="margin:0"><button class="btn alt" id="bMenu" style="font-size:15px;padding:10px 16px">📷 Change face</button></div>
-  </div>
+<!-- the controls -->
+<div id="pad" class="hide"><div class="lbl">RUN</div><div id="knob"></div></div>
+<div id="acts" class="hide">
+  <button class="act" id="bSpin" aria-label="Spin"><b>↻</b>SPIN</button>
+  <button class="act" id="bJump" aria-label="Jump"><b>⬆</b>JUMP</button>
 </div>
 
 <input type="file" id="fCam" accept="image/*" capture="user" class="hide">
