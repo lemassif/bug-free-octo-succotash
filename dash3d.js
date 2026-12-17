@@ -118,8 +118,8 @@ for (let i = 0; i < NP; i++) trees.push({ kind: 'pine', i, x: 0, z: 0, s: 1 });
 for (let i = 0; i < NB; i++) trees.push({ kind: 'bare', i, x: 0, z: 0, s: 1 });
 function setTree(t, x, z) {
   if (typeof buildings !== 'undefined') buildings.forEach(b => { const [lx, lz] = local(b, x, z); if (inside(b, lx, lz, 2)) { x += b.w + 4; } });
-  t.x = x; t.z = z; t.s = rnd(0.7, 1.6);
-  tmpQ.setFromAxisAngle(Y, rnd(0, 6.28)); tmpS.setScalar(t.s); tmpP.set(x, 0, z);
+  t.x = x; t.z = z; t.s = rnd(0.7, 1.6); t.rot = rnd(0, 6.28);
+  tmpQ.setFromAxisAngle(Y, t.rot); tmpS.setScalar(t.s); tmpP.set(x, 0, z);
   tmpM.compose(tmpP, tmpQ, tmpS);
   (t.kind === 'pine' ? pineParts : bareParts).forEach(m => { m.setMatrixAt(t.i, tmpM); m.instanceMatrix.needsUpdate = true; });
 }
@@ -237,7 +237,10 @@ function makePole(kind) {
 const poles = [];
 for (let i = 0; i < 9; i++) poles.push(makePole('flag'));
 for (let i = 0; i < 8; i++) poles.push(makePole('utility'));
-function placePole(pl, x, z) { pl.x = x; pl.z = z; pl.g.position.set(x, 0, z); pl.g.rotation.y = rnd(0, 6.28); }
+function placePole(pl, x, z) {
+  for (let k = 0; k < 4; k++) { const t = trees.find(t => Math.hypot(t.x - x, t.z - z) < 2.6 * t.s); if (!t) break; x += 3.2 * t.s; }       // not inside a tree
+  if (typeof buildings !== 'undefined') buildings.forEach(b => { const [lx, lz] = local(b, x, z); if (inside(b, lx, lz, 2.5)) x += b.w + 5; });   // or a house
+  pl.x = x; pl.z = z; pl.g.position.set(x, 0, z); pl.g.rotation.y = rnd(0, 6.28); }
 const hills = [];
 for (let i = 0; i < 12; i++) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), M.snow); h.receiveShadow = true; scene.add(h); hills.push(h); }
 
@@ -892,11 +895,12 @@ const PINE = [[0.8, 3.2, 1.6], [2.05, 4.15, 1.25], [3.2, 5.0, 0.85], [4.75, 5.12
 function pineR(y) { let r = 0.22; PINE.forEach(([b0, t0, r0]) => { if (y >= b0 && y <= t0) r = Math.max(r, r0 * (t0 - y) / (t0 - b0)); }); return r; }
 function climbables() {
   const out = [];
+  // r: how close he must be to grab it; sr: where his hands and feet really touch (the bark, the branches, the pole)
   trees.forEach(t => out.push(t.kind === 'pine'
-    ? { kind: 'pine', x: t.x, z: t.z, top: 5.1 * t.s, r: (y) => pineR(y / t.s) * t.s + 0.12 }
-    : { kind: 'bare', x: t.x, z: t.z, top: 8.6 * t.s, r: (y) => (0.22 - 0.12 * Math.min(1, y / (9 * t.s))) * t.s + 0.2 }));
-  poles.forEach(pl => out.push({ kind: pl.kind === 'flag' ? 'flagpole' : 'pole', x: pl.x, z: pl.z, top: pl.top, r: () => pl.r + 0.22 }));
-  buildings.forEach(b => { if (!b.ladder) return; const [x, z] = world(b, b.ladder.lx, b.ladder.lz); out.push({ kind: 'ladder', x, z, top: b.h + 0.1, r: () => 0.3, ang: b.rot, b }); });
+    ? { kind: 'pine', t, x: t.x, z: t.z, top: 5.1 * t.s, r: (y) => pineR(y / t.s) * t.s + 0.12, sr: (y) => Math.max(0.05, 0.2 - 0.15 * y / (5.1 * t.s)) * t.s }
+    : { kind: 'bare', x: t.x, z: t.z, top: 8.6 * t.s, r: (y) => (0.22 - 0.12 * Math.min(1, y / (9 * t.s))) * t.s + 0.2, sr: (y) => (0.22 - 0.12 * Math.min(1, y / (9 * t.s))) * t.s }));
+  poles.forEach(pl => out.push({ kind: pl.kind === 'flag' ? 'flagpole' : 'pole', x: pl.x, z: pl.z, top: pl.top, r: () => pl.r + 0.22, sr: () => pl.r }));
+  buildings.forEach(b => { if (!b.ladder) return; const [x, z] = world(b, b.ladder.lx, b.ladder.lz); out.push({ kind: 'ladder', x, z, top: b.h + 0.1, r: () => 0.3, sr: () => 0, ang: b.rot, b }); });
   return out;
 }
 // the nearest thing he could grab right now (within reach of his body at his height)
@@ -910,42 +914,208 @@ function nearClimbable() {
   return best;
 }
 const TOPS = { pine: '🌲 Top of the tree!', bare: '🌳 Top of the tree!', flagpole: '🚩 Top of the flagpole!', pole: '⚡ Top of the pole!', ladder: '🏢 On the roof!' };
+/* He climbs hand over hand. Each hand and foot grips a real spot on the
+   bark, the branches, the pole or a ladder rung and stays put there while
+   his body moves; when a hand gets too low it lets go and reaches up for
+   a new grip (the other hand holds on meanwhile), and his feet step up
+   the same way. His arms and legs bend to reach each grip (see ik()). */
+const SH_Y = 0.93, HIP_Y = 0.58, CLIMB_V = 1.9, CLIMB_DOWN = 2.6;
+const RANGE = { h: [-0.16, 0.32], f: [-0.5, -0.16] };       // where each grip may be, from his shoulders (h) or hips (f)
+const rungUp = (y) => 0.3 + 0.35 * Math.floor((y - 0.3) / 0.35), rungDown = (y) => 0.3 + 0.35 * Math.ceil((y - 0.3) / 0.35);
+function limbIdeal(cl, type, sd) {
+  const c = cl.c;
+  if (c.kind === 'ladder') return sd * (type === 'h' ? 0.27 : 0.13);
+  const rad = c.sr(cl.y + (type === 'h' ? 1.1 : 0.3));
+  return cl.ang + sd * Math.asin(Math.min(0.9, (type === 'h' ? 0.13 : 0.12) / Math.max(0.02, rad)));
+}
+// a grip { y, a } as a point in the world (a is the angle round a trunk, or the distance along a ladder rung)
+function gripAt(c, y, a, lift, out) {
+  if (c.kind === 'ladder') { const ca = Math.cos(c.ang), sa = Math.sin(c.ang); return out.set(c.x + ca * a + sa * lift, y, c.z - sa * a + ca * lift); }
+  const r = c.sr(y) + lift;
+  return out.set(c.x + Math.sin(a) * r, y, c.z + Math.cos(a) * r);
+}
+function limbPos(cl, L, out) {
+  const e = L.t < 1 ? L.t * L.t * (3 - 2 * L.t) : 1;
+  const y = L.from.y + (L.y - L.from.y) * e, a = cl.c.kind === 'ladder' ? L.from.a + (L.a - L.from.a) * e : L.from.a + angDiff(L.a, L.from.a) * e;
+  gripAt(cl.c, y, a, (L.type === 'h' ? 0.05 : 0.09) + (L.t < 1 ? Math.sin(Math.PI * e) * 0.13 : 0), out);
+  if (L.type === 'f') out.y += 0.07;
+  return out;
+}
+function setLimb(cl, L, y, a, dur) {
+  L.from = { y: L.t < 1 ? L.from.y + (L.y - L.from.y) * L.t : L.y, a: L.t < 1 ? L.from.a : L.a };
+  L.y = y; L.a = a; L.t = 0; L.dur = dur;
+}
+function newLimbs(cl) {
+  const c = cl.c; cl.limbs = {};
+  [['h', SH_Y, [0.2, 0.0]], ['f', HIP_Y, [-0.24, -0.44]]].forEach(([type, base, ys]) => [-1, 1].forEach((sd, i) => {
+    let y = Math.max(type === 'h' ? 0.5 : 0.06, cl.y + base + ys[i]);
+    if (c.kind === 'ladder') y = type === 'h' ? rungUp(y) : rungUp(y) + 0.0;
+    if (c.kind !== 'ladder' && type === 'h') y = Math.min(y, c.top - 0.1);
+    const L = { type, sd, y, a: limbIdeal(cl, type, sd), t: 1, dur: 0.12 }; L.from = { y: L.y, a: L.a };
+    cl.limbs[type + sd] = L;
+  }));
+}
+function planLimbs(cl, dt, dir, side) {
+  const c = cl.c;
+  ['h', 'f'].forEach(type => {
+    const base = cl.y + (type === 'h' ? SH_Y : HIP_Y), [lo, hi] = RANGE[type];
+    const pair = [cl.limbs[type + -1], cl.limbs[type + 1]];
+    pair.forEach(L => { if (L.t < 1) L.t = Math.min(1, L.t + dt / L.dur); });
+    const busy = pair.some(L => L.t < 1);
+    let best = null, worst = 0;
+    pair.forEach(L => {
+      if (L.t < 1) return;
+      const rel = L.y - base; let need = 0;
+      if (dir > 0 && rel < lo) need = lo - rel;
+      if (dir < 0 && rel > hi + 0.04) need = rel - hi;
+      if (c.kind !== 'ladder') { const da = Math.abs(angDiff(L.a, limbIdeal(cl, type, L.sd))) * Math.max(0.05, c.sr(L.y)); if (da > 0.16) need = Math.max(need, da); }
+      if (rel < lo - 0.22 || rel > hi + 0.3) need += 1;                 // out of reach: it has to move now
+      if (need > worst) { worst = need; best = L; }
+    });
+    if (!best || (busy && worst < 1)) return;
+    let ny = dir > 0 ? base + hi : dir < 0 ? base + lo + 0.05 : Math.max(base + lo, Math.min(base + hi, best.y));
+    if (c.kind === 'ladder') ny = dir < 0 ? rungDown(ny) : rungUp(ny);
+    ny = Math.max(type === 'h' ? 0.5 : 0.06, ny);
+    if (type === 'h') ny = Math.min(ny, c.kind === 'ladder' ? c.top + 0.8 : c.top - 0.1);
+    let na = limbIdeal(cl, type, best.sd);
+    if (c.kind !== 'ladder' && side) na += side * 0.12 / Math.max(0.05, c.sr(ny));
+    setLimb(cl, best, ny, na, type === 'h' ? 0.13 : 0.11);
+  });
+}
+/* A pine is climbed up its trunk, in among the branches. While he is in
+   there, that one tree is swapped for a copy with see-through branches so
+   he can still be seen. */
+const glassPine = new THREE.Group();
+{
+  const see = (m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.32; c.depthWrite = false; return c; };
+  const seeM = { pine: see(M.pine), snow: see(M.snow) };
+  pineGeos.forEach(([g, m], i) => { if (i === 0) return; const mesh = new THREE.Mesh(g, m === M.pine ? seeM.pine : seeM.snow); mesh.renderOrder = 2; glassPine.add(mesh); });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 5.0, 8).translate(0, 2.5, 0), M.bark); trunk.castShadow = true; glassPine.add(trunk);
+  // stubby branches to hold on to
+  for (let i = 0; i < 14; i++) { const y = 0.9 + i * 0.28, br = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 0.7 * (1 - y / 5.2) + 0.25, 5).translate(0, 0.35, 0), M.bark); br.position.y = y; br.rotation.order = "YXZ"; br.rotation.set(1.25, i * 2.4, 0); glassPine.add(br); }
+  glassPine.visible = false; scene.add(glassPine);
+}
+let seeThrough = null;
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function pineView() {
+  const want = run.climb && run.climb.c.kind === 'pine' && !run.climb.top ? run.climb.c.t : null;
+  if (want === seeThrough) return;
+  if (seeThrough) { const t = seeThrough; tmpQ.setFromAxisAngle(Y, t.rot || 0); tmpS.setScalar(t.s); tmpP.set(t.x, 0, t.z); tmpM.compose(tmpP, tmpQ, tmpS); pineParts.forEach(m => { m.setMatrixAt(t.i, tmpM); m.instanceMatrix.needsUpdate = true; }); }
+  seeThrough = want; glassPine.visible = !!want;
+  if (want) { pineParts.forEach(m => { m.setMatrixAt(want.i, ZERO); m.instanceMatrix.needsUpdate = true; }); glassPine.position.set(want.x, 0, want.z); glassPine.rotation.y = want.rot || 0; glassPine.scale.setScalar(want.s); }
+}
 function startClimb(c) {
   if (!c || run.climb) return;
   const ang = c.kind === 'ladder' ? c.ang : Math.atan2(run.x - c.x, run.z - c.z);
-  run.climb = { c, ang, y: Math.max(0, Math.min(c.top - 0.2, run.y)), ph: 0, top: false };
-  run.v = 0; run.vy = 0; run.jumps = 0;
+  const y = Math.max(0, Math.min(c.top - 1.0, run.y));
+  const cl = run.climb = { c, ang, y, vy: 0, ph: 0, top: false, m: null, rr: Math.hypot(run.x - c.x, run.z - c.z), snap: { x: 0, y: run.y - y, z: 0 } };
+  if (c.kind === 'ladder') { const px = c.x + Math.sin(ang) * 0.3, pz = c.z + Math.cos(ang) * 0.3; cl.snap.x = run.x - px; cl.snap.z = run.z - pz; cl.rr = 0.3; }
+  newLimbs(cl);
+  run.v = 0; run.vy = 0; run.jumps = 0; run.lookHold = 0;
   sfx.grab(); S.climbs = (S.climbs || 0) + 1;
   tip('<i>🧗</i>Push up to climb! Jump to leap off.', 2400);
 }
-function letGo() { if (!run.climb) return; run.lastGrab = run.climb.c; run.climb = null; run.vy = 0; run.grabCD = 1.2; }
-function climbStep(dt, s) {
-  const cl = run.climb, c = cl.c;
-  const up = Math.abs(s.y) > 0.2 ? -s.y : 0;
-  const was = cl.y;
-  cl.y = Math.max(0, Math.min(c.top, cl.y + up * (up > 0 ? 5.5 : 7) * dt));
-  if (c.kind !== 'ladder' && Math.abs(s.x) > 0.3) cl.ang += s.x * 2.2 * dt;          // circle round the trunk
-  cl.ph += Math.abs(cl.y - was) * 5 + Math.abs(s.x) * dt * 4;
-  if (cl.y <= 0 && up < 0) { letGo(); return; }
-  // the top of a ladder leads onto the roof
-  if (c.kind === 'ladder' && cl.y >= c.top - 0.02 && up > 0) {
-    const b = c.b, [wx, wz] = world(b, 0, b.d / 2 - 1.4);
-    run.climb = null; run.x = wx; run.z = wz; run.y = b.roofAt(0, b.d / 2 - 1.4); run.vy = 0;
+function letGo() {
+  if (!run.climb) return;
+  const cl = run.climb;
+  if (cl.top) { run.x += Math.sin(cl.ang) * 0.7; run.z += Math.cos(cl.ang) * 0.7; }        // step off the very top
+  run.lastGrab = cl.c; run.climb = null; run.vy = 0; run.grabCD = 1.2;
+}
+// pulling himself up over the top (onto the tip, or over the edge of the roof), or back down onto the trunk
+function startMantle(down) {
+  const cl = run.climb, c = cl.c, from = { x: run.x, y: run.y, z: run.z };
+  let to;
+  if (down) {
+    cl.ang = run.camYaw; cl.y = c.top - 1.0; cl.rr = c.sr(cl.y + 0.9) + 0.2; cl.top = false;
+    to = { x: c.x + Math.sin(cl.ang) * cl.rr, y: cl.y, z: c.z + Math.cos(cl.ang) * cl.rr };
+    newLimbs(cl);
+  } else if (c.kind === 'ladder') {
+    const b = c.b, [wx, wz] = world(b, 0, b.d / 2 - 1.1); to = { x: wx, y: b.roofAt(0, b.d / 2 - 1.1), z: wz };
+    ['h-1', 'h1'].forEach(k => setLimb(cl, cl.limbs[k], c.top + 0.82, cl.limbs[k].sd * 0.27, 0.12));
+  } else {
+    to = { x: c.x, y: c.top, z: c.z };
+    ['h-1', 'h1'].forEach(k => setLimb(cl, cl.limbs[k], c.top - 0.15, limbIdeal(cl, 'h', cl.limbs[k].sd), 0.12));
+  }
+  cl.m = { t: 0, dur: down ? 0.4 : 0.6, from, to, down };
+  cl.snap = { x: 0, y: 0, z: 0 };
+}
+function mantleStep(dt) {
+  const cl = run.climb, c = cl.c, m = cl.m;
+  m.t = Math.min(1, m.t + dt / m.dur);
+  ['h-1', 'h1'].forEach(k => { const L = cl.limbs[k]; if (L.t < 1) L.t = Math.min(1, L.t + dt / L.dur); });
+  const e = m.t, ev = m.down ? e * e : 1 - (1 - e) * (1 - e), eh = m.down ? 1 - (1 - e) * (1 - e) : e * e;   // up first, then over (or out first, then down)
+  run.x = m.from.x + (m.to.x - m.from.x) * eh; run.z = m.from.z + (m.to.z - m.from.z) * eh; run.y = m.from.y + (m.to.y - m.from.y) * ev;
+  if (m.t < 1) return;
+  cl.m = null;
+  if (m.down) return;
+  if (c.kind === 'ladder') {
+    run.climb = null; run.vy = 0;
     if (!run.tops.ladder) { run.tops.ladder = 1; toast(TOPS.ladder); sfx.tier(); }
     S.roofs = (S.roofs || 0) + 1; return;
   }
-  const atTop = c.kind !== 'ladder' && cl.y >= c.top - 0.02;
-  if (atTop && !cl.top) { cl.top = true; if (!run.tops[c.kind]) { run.tops[c.kind] = 1; toast(TOPS[c.kind]); sfx.tier(); } S.tops = (S.tops || 0) + 1; }
-  if (!atTop) cl.top = false;
-  const rr = atTop ? 0 : c.r(cl.y + 0.8) + 0.15;
-  run.x = c.x + Math.sin(cl.ang) * rr; run.z = c.z + Math.cos(cl.ang) * rr; run.y = cl.y;
+  cl.top = true; cl.ang = run.camYaw + Math.PI;
+  if (!run.tops[c.kind]) { run.tops[c.kind] = 1; toast(TOPS[c.kind]); sfx.tier(); }
+  S.tops = (S.tops || 0) + 1;
+  if (!run.tips.look) { run.tips.look = 1; setTimeout(() => { if (run.climb && run.climb.top) tip('<i>👀</i>Push left or right to look around.<br>Drag the screen to look down.', 3400); }, 1600); }
+}
+function climbStep(dt, s) {
+  const cl = run.climb, c = cl.c;
+  if (cl.m) { mantleStep(dt); return; }
+  if (cl.top) {
+    // standing on the very top: the joystick turns him (and the view) all the way round; pull down to climb back down
+    if (Math.abs(s.x) > 0.15) { run.camYaw -= s.x * 1.9 * dt; run.camYawT = run.camYaw; }
+    cl.ang = run.camYaw + Math.PI;
+    run.x = c.x; run.z = c.z; run.y = c.top;
+    if (s.y > 0.6) startMantle(true);
+    return;
+  }
+  const want = Math.abs(s.y) > 0.2 ? -s.y : 0;
+  const reaching = cl.limbs['h-1'].t < 1 || cl.limbs.h1.t < 1;
+  const tv = want > 0 ? want * CLIMB_V * (reaching ? 0.8 : 1.15) : want * CLIMB_DOWN;
+  cl.vy += (tv - cl.vy) * Math.min(1, dt * 10);
+  const maxY = c.top - 1.0;
+  cl.y = Math.max(0, Math.min(maxY, cl.y + cl.vy * dt));
+  if (cl.y <= 0 && want < 0) { letGo(); return; }
+  let side = 0;
+  if (c.kind !== 'ladder' && Math.abs(s.x) > 0.3) { side = s.x; cl.ang += s.x * Math.min(2.2, 1.3 / (c.sr(cl.y + 0.9) + 0.2)) * dt; }   // round the trunk
+  planLimbs(cl, dt, want > 0.2 ? 1 : want < -0.2 ? -1 : 0, side);
+  cl.ph += dt;
+  const rr = c.kind === 'ladder' ? 0.3 : c.sr(cl.y + 0.9) + 0.17;
+  cl.rr += (rr - cl.rr) * Math.min(1, dt * 8);
+  const dk = Math.exp(-dt * 9); cl.snap.x *= dk; cl.snap.y *= dk; cl.snap.z *= dk;
+  run.x = c.x + Math.sin(cl.ang) * cl.rr + cl.snap.x; run.z = c.z + Math.cos(cl.ang) * cl.rr + cl.snap.z; run.y = cl.y + cl.snap.y;
   run.dx = -Math.sin(cl.ang); run.dz = -Math.cos(cl.ang);
+  if (cl.y >= maxY - 0.001 && want > 0.3) startMantle(false);
 }
 function leap(s, fx, fz, rx, rz) {
-  const cl = run.climb; run.climb = null; run.lastGrab = cl.c; run.grabCD = 0.8;
-  let wx = Math.sin(cl.ang), wz = Math.cos(cl.ang);                 // away from the tree...
+  const cl = run.climb; if (cl.m) return;
+  run.climb = null; run.lastGrab = cl.c; run.grabCD = 0.8;
+  let wx = Math.sin(cl.ang), wz = Math.cos(cl.ang);                 // away from the tree (or straight ahead from the top)...
   if (s.m > 0.2) { wx = fx * -s.y + rx * s.x; wz = fz * -s.y + rz * s.x; const l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l; }   // ...or where the joystick points
   run.dx = wx; run.dz = wz; run.v = 14; run.vy = 12; run.jumps = 1; sfx.jump();
+}
+
+/* Two-bone reach (inverse kinematics): turn the upper arm (or thigh) and
+   bend the elbow (or knee) so the hand (or foot) lands right on a target.
+   pole says which way the elbow or knee should point. Bones hang down
+   their -y axis; elbows bend forward (+x turn), knees bend back. */
+const _ik = { t: new THREE.Vector3(), d: new THREE.Vector3(), p: new THREE.Vector3(), a: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() };
+function ik(upper, lower, target, L1, L2, poleWorld, knee) {
+  const parent = upper.parent, o = _ik;
+  o.t.copy(target); parent.worldToLocal(o.t); o.d.copy(o.t).sub(upper.position);
+  let D = o.d.length(); if (D < 1e-5) return;
+  o.d.divideScalar(D);
+  D = Math.max(Math.abs(L1 - L2) + 0.002, Math.min(L1 + L2 - 0.002, D));
+  const al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
+  const beta = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))));
+  parent.getWorldQuaternion(o.q).invert(); o.p.copy(poleWorld).applyQuaternion(o.q);
+  o.p.addScaledVector(o.d, -o.p.dot(o.d)); if (o.p.lengthSq() < 1e-8) o.p.set(0, 0, 1); o.p.normalize();
+  o.a.copy(o.d).multiplyScalar(Math.cos(al)).addScaledVector(o.p, Math.sin(al)).normalize();   // the upper bone's direction
+  o.y.copy(o.a).negate();
+  o.z.copy(o.p).addScaledVector(o.a, -o.p.dot(o.a)).normalize(); if (knee) o.z.negate();
+  o.x.crossVectors(o.y, o.z);
+  o.m.makeBasis(o.x, o.y, o.z); upper.quaternion.setFromRotationMatrix(o.m);
+  lower.rotation.set(knee ? -beta : beta, 0, 0);
 }
 
 /* ---------------------------- speed tiers ---------------------------- */
@@ -1020,7 +1190,7 @@ const sfx = {
 };
 
 /* ---------------------------- the run ---------------------------- */
-const run = { state: 'title', climb: null, tops: {}, tips: {}, jumps: 0, gh: 0, x: 0, z: 0, y: 0, vy: 0, v: 0, dx: 0, dz: -1, heading: Math.PI, prevHeading: Math.PI, bank: 0, spin: 0, spins: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 0, camYaw: 0, camYawT: 0, view: 0, bumped: 0, breathe: 0 };
+const run = { state: 'title', climb: null, tops: {}, tips: {}, jumps: 0, gh: 0, x: 0, z: 0, y: 0, vy: 0, v: 0, dx: 0, dz: -1, heading: Math.PI, prevHeading: Math.PI, bank: 0, spin: 0, spins: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 0, camYaw: 0, camYawT: 0, pitch: 0, lookHold: 0, view: 0, bumped: 0, breathe: 0 };
 const input = { x: 0, y: 0, keys: {} };
 function startRun() {
   audio();
@@ -1044,6 +1214,13 @@ function doJump(s, fx, fz, rx, rz) {
   else if (run.jumps < 2) { run.vy = Math.max(run.vy, 12.5); run.jumps = 2; run.spin = 0.65; sfx.spin(); }
 }
 function spin() { if (run.state !== 'run') return; run.spin = 0.65; run.spins++; sfx.spin(); }
+// turn the camera round him (dx) and tilt it to look down or out (dy), in screen pixels
+function look(dx, dy) {
+  run.camYaw -= dx * 0.0065; run.camYawT = run.camYaw;
+  run.pitch = Math.max(-0.5, Math.min(1.1, run.pitch + dy * 0.0045));
+  run.lookHold = 3;
+  if (!run.tips.dragged) run.tips.dragged = 1;
+}
 function turnView() { run.view = (run.view + 1) % 4; run.camYawT += Math.PI / 2; toast('🎥 ' + ['Behind', 'Side', 'Front', 'Other side'][run.view]); }
 
 /* ---------------------------- controls ----------------------------
@@ -1070,7 +1247,7 @@ canvas.addEventListener('pointerdown', (e) => {
     padShow(pad.x0, pad.y0, 0, 0);
     return;
   }
-  gest = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, len: 0, turn: 0, ang: null, fired: false };
+  gest = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, len: 0, turn: 0, ang: null, fired: false, look: false, t0: performance.now() };
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerId === pad.id) {
@@ -1082,19 +1259,25 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (!gest || e.pointerId !== gest.id) return;
   const dx = e.clientX - gest.x, dy = e.clientY - gest.y, seg = Math.hypot(dx, dy);
+  if (gest.look) { look(dx, dy); gest.x = e.clientX; gest.y = e.clientY; return; }
   if (seg < 5) return;
   const a = Math.atan2(dy, dx);
   if (gest.ang != null) { let da = a - gest.ang; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; gest.turn += da; }
   gest.ang = a; gest.len += seg; gest.x = e.clientX; gest.y = e.clientY;
   if (!gest.fired && Math.abs(gest.turn) > 5.0 && gest.len > 140) { gest.fired = true; spin(); return; }
   const nx = gest.x - gest.x0, ny = gest.y - gest.y0, net = Math.hypot(nx, ny);
+  // a slow or sideways drag (or a drag down) looks around instead: it turns the camera
+  if (!gest.fired && Math.abs(gest.turn) < 0.45 && net / gest.len > 0.9 &&
+      ((Math.abs(nx) > 40 && Math.abs(nx) > Math.abs(ny) * 1.2) || (ny > 34 && ny > Math.abs(nx)) || (performance.now() - gest.t0 > 320 && net > 24 && ny > -60))) {
+    gest.look = true; look(nx, ny); return;
+  }
   if (!gest.fired && ny < -55 && Math.abs(ny) > Math.abs(nx) && Math.abs(gest.turn) < 0.35 && net / gest.len > 0.92) { gest.fired = true; jump(); }
 });
 function endPtr(e) {
   if (e.pointerId === pad.id) { pad.id = null; padReset(); return; }
   if (!gest || e.pointerId !== gest.id) return;
   const g = gest; gest = null;
-  if (g.fired) return;
+  if (g.fired || g.look) return;
   const nx = g.x - g.x0, ny = g.y - g.y0;
   if (Math.abs(g.turn) > 4.4 && g.len > 120) spin();
   else if (ny < -28 && Math.abs(ny) > Math.abs(nx)) jump();
@@ -1107,6 +1290,7 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); jump(); }
   if (e.key === 'Shift' || e.key === 'e') spin();
   if (e.key === 'c') turnView();
+  if (e.key === 'j') look(-40, 0); if (e.key === 'l') look(40, 0); if (e.key === 'i') look(0, -30); if (e.key === 'k') look(0, 30);
   if (e.key === 'Enter' && run.state !== 'run') startRun();
 });
 addEventListener('keyup', (e) => { delete input.keys[e.key]; });
@@ -1266,33 +1450,67 @@ $('bUse').addEventListener('click', () => {
    tuck in the air, and breathing and small shifts when he stands. */
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 const ease = (cur, want, k) => cur + (want - cur) * k;
+const BONES = Object.values(R.B), prevQ = BONES.map(bn => bn.quaternion.clone()), _q2 = new THREE.Quaternion();
+const _tgt = new THREE.Vector3(), _v3 = new THREE.Vector3(), _pole = new THREE.Vector3();
+let poseMode = '', blendT = 0;
+const _oq = new THREE.Quaternion(), _oe = new THREE.Euler();
+// point a hand or foot a set way relative to his whole body, whatever the arm or leg above it is doing
+function orient(bone, parent, x, y, z) {
+  parent.updateMatrixWorld(true);
+  parent.getWorldQuaternion(_oq).invert();
+  bone.quaternion.copy(_oq).multiply(R.P.quaternion).multiply(_q2.setFromEuler(_oe.set(x, y, z)));
+}
 function pose(dt) {
-  const { B, arms, legs } = R, v = run.v, st = run.state, k = Math.min(1, dt * 14);
+  const { P, B, arms, legs } = R, v = run.v, st = run.state, k = Math.min(1, dt * 14);
   const air = run.y > run.gh + 0.05 && !run.climb, wheel = st === 'run' && v > WHEEL_V && !air && !run.climb;
   const ph = run.phase, sp = Math.sin(ph);
   run.breathe += dt * 1.6;
   // banking into turns
   const turnRate = angDiff(run.heading, run.prevHeading) / Math.max(dt, 1e-3);
   run.bank = ease(run.bank, Math.max(-0.45, Math.min(0.45, turnRate * 0.06 * Math.min(1, v / 10))), Math.min(1, dt * 6));
+  BONES.forEach((bn, i) => prevQ[i].copy(bn.quaternion));
+  [-1, 1].forEach(sd => arms[sd].sh.rotation.set(0, 0, 0));
+  const mode = run.climb ? (run.climb.top ? 'top' : 'climb') : st === 'title' || (v < 0.4 && !air) ? 'stand' : air ? 'air' : wheel ? 'wheel' : 'run';
+  if (mode !== poseMode) { poseMode = mode; blendT = 0.3; }
   if (run.climb && run.climb.top) {
-    // standing on the very top: arms out, wobbling a little to keep his balance
-    const w = Math.sin(run.breathe * 3) * 0.06;
+    // standing on the very top: arms out, wobbling a little to keep his balance, looking all around
+    const w = Math.sin(run.breathe * 3) * 0.05;
     B.hips.position.y = ease(B.hips.position.y, 0.66, k); B.hips.rotation.set(0, 0, w);
-    B.spine.rotation.set(0.05, 0, -w * 1.5); B.chest.rotation.set(0, 0, 0); B.neck.rotation.set(0.15, Math.sin(run.breathe * 0.7) * 0.5, 0); B.head.rotation.set(0.1, 0, 0);
+    B.spine.rotation.set(0.04, 0, -w * 1.5); B.chest.rotation.set(0, 0, 0); B.neck.rotation.set(-0.1 - Math.max(0, run.pitch) * 0.35, 0, 0); B.head.rotation.set(-0.05, 0, 0);
     [-1, 1].forEach(sd => {
       const a = arms[sd], l = legs[sd];
-      a.ua.rotation.set(0, 0, ease(a.ua.rotation.z, sd * (1.35 + w * sd * 2), k)); a.fa.rotation.set(0.2, 0, 0);
-      l.th.rotation.set(0, 0, -sd * 0.08); l.shin.rotation.set(-0.15, 0, 0); l.foot.rotation.set(0.1, 0, 0);
+      a.ua.rotation.set(0.15, 0, sd * (1.05 + w * sd * 2.5)); a.fa.rotation.set(0.45, 0, -sd * 0.15); a.hand.rotation.set(0.1, 0, sd * 0.2);
+      l.th.rotation.set(0.05, 0, -sd * 0.06); l.shin.rotation.set(-0.12, 0, 0); l.foot.rotation.set(0.07, 0, 0);
     });
   } else if (run.climb) {
-    // climbing: hands reaching up one after the other, knees hugging the trunk
-    const c = Math.sin(run.climb.ph);
-    B.hips.position.y = ease(B.hips.position.y, 0.6, k); B.hips.rotation.set(0.15, 0, 0);
-    B.spine.rotation.set(-0.05, 0, 0); B.chest.rotation.set(0, 0, 0); B.neck.rotation.set(-0.35, 0, 0); B.head.rotation.set(-0.1, 0, 0);
+    // climbing: every hand and foot holds its own grip, and his arms and legs bend to reach them
+    const cl = run.climb, man = cl.m && !cl.m.down, hl = cl.limbs['h-1'], hr = cl.limbs.h1;
+    const tilt = Math.max(-0.22, Math.min(0.22, (hr.y - hl.y) * 0.55)), pull = man ? Math.sin(Math.PI * Math.min(1, cl.m.t * 1.4)) : 0;
+    B.hips.position.y = ease(B.hips.position.y, 0.6, k);
+    B.hips.rotation.set(0.06 - pull * 0.25, 0, -tilt * 0.35);
+    B.spine.rotation.set(0.02 - pull * 0.35, tilt * 0.15, tilt * 0.45); B.chest.rotation.set(-pull * 0.15, 0, tilt * 0.3);
+    B.neck.rotation.set(man ? -0.25 : 0.32, -tilt * 0.4, 0); B.head.rotation.set(0.08, 0, 0);
+    P.updateMatrixWorld(true);
     [-1, 1].forEach(sd => {
-      const a = arms[sd], l = legs[sd], s2 = sd < 0 ? c : -c;
-      a.ua.rotation.set(2.5 + s2 * 0.45, 0, -sd * 0.28); a.fa.rotation.set(0.5 - s2 * 0.3, 0, 0); a.hand.rotation.set(0.3, 0, 0);
-      l.th.rotation.set(0.75 - s2 * 0.45, 0, sd * 0.25); l.shin.rotation.set(-1.25 - s2 * 0.3, 0, 0); l.foot.rotation.set(0.3, 0, 0);
+      const a = arms[sd], l = legs[sd];
+      limbPos(cl, cl.limbs['h' + sd], _tgt);
+      a.sh.getWorldPosition(_v3);
+      const raise = Math.max(0, Math.min(1, (_tgt.y - _v3.y) / 0.35));
+      a.sh.rotation.set(-0.12 * raise, 0, sd * 0.24 * raise); a.sh.updateMatrixWorld(true);       // the shoulder lifts with a reach
+      _pole.set(sd * 0.9, -1, 0.35).applyQuaternion(P.quaternion);
+      ik(a.ua, a.fa, _tgt, 0.2155, 0.205, _pole, false);
+      orient(a.hand, a.fa, 2.3, 0, -sd * 0.35);              // fingers wrapped over the grip
+
+      if (man) {
+        // pulling up over the top: knees tucked under him
+        l.th.rotation.set(1.1 + sd * 0.15, 0, sd * 0.15); l.shin.rotation.set(-1.7, 0, 0); l.foot.rotation.set(0.4, 0, 0);
+      } else {
+        limbPos(cl, cl.limbs['f' + sd], _tgt);
+        _pole.set(sd * 0.75, 0.1, -1).applyQuaternion(P.quaternion);
+        ik(l.th, l.shin, _tgt, 0.29, 0.27, _pole, true);
+        orient(l.foot, l.shin, -0.25, sd * 0.35, 0);           // toes into the bark (or on the rung)
+
+      }
     });
   } else if (st === 'title' || (v < 0.4 && !air)) {
     // standing: breathing, a slow weight shift, relaxed arms
@@ -1355,6 +1573,8 @@ function pose(dt) {
   });
   R.wheelMat.opacity = 0.6 * w01;
   R.wheels.forEach(m => { m.visible = w01 > 0; m.rotation.set(0, Math.PI / 2, -ph); });
+  // switching from one way of moving to another (grabbing a tree, letting go, landing) blends over instead of snapping
+  if (blendT > 0) { blendT -= dt; const f = Math.min(1, dt * 11); BONES.forEach((bn, i) => { _q2.copy(bn.quaternion); bn.quaternion.copy(prevQ[i]).slerp(_q2, f); }); }
   MAT.pants.transparent = w01 > 0; MAT.pants.opacity = 1 - 0.55 * w01; if (MAT.seat) { MAT.seat.transparent = w01 > 0; MAT.seat.opacity = 1 - 0.4 * w01; } MAT.boot.transparent = w01 > 0; MAT.boot.opacity = 1 - 0.5 * w01;
   return w01;
 }
@@ -1369,6 +1589,11 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
   const st = run.state;
+  if (run.lookHold > 0) run.lookHold -= dt;
+  // while he climbs, the camera swings round behind him (unless someone is looking around)
+  if (st === 'run' && run.climb && !run.climb.top && !(run.lookHold > 0)) run.camYawT = run.camYaw + angDiff(run.climb.ang, run.camYaw);
+  // once he runs off again, the view tilts back to normal
+  if (st === 'run' && !run.climb && run.v > 3 && !(run.lookHold > 0)) run.pitch += (0 - run.pitch) * Math.min(1, dt * 1.5);
   run.camYaw += angDiff(run.camYawT, run.camYaw) * Math.min(1, dt * 4);
   const cy = run.camYaw;
   const fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy);
@@ -1552,9 +1777,13 @@ function frame(now) {
   let cw, cl;
   if (st === 'title') { cw = new THREE.Vector3(0.3, run.y + 1.25, 2.4); cl = new THREE.Vector3(0, run.y + 0.95, 0); }
   else {
-    const hi = Math.min(14, run.y), back = 3.4 + Math.min(1.6, v * 0.035) + hi * 0.45, up = 1.5 + Math.min(1.0, v * 0.02) + hi * 0.35;
+    const climbing = run.climb && !run.climb.top, pt = run.pitch;
+    const hi = climbing ? 0 : Math.min(14, run.y), back = (climbing ? 3.8 : 3.4 + Math.min(1.6, v * 0.035) + hi * 0.45) * (1 - Math.max(0, pt) * 0.2);
+    let up = climbing ? 1.0 + Math.min(1.5, run.y * 0.12) : 1.5 + Math.min(1.0, v * 0.02) + hi * 0.35;
+    up += Math.max(0, pt) * (2.2 + hi * 0.25) - Math.max(0, -pt) * 1.6;
+    const ahead = climbing ? 0.5 : 5 + hi * 0.8;
     cw = new THREE.Vector3(-fx * back, run.y + up, -fz * back);
-    cl = new THREE.Vector3(fx * (5 + hi * 0.8), run.y + 0.95 - hi * 0.55, fz * (5 + hi * 0.8));
+    cl = new THREE.Vector3(fx * ahead, run.y + (climbing ? 1.0 : 0.95 - hi * 0.55) - Math.max(0, pt) * (2.5 + hi * 0.7) + Math.max(0, -pt) * 4.5, fz * ahead);
     if (run.intro > 0) { const s = Math.sin(Math.min(1, run.intro / 1.4) * Math.PI); cw.x += rx * s * 3.5; cw.z += rz * s * 3.5; }
   }
   const k = st === 'title' ? Math.min(1, dt * 4) : Math.min(1, dt * (run.intro > 0 ? 2.4 : 8));
@@ -1566,6 +1795,7 @@ function frame(now) {
   ground.position.set(snap(run.x, 10), 0, snap(run.z, 10));
   sun.position.set(run.x + 12, 22, run.z + 10); sun.target.position.set(run.x, 0, run.z);
 
+  pineView();
   hudT += dt; if (hudT > 0.08) { hudT = 0; if (st === 'run') hud(); }
   updateBubble();
   drawConfetti(dt);
@@ -1577,5 +1807,5 @@ loadFace();
 scatterAll(0, 0);
 scatterLoose(0, 0);
 buildings.forEach(roofTreasure);
-window.DASH = { ok: true, buildings, poles, climbables, nearClimbable, startClimb, letGo, groundAt, run, S, ms, MISSIONS, input, startRun, startMission, jump, spin, turnView, mphOf, tierOf, TIERS, crop, drawCrop, camera, R, loose, get face() { return !!faceImg; } };
+window.DASH = { ok: true, look, get pose() { return poseMode; }, buildings, poles, climbables, nearClimbable, startClimb, letGo, groundAt, run, S, ms, MISSIONS, input, startRun, startMission, jump, spin, turnView, mphOf, tierOf, TIERS, crop, drawCrop, camera, R, loose, get face() { return !!faceImg; } };
 requestAnimationFrame((t) => { last = t; frame(t); });
