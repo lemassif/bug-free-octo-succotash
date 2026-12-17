@@ -84,6 +84,19 @@
   .act:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
   #bJump { background: radial-gradient(circle at 35% 30%, #6fb2ff, #1e5fd6); }
   #bSpin { background: radial-gradient(circle at 35% 30%, #ffe07a, #e0a91a); color: #3a2600; width: 80px; height: 80px; }
+  /* the mission, the compass and the speech bubbles */
+  #mission { margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; background: rgba(10,24,48,.72); border-radius: 16px; padding: 6px 12px; font-weight: 900; font-size: 15px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); max-width: min(92vw, 520px); border: 2px solid rgba(216,255,30,.5); }
+  #mission .mi { font-size: 24px; }
+  #mission .mp { color: var(--neon); white-space: nowrap; }
+  #compass { margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; background: rgba(10,24,48,.6); border-radius: 999px; padding: 4px 12px 4px 6px; font-weight: 900; font-size: 14px; }
+  #arrow { width: 30px; height: 30px; display: grid; place-items: center; font-size: 22px; color: var(--neon); transition: transform .1s linear; }
+  #compass.danger { background: rgba(160,30,40,.75); }
+  #treasure { font-weight: 900; font-size: 15px; display: block; color: #ffe27a; }
+  #bubble { position: fixed; z-index: 3; pointer-events: none; transform: translate(-50%, -100%); background: #fff; color: #10203a; font-weight: 900; font-size: 15px;
+    padding: 8px 12px; border-radius: 16px; max-width: 220px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  #bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
   #msg { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; padding: 24px; text-align: center; font-weight: 800; font-size: 18px; background: #0d1a30; }
 </style>
 </head>
@@ -93,18 +106,20 @@
 <div id="flash"></div>
 
 <div id="hud" class="hide">
-  <div id="me"><img id="meImg" alt=""><div><span id="dist">0 m</span><small id="bolts">⚡ 0</small></div></div>
-  <div id="speed"><div id="mph"><b id="mphN">0<small>mph</small></b><span id="tier">🐌 Snail</span></div></div>
+  <div id="me"><img id="meImg" alt=""><div><span id="treasure">🪙 0  💎 0</span><small id="bolts">0 m</small></div></div>
+  <div id="speed"><div id="mph"><b id="mphN">0<small>mph</small></b><span id="tier">🐌 Snail</span></div><br><div id="mission"><span class="mi">🎁</span><span id="mText"></span><span class="mp" id="mProg"></span></div><br><div id="compass"><span id="arrow">➤</span><span id="cDist"></span></div></div>
   <div id="right"><button class="ib" id="bView" aria-label="Turn the camera">🎥</button><button class="ib" id="bFace" aria-label="Change the face">📷</button><button class="ib" id="bSnd" aria-label="Sound on or off">🔊</button><a class="ib" href="index.html" aria-label="Back to the arcade">🏠</a></div>
 </div>
 <div id="tip" class="hide"></div>
+<div id="bubble" class="hide"></div>
+<canvas id="confetti"></canvas>
 <div id="toast"></div>
 
 <!-- the start screen -->
 <div class="ov" id="title">
   <div class="card">
     <h1>CHANCE <b>DASH</b></h1>
-    <div class="tag">Keep running to get faster: past a cheetah, a jet, a rocket… faster than light!</div>
+    <div class="tag">Run at super speed! Find presents, Easter eggs, coins and diamonds, catch the Gingerbread Man, and get away from the giant snowman.</div>
     <canvas id="faceBig" width="300" height="300"></canvas>
     <div class="row">
       <button class="btn alt" id="bCam">📷 Take a photo</button>
@@ -112,7 +127,7 @@
     </div>
     <div class="how">
       <div><b>🕹️</b>Drag on the left to run any way</div>
-      <div><b>⬇</b>Drag down to run at the camera</div>
+      <div><b>➤</b>Follow the arrow to your mission</div>
       <div><b>⬆</b>Tap or swipe up to jump</div>
       <div><b>↻</b>Draw a circle to spin</div>
       <div><b>🎥</b>Turn the camera</div>
