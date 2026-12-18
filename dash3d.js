@@ -268,7 +268,8 @@ function roofTreasure(hs) {
 function placeHill(h, x, z) { h.position.set(x, -rnd(4, 9), z); h.scale.set(rnd(14, 30), rnd(8, 14), rnd(14, 30)); }
 function scatterAll(px, pz) {
   trees.forEach(t => { let x, z; do { x = px + rnd(-FAR, FAR); z = pz + rnd(-FAR, FAR); } while (Math.hypot(x - px, z - pz) < 9); setTree(t, x, z); });
-  houses.forEach((hs, k) => { const [x, z] = spot(px, pz, 0, 0, k < 3 ? 22 : 40, k < 3 ? 60 : 200); placeHouse(hs, x, z); });
+  // two houses, a flat roof and a tower start close by; the rest farther off
+  houses.forEach((hs, k) => { const near = k < 2 || k === 4 || k === 7; const [x, z] = spot(px, pz, 0, 0, near ? 22 : 40, near ? 65 : 200); placeHouse(hs, x, z); });
   poles.forEach((pl, k) => { const [x, z] = spot(px, pz, 0, 0, k < 4 ? 12 : 30, k < 4 ? 40 : 200); placePole(pl, x, z); });
   hills.forEach(h => { const [x, z] = spot(px, pz, 0, 0, 60, 220); placeHill(h, x, z); });
 }
@@ -909,7 +910,7 @@ function nearClimbable() {
   climbables().forEach(c => {
     if (run.y > c.top - 0.3) return;
     const d = Math.hypot(run.x - c.x, run.z - c.z) - c.r(Math.max(0, run.y + 0.8));
-    if (d < 1.1 && d < bd) { bd = d; best = c; }
+    if (d < 1.6 && d < bd) { bd = d; best = c; }
   });
   return best;
 }
@@ -919,8 +920,8 @@ const TOPS = { pine: '🌲 Top of the tree!', bare: '🌳 Top of the tree!', fla
    his body moves; when a hand gets too low it lets go and reaches up for
    a new grip (the other hand holds on meanwhile), and his feet step up
    the same way. His arms and legs bend to reach each grip (see ik()). */
-const SH_Y = 0.93, HIP_Y = 0.58, CLIMB_V = 1.9, CLIMB_DOWN = 2.6;
-const RANGE = { h: [-0.16, 0.32], f: [-0.5, -0.16] };       // where each grip may be, from his shoulders (h) or hips (f)
+const SH_Y = 0.93, HIP_Y = 0.58, CLIMB_V = 1.4, CLIMB_DOWN = 2.0;
+const RANGE = { h: [-0.17, 0.32], f: [-0.52, -0.1] };       // where each grip may be, from his shoulders (h) or hips (f)
 const rungUp = (y) => 0.3 + 0.35 * Math.floor((y - 0.3) / 0.35), rungDown = (y) => 0.3 + 0.35 * Math.ceil((y - 0.3) / 0.35);
 function limbIdeal(cl, type, sd) {
   const c = cl.c;
@@ -979,7 +980,7 @@ function planLimbs(cl, dt, dir, side) {
     if (type === 'h') ny = Math.min(ny, c.kind === 'ladder' ? c.top + 0.8 : c.top - 0.1);
     let na = limbIdeal(cl, type, best.sd);
     if (c.kind !== 'ladder' && side) na += side * 0.12 / Math.max(0.05, c.sr(ny));
-    setLimb(cl, best, ny, na, type === 'h' ? 0.13 : 0.11);
+    setLimb(cl, best, ny, na, type === 'h' ? 0.2 : 0.16);
   });
 }
 /* A pine is climbed up its trunk, in among the branches. While he is in
@@ -987,8 +988,8 @@ function planLimbs(cl, dt, dir, side) {
    he can still be seen. */
 const glassPine = new THREE.Group();
 {
-  const see = (m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.32; c.depthWrite = false; return c; };
-  const seeM = { pine: see(M.pine), snow: see(M.snow) };
+  const see = (m) => { const c = m.clone(); c.transparent = true; c.opacity = 1; return c; };
+  const seeM = { pine: see(M.pine), snow: see(M.snow) }; glassPine.userData.mats = [seeM.pine, seeM.snow];
   pineGeos.forEach(([g, m], i) => { if (i === 0) return; const mesh = new THREE.Mesh(g, m === M.pine ? seeM.pine : seeM.snow); mesh.renderOrder = 2; glassPine.add(mesh); });
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, 5.0, 8).translate(0, 2.5, 0), M.bark); trunk.castShadow = true; glassPine.add(trunk);
   // stubby branches to hold on to
@@ -997,12 +998,20 @@ const glassPine = new THREE.Group();
 }
 let seeThrough = null;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-function pineView() {
+let seeFade = 1;
+function showPine(t) { tmpQ.setFromAxisAngle(Y, t.rot || 0); tmpS.setScalar(t.s); tmpP.set(t.x, 0, t.z); tmpM.compose(tmpP, tmpQ, tmpS); pineParts.forEach(m => { m.setMatrixAt(t.i, tmpM); m.instanceMatrix.needsUpdate = true; }); }
+function pineView(dt) {
   const want = run.climb && run.climb.c.kind === 'pine' && !run.climb.top ? run.climb.c.t : null;
-  if (want === seeThrough) return;
-  if (seeThrough) { const t = seeThrough; tmpQ.setFromAxisAngle(Y, t.rot || 0); tmpS.setScalar(t.s); tmpP.set(t.x, 0, t.z); tmpM.compose(tmpP, tmpQ, tmpS); pineParts.forEach(m => { m.setMatrixAt(t.i, tmpM); m.instanceMatrix.needsUpdate = true; }); }
-  seeThrough = want; glassPine.visible = !!want;
-  if (want) { pineParts.forEach(m => { m.setMatrixAt(want.i, ZERO); m.instanceMatrix.needsUpdate = true; }); glassPine.position.set(want.x, 0, want.z); glassPine.rotation.y = want.rot || 0; glassPine.scale.setScalar(want.s); }
+  if (want && want !== seeThrough) {
+    if (seeThrough) showPine(seeThrough);
+    seeThrough = want; seeFade = 1; glassPine.visible = true;
+    pineParts.forEach(m => { m.setMatrixAt(want.i, ZERO); m.instanceMatrix.needsUpdate = true; });
+    glassPine.position.set(want.x, 0, want.z); glassPine.rotation.y = want.rot || 0; glassPine.scale.setScalar(want.s);
+  }
+  // the branches fade to see-through (and back) instead of popping
+  seeFade = Math.max(0, Math.min(1, seeFade + (want ? -dt : dt) * 2.5));
+  glassPine.userData.mats.forEach(m => { m.opacity = 0.3 + 0.7 * seeFade; m.depthWrite = seeFade > 0.95; });
+  if (!want && seeThrough && seeFade >= 1) { showPine(seeThrough); seeThrough = null; glassPine.visible = false; }
 }
 function startClimb(c) {
   if (!c || run.climb) return;
@@ -1031,10 +1040,10 @@ function startMantle(down) {
     newLimbs(cl);
   } else if (c.kind === 'ladder') {
     const b = c.b, [wx, wz] = world(b, 0, b.d / 2 - 1.1); to = { x: wx, y: b.roofAt(0, b.d / 2 - 1.1), z: wz };
-    ['h-1', 'h1'].forEach(k => setLimb(cl, cl.limbs[k], c.top + 0.82, cl.limbs[k].sd * 0.27, 0.12));
+    ['h-1', 'h1'].forEach(k => setLimb(cl, cl.limbs[k], c.top + 0.82, cl.limbs[k].sd * 0.27, 0.22));
   } else {
     to = { x: c.x, y: c.top, z: c.z };
-    ['h-1', 'h1'].forEach(k => setLimb(cl, cl.limbs[k], c.top - 0.15, limbIdeal(cl, 'h', cl.limbs[k].sd), 0.12));
+    ['h-1', 'h1'].forEach(k => setLimb(cl, cl.limbs[k], c.top - 0.15, limbIdeal(cl, 'h', cl.limbs[k].sd), 0.22));
   }
   cl.m = { t: 0, dur: down ? 0.4 : 0.6, from, to, down };
   cl.snap = { x: 0, y: 0, z: 0 };
@@ -1063,29 +1072,32 @@ function climbStep(dt, s) {
   if (cl.m) { mantleStep(dt); return; }
   if (cl.top) {
     // standing on the very top: the joystick turns him (and the view) all the way round; pull down to climb back down
-    if (Math.abs(s.x) > 0.15) { run.camYaw -= s.x * 1.9 * dt; run.camYawT = run.camYaw; }
+    if (Math.abs(s.x) > 0.25 && Math.abs(s.x) > Math.abs(s.y)) { run.camYaw -= s.x * 1.5 * dt; run.camYawT = run.camYaw; }
     cl.ang = run.camYaw + Math.PI;
     run.x = c.x; run.z = c.z; run.y = c.top;
-    if (s.y > 0.6) startMantle(true);
+    if (s.y > 0.7 && s.y > Math.abs(s.x) * 1.5) startMantle(true);
     return;
   }
-  const want = Math.abs(s.y) > 0.2 ? -s.y : 0;
+  // the joystick only does one thing at a time: up or down, or round the trunk (whichever way it is pushed most)
+  const sideways = Math.abs(s.x) > 0.45 && Math.abs(s.x) > Math.abs(s.y) * 1.3;
+  const want = !sideways && Math.abs(s.y) > 0.25 ? -Math.sign(s.y) * Math.min(1, (Math.abs(s.y) - 0.25) / 0.5) : 0;
   const reaching = cl.limbs['h-1'].t < 1 || cl.limbs.h1.t < 1;
-  const tv = want > 0 ? want * CLIMB_V * (reaching ? 0.8 : 1.15) : want * CLIMB_DOWN;
-  cl.vy += (tv - cl.vy) * Math.min(1, dt * 10);
+  // he pulls up while both hands hold on and slows while one hand reaches: a steady climbing rhythm
+  const tv = want > 0 ? want * CLIMB_V * (reaching ? 0.7 : 1.25) : want * CLIMB_DOWN;
+  cl.vy += (tv - cl.vy) * Math.min(1, dt * 6);
   const maxY = c.top - 1.0;
   cl.y = Math.max(0, Math.min(maxY, cl.y + cl.vy * dt));
   if (cl.y <= 0 && want < 0) { letGo(); return; }
   let side = 0;
-  if (c.kind !== 'ladder' && Math.abs(s.x) > 0.3) { side = s.x; cl.ang += s.x * Math.min(2.2, 1.3 / (c.sr(cl.y + 0.9) + 0.2)) * dt; }   // round the trunk
-  planLimbs(cl, dt, want > 0.2 ? 1 : want < -0.2 ? -1 : 0, side);
+  if (c.kind !== 'ladder' && sideways) { side = Math.sign(s.x); cl.ang += side * Math.min(1.6, 0.9 / (c.sr(cl.y + 0.9) + 0.2)) * dt; }   // round the trunk
+  planLimbs(cl, dt, want > 0.05 ? 1 : want < -0.05 ? -1 : 0, side);
   cl.ph += dt;
   const rr = c.kind === 'ladder' ? 0.3 : c.sr(cl.y + 0.9) + 0.17;
   cl.rr += (rr - cl.rr) * Math.min(1, dt * 8);
   const dk = Math.exp(-dt * 9); cl.snap.x *= dk; cl.snap.y *= dk; cl.snap.z *= dk;
   run.x = c.x + Math.sin(cl.ang) * cl.rr + cl.snap.x; run.z = c.z + Math.cos(cl.ang) * cl.rr + cl.snap.z; run.y = cl.y + cl.snap.y;
   run.dx = -Math.sin(cl.ang); run.dz = -Math.cos(cl.ang);
-  if (cl.y >= maxY - 0.001 && want > 0.3) startMantle(false);
+  if (cl.y >= maxY - 0.001 && want > 0.2) startMantle(false);
 }
 function leap(s, fx, fz, rx, rz) {
   const cl = run.climb; if (cl.m) return;
@@ -1093,6 +1105,200 @@ function leap(s, fx, fz, rx, rz) {
   let wx = Math.sin(cl.ang), wz = Math.cos(cl.ang);                 // away from the tree (or straight ahead from the top)...
   if (s.m > 0.2) { wx = fx * -s.y + rx * s.x; wz = fz * -s.y + rz * s.x; const l = Math.hypot(wx, wz) || 1; wx /= l; wz /= l; }   // ...or where the joystick points
   run.dx = wx; run.dz = wz; run.v = 14; run.vy = 12; run.jumps = 1; sfx.jump();
+}
+
+/* ---------------------------- zip lines ----------------------------
+   Steel cables strung downhill: from a tower or flat roof, the top of a
+   flagpole, a pole or a tree, down to another one lower down. He earns
+   his zip line handle by collecting coins (it costs ZIP_PRICE), then
+   climbs up to the high end, jumps up to grab the handle and rides it
+   down. At the low end he lands on the roof, grabs the trunk or pole,
+   or stands on top of the pine. The lines are picked fresh from what is
+   around him, so there are always some nearby. */
+const ZIP_PRICE = 150, ZN = 6, BAR = 0.32, HANG = 1.36;
+const ZMAT = {
+  cable: new THREE.MeshStandardMaterial({ color: 0x30343c, metalness: 0.85, roughness: 0.3 }),
+  post: new THREE.MeshStandardMaterial({ color: 0x8a9099, metalness: 0.7, roughness: 0.4 }),
+  handle: new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 }),
+  wheel: new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3 }),
+  flag: new THREE.MeshStandardMaterial({ color: 0xff7a1a, side: THREE.DoubleSide, roughness: 0.6 })
+};
+const UPV = new THREE.Vector3(0, 1, 0);
+function makeZip() {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), ZMAT.cable); cable.castShadow = true; g.add(cable);
+  const posts = [0, 1].map(() => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1, 8).translate(0, 0.5, 0), ZMAT.post); p.castShadow = true; g.add(p); return p; });
+  const pennant = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42).translate(0.35, -0.21, 0), ZMAT.flag); g.add(pennant);
+  // the handle: a yellow pulley on the cable, two straps and an orange bar to hold
+  const trolley = new THREE.Group(); g.add(trolley);
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), ZMAT.wheel); wheel.rotation.z = Math.PI / 2; trolley.add(wheel);
+  [-1, 1].forEach(sd => { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, BAR, 0.03), ZMAT.cable); st.position.set(sd * 0.1, -BAR / 2, 0); st.rotation.z = sd * 0.5; trolley.add(st); });
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 10), ZMAT.handle); bar.rotation.z = Math.PI / 2; bar.position.y = -BAR; bar.castShadow = true; trolley.add(bar);
+  return { g, cable, posts, pennant, trolley, wheel, on: false, ts: 0.6 };
+}
+const zips = Array.from({ length: ZN }, makeZip);
+const posOf = (o) => o.g && o.g.isGroup && o.h ? [o.g.position.x, o.g.position.z] : [o.x, o.z];
+// the spot on a roof toward (tx, tz), a little in from the edge
+function roofPoint(b, tx, tz, inset) {
+  const [lx, lz] = local(b, tx, tz), hw = b.w / 2 - inset, hd = b.d / 2 - inset;
+  const k = Math.min(1, hw / Math.max(1e-3, Math.abs(lx)), hd / Math.max(1e-3, Math.abs(lz)));
+  return world(b, lx * k, lz * k);
+}
+function zipAnchors(px, pz) {
+  const out = [], near = (x, z) => Math.hypot(x - px, z - pz) < 100;
+  poles.forEach(pl => { if (near(pl.x, pl.z)) out.push({ kind: pl.kind === 'flag' ? 'flagpole' : 'pole', obj: pl, x: pl.x, z: pl.z, top: pl.top }); });
+  trees.forEach(t => { if (near(t.x, t.z)) out.push({ kind: t.kind, obj: t, x: t.x, z: t.z, top: (t.kind === 'pine' ? 5.1 : 8.6) * t.s }); });
+  buildings.forEach(b => { if (b.kind !== 'house' && near(b.g.position.x, b.g.position.z)) out.push({ kind: b.kind, obj: b, x: b.g.position.x, z: b.g.position.z, top: b.h + 0.12, roof: true }); });
+  return out;
+}
+// where the cable is tied at each end (or null if these two can't be joined)
+function zipEnds(A, B) {
+  let ax = A.x, az = A.z, bx = B.x, bz = B.z;
+  if (A.roof) [ax, az] = roofPoint(A.obj, B.x, B.z, 0.7);
+  if (B.roof) [bx, bz] = roofPoint(B.obj, ax, az, 0.9);
+  const dist = Math.hypot(bx - ax, bz - az);
+  if (dist < 14 || dist > 46) return null;
+  const ay = A.top + (A.roof ? 2.4 : 2.0);                       // a post above the roof or the top of the pole or tree
+  let by, bBase = null;
+  if (B.roof) { by = B.top + 2.4; bBase = B.top; }
+  else if (B.kind === 'pine') { by = B.top + 2.0; bBase = B.top; }
+  else { by = Math.min(B.top - 0.3, ay - Math.max(3, dist * 0.16)); if (by < 3.4) return null; }   // tied partway up a trunk or pole
+  const drop = ay - by;
+  if (drop < 3 || drop > dist * 0.5) return null;
+  return { a: new THREE.Vector3(ax, ay, az), b: new THREE.Vector3(bx, by, bz), aBase: A.top, bBase, dist };
+}
+// nothing in the way of him hanging under the cable all the way down
+function zipClear(e, A, B) {
+  const n = Math.ceil(e.dist / 1.5);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = e.a.x + (e.b.x - e.a.x) * t, z = e.a.z + (e.b.z - e.a.z) * t, cy = e.a.y + (e.b.y - e.a.y) * t, feet = cy - BAR - HANG;
+    const nearEnd = Math.min(t * e.dist, (1 - t) * e.dist) < 1.6;
+    if (!nearEnd && groundAt(x, z, 99) > feet - 0.3) return false;
+    if (feet < 0.8) return false;
+    for (const tr of trees) {
+      if (tr === A.obj || tr === B.obj) continue;
+      const r = (tr.kind === 'pine' ? 1.7 : 1.3) * tr.s + 0.4, d2 = (tr.x - x) ** 2 + (tr.z - z) ** 2;
+      if (d2 < r * r && feet < (tr.kind === 'pine' ? 5.3 : 9.1) * tr.s) return false;
+    }
+    for (const pl of poles) { if (pl === A.obj || pl === B.obj) continue; if (Math.hypot(pl.x - x, pl.z - z) < 1.4 && feet < pl.top + 0.3) return false; }
+  }
+  return true;
+}
+function setZip(z, A, B, e) {
+  Object.assign(z, { A, B, a: e.a, b: e.b, on: true, ts: 0.6, ax: posOf(A.obj), bx: posOf(B.obj) });
+  const d = e.b.clone().sub(e.a); z.len = d.length(); z.dir = d.divideScalar(z.len);
+  z.h = Math.hypot(z.dir.x, z.dir.z); z.hd = [z.dir.x / z.h, z.dir.z / z.h]; z.yaw = Math.atan2(z.dir.x, z.dir.z);
+  z.cable.position.copy(e.a).add(e.b).multiplyScalar(0.5); z.cable.quaternion.setFromUnitVectors(UPV, z.dir); z.cable.scale.set(1, z.len, 1);
+  const [pa, pb] = z.posts;
+  pa.position.set(e.a.x, e.aBase, e.a.z); pa.scale.set(1, e.a.y - e.aBase + 0.15, 1);
+  pb.visible = e.bBase != null; if (pb.visible) { pb.position.set(e.b.x, e.bBase, e.b.z); pb.scale.set(1, e.b.y - e.bBase + 0.15, 1); }
+  z.pennant.position.set(e.a.x, e.a.y + 0.12, e.a.z); z.pennant.rotation.y = z.yaw + Math.PI / 2;
+  z.trolley.rotation.y = z.yaw;
+  z.g.visible = true;
+  // a few coins to grab on the way down
+  loose.filter(it => it.userData.type === 'coin' && Math.hypot(it.position.x - run.x, it.position.z - run.z) > 70).slice(0, 3).forEach((it, k) => {
+    const t = 0.3 + k * 0.2; it.position.set(e.a.x + (e.b.x - e.a.x) * t, e.a.y + (e.b.y - e.a.y) * t - BAR - 0.9, e.a.z + (e.b.z - e.a.z) * t);
+  });
+}
+function refreshZips(px, pz) {
+  const used = new Set();
+  zips.forEach(z => {
+    if (!z.on) return;
+    const [ax, az] = posOf(z.A.obj), [bx, bz] = posOf(z.B.obj), riding = run.zip && run.zip.z === z;
+    const moved = ax !== z.ax[0] || az !== z.ax[1] || bx !== z.bx[0] || bz !== z.bx[1];
+    if (!riding && (moved || Math.hypot((z.a.x + z.b.x) / 2 - px, (z.a.z + z.b.z) / 2 - pz) > 150)) { z.on = false; z.g.visible = false; return; }
+    used.add(z.A.obj); used.add(z.B.obj);
+  });
+  const free = zips.filter(z => !z.on);
+  if (!free.length) return;
+  const an = zipAnchors(px, pz).filter(a => !used.has(a.obj));
+  const starts = an.filter(a => Math.hypot(a.x - px, a.z - pz) < 90).sort(() => Math.random() - 0.5);
+  // a good mix: roofs first, and no more than 2 lines starting from each kind of thing
+  const cat = (a) => a.roof ? 'roof' : a.kind === 'pine' || a.kind === 'bare' ? 'tree' : a.kind;
+  const count = {}; zips.forEach(z => { if (z.on) count[cat(z.A)] = (count[cat(z.A)] || 0) + 1; });
+  starts.sort((p, q) => (q.roof ? 1 : 0) - (p.roof ? 1 : 0));
+  for (const A of starts) {
+    if (!free.length) break;
+    if (used.has(A.obj) || (count[cat(A)] || 0) >= 2) continue;
+    const ends = an.filter(B => B !== A && !used.has(B.obj)).sort(() => Math.random() - 0.5);
+    for (const B of ends) {
+      const e = zipEnds(A, B);
+      if (!e || !zipClear(e, A, B)) continue;
+      setZip(free.shift(), A, B, e); used.add(A.obj); used.add(B.obj); count[cat(A)] = (count[cat(A)] || 0) + 1;
+      break;
+    }
+  }
+}
+// the zip line whose high end he is at right now (standing on the roof by its post, or on top of its pole or tree)
+function nearZipStart() {
+  for (const z of zips) {
+    if (!z.on) continue;
+    if (z.A.roof) { if (!run.climb && !run.zip && Math.abs(run.y - z.A.top) < 0.4 && Math.hypot(run.x - z.a.x, run.z - z.a.z) < 2.6) return z; }
+    else if (run.climb && run.climb.top && Math.hypot(run.x - z.a.x, run.z - z.a.z) < 0.6) return z;
+  }
+  return null;
+}
+function buyZip() {
+  if (S.zipOwned || S.coins < ZIP_PRICE) return;
+  S.coins -= ZIP_PRICE; S.zipOwned = true; save();
+  sfx.win(); confetti(); toast('🪢 Your own zip line handle!');
+  tip('<i>🪢</i>Tap ZIP to ride the zip line!', 2600);
+}
+function zipStart(z) {
+  if (!S.zipOwned || run.zip) return;
+  run.climb = null;
+  run.zip = { z, s: 0.6, v: 2, t: 0, from: { x: run.x, y: run.y, z: run.z }, sw: 0, swv: 0, bar: [0, 0, 0] };
+  run.vy = 0; run.jumps = 0; run.lookHold = 0; run.pitch = Math.min(run.pitch, 0.2);
+  S.zips = (S.zips || 0) + 1; save(); sfx.zip();
+  if (!run.tips.zip) { run.tips.zip = 1; tip('<i>🪢</i>Wheee! Tap JUMP to let go early.', 2400); }
+}
+function zipLetGo(hop) {
+  const zr = run.zip; if (!zr || zr.t < 0.35) return;
+  const z = zr.z; run.zip = null;
+  run.dx = z.hd[0]; run.dz = z.hd[1]; run.v = zr.v * z.h; run.vy = zr.v * z.dir.y + (hop ? 5 : 0); run.jumps = 1; run.grabCD = 0.6;
+}
+function zipStep(dt) {
+  const zr = run.zip, z = zr.z;
+  zr.t += dt;
+  const grabbing = zr.t < 0.35, left = z.len - zr.s;
+  // speed: gravity down the slope, a little air, and a gentle brake before the end
+  let acc = grabbing ? 0 : 3 + 14 * -z.dir.y - 0.01 * zr.v * zr.v;           // a zippy ride even on a gentle line
+  const v0 = zr.v;
+  zr.v = Math.max(1.5, Math.min(24, zr.v + acc * dt));
+  if (left < 10) zr.v = Math.min(zr.v, 2.5 + left * 1.8);
+  acc = (zr.v - v0) / Math.max(dt, 1e-3);
+  if (!grabbing) zr.s = Math.min(z.len - 0.5, zr.s + zr.v * dt);
+  // he swings under the handle: back as he speeds up, forward as he slows down
+  zr.swv += ((-acc * 0.025 - zr.sw) * 28 - zr.swv * 3.5) * dt; zr.sw = Math.max(-0.5, Math.min(0.5, zr.sw + zr.swv * dt));
+  z.ts = zr.s;
+  const hx = z.a.x + z.dir.x * zr.s, hy = z.a.y + z.dir.y * zr.s - BAR, hz = z.a.z + z.dir.z * zr.s;
+  zr.bar = [hx, hy, hz];
+  const bx = hx + z.hd[0] * Math.sin(zr.sw) * HANG, by = hy - Math.cos(zr.sw) * HANG, bz = hz + z.hd[1] * Math.sin(zr.sw) * HANG;
+  if (grabbing) {
+    // a little jump up to catch hold of the bar
+    const k = zr.t / 0.35, e = k * k * (3 - 2 * k), f = zr.from;
+    run.x = f.x + (bx - f.x) * e; run.y = f.y + (by - f.y) * e + Math.sin(Math.PI * k) * 0.25; run.z = f.z + (bz - f.z) * e;
+  } else { run.x = bx; run.y = by; run.z = bz; }
+  run.dx = z.hd[0]; run.dz = z.hd[1]; run.v = zr.v; run.vy = 0; run.gh = 0;
+  if (zr.s >= z.len - 0.5 - 1e-6) zipArrive();
+}
+function zipArrive() {
+  const zr = run.zip, z = zr.z, B = z.B; run.zip = null;
+  run.vy = 0; run.v = 0; S.zipRides = (S.zipRides || 0) + 1;
+  if (B.roof) { run.v = 2; return; }                                   // drops onto the roof
+  const c = climbables().find(c => c.kind === B.kind && Math.abs(c.x - B.x) < 0.01 && Math.abs(c.z - B.z) < 0.01);
+  if (!c) return;
+  if (B.kind === 'pine') { startClimb(c); const cl = run.climb; if (cl) { cl.top = true; cl.ang = run.camYaw + Math.PI; run.x = c.x; run.z = c.z; run.y = c.top; } return; }
+  startClimb(c);                                                        // grabs the pole or trunk
+}
+function zipFrame(dt) {
+  zips.forEach(z => {
+    if (!z.on) return;
+    const ridden = run.zip && run.zip.z === z;
+    if (!ridden && z.ts > 0.6) z.ts = Math.max(0.6, z.ts - dt * 6);   // the handle rolls back up to the top
+    z.trolley.position.set(z.a.x + z.dir.x * z.ts, z.a.y + z.dir.y * z.ts, z.a.z + z.dir.z * z.ts);
+    z.wheel.rotation.x += (ridden ? run.zip.v : 4) * dt * 3;
+  });
 }
 
 /* Two-bone reach (inverse kinematics): turn the upper arm (or thigh) and
@@ -1124,7 +1330,7 @@ const TIERS = [
   [150, '🏎️', 'Race car'], [400, '✈️', 'Jet plane'], [767, '💥', 'SONIC BOOM'], [4000, '🚀', 'Rocket'], [60000, '☄️', 'Meteor'], [670616629, '⚡', 'FASTER THAN LIGHT']
 ];
 const MAP = [[1.5, 1.5], [4, 4], [8, 10], [12, 20], [16, 35], [20, 62], [25, 155], [30, 410], [34, 770], [38, 4100], [43, 61000], [48, 670616629]];
-const V_MAX = 48, WHEEL_V = 12, START_V = 18;
+const V_MAX = 48, WHEEL_V = 12, START_V = 7;
 function mphOf(v) {
   if (v <= MAP[0][0]) return v;
   for (let i = 1; i < MAP.length; i++) {
@@ -1186,20 +1392,22 @@ const sfx = {
   hug: () => { tone(0.4, 300, 120, 0.25, 'sine'); tone(0.4, 800, 200, 0.2, 'noise'); },
   boom: () => { tone(1.2, 70, 28, 0.6, 'sine'); tone(0.9, 300, 60, 0.5, 'noise'); },
   bump: () => tone(0.12, 200, 120, 0.2, 'sine'),
-  grab: () => { tone(0.08, 300, 200, 0.2, 'sine'); tone(0.06, 1200, 700, 0.1, 'noise'); }
+  grab: () => { tone(0.08, 300, 200, 0.2, 'sine'); tone(0.06, 1200, 700, 0.1, 'noise'); },
+  zip: () => { tone(0.12, 500, 900, 0.15, 'triangle'); tone(1.4, 900, 2600, 0.12, 'noise', 0.1); }
 };
 
 /* ---------------------------- the run ---------------------------- */
-const run = { state: 'title', climb: null, tops: {}, tips: {}, jumps: 0, gh: 0, x: 0, z: 0, y: 0, vy: 0, v: 0, dx: 0, dz: -1, heading: Math.PI, prevHeading: Math.PI, bank: 0, spin: 0, spins: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 0, camYaw: 0, camYawT: 0, pitch: 0, lookHold: 0, view: 0, bumped: 0, breathe: 0 };
+const run = { state: 'title', climb: null, zip: null, tops: {}, tips: {}, jumps: 0, gh: 0, x: 0, z: 0, y: 0, vy: 0, v: 0, dx: 0, dz: -1, heading: Math.PI, prevHeading: Math.PI, bank: 0, spin: 0, spins: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 0, camYaw: 0, camYawT: 0, pitch: 0, lookHold: 0, view: 0, bumped: 0, breathe: 0 };
 const input = { x: 0, y: 0, keys: {} };
 function startRun() {
   audio();
-  Object.assign(run, { state: 'run', y: 0, vy: 0, v: 0, spin: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 1.4, climb: null, tops: {}, jumps: 0 });
+  Object.assign(run, { state: 'run', y: 0, vy: 0, v: 0, spin: 0, phase: 0, top: 0, tier: 0, dist: 0, intro: 1.4, climb: null, zip: null, tops: {}, jumps: 0 });
   $('title').classList.add('hide');
   ['hud', 'pad', 'acts'].forEach(id => $(id).classList.remove('hide'));
   S.runs++; save();
   scatterLoose(run.x, run.z);
   buildings.forEach(roofTreasure);
+  refreshZips(run.x, run.z);
   startMission(S.mission);
   tip('<i>🕹️</i>Drag on the left side to run!', 3400);
 }
@@ -1208,6 +1416,7 @@ let jumpReq = false;
 function jump() { if (run.state === 'run') jumpReq = true; }
 function doJump(s, fx, fz, rx, rz) {
   jumpReq = false;
+  if (run.zip) { zipLetGo(true); return; }
   if (run.climb) { leap(s, fx, fz, rx, rz); return; }
   const onGround = run.y <= run.gh + 0.05;
   if (onGround) { run.vy = 9.6 + Math.min(9, run.v * 0.32); run.jumps = 1; sfx.jump(); }
@@ -1268,7 +1477,7 @@ canvas.addEventListener('pointermove', (e) => {
   const nx = gest.x - gest.x0, ny = gest.y - gest.y0, net = Math.hypot(nx, ny);
   // a slow or sideways drag (or a drag down) looks around instead: it turns the camera
   if (!gest.fired && Math.abs(gest.turn) < 0.45 && net / gest.len > 0.9 &&
-      ((Math.abs(nx) > 40 && Math.abs(nx) > Math.abs(ny) * 1.2) || (ny > 34 && ny > Math.abs(nx)) || (performance.now() - gest.t0 > 320 && net > 24 && ny > -60))) {
+      ((Math.abs(nx) > 40 && Math.abs(nx) > Math.abs(ny) * 1.2) || (ny > 34 && ny > Math.abs(nx)) || (performance.now() - gest.t0 > 320 && net > 24 && ny > -15))) {
     gest.look = true; look(nx, ny); return;
   }
   if (!gest.fired && ny < -55 && Math.abs(ny) > Math.abs(nx) && Math.abs(gest.turn) < 0.35 && net / gest.len > 0.92) { gest.fired = true; jump(); }
@@ -1296,7 +1505,13 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { delete input.keys[e.key]; });
 const press = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); fn(); });
 press('bJump', jump); press('bSpin', spin); press('bView', turnView);
-press('bClimb', () => { if (run.climb) letGo(); else startClimb(nearClimbable()); });
+press('bClimb', () => { if (run.zip) zipLetGo(false); else if (run.climb) letGo(); else startClimb(nearClimbable()); });
+press('bZip', () => {
+  const z = nearZipStart(); if (!z) return;
+  if (S.zipOwned) zipStart(z);
+  else if (S.coins >= ZIP_PRICE) buyZip();
+  else tip('<i>🪙</i>Collect ' + (ZIP_PRICE - S.coins) + ' more coins<br>to buy a zip line handle!', 2800);
+});
 function stick() {
   let x = input.x, y = input.y;
   const k = input.keys;
@@ -1375,9 +1590,22 @@ function hud() {
   const t = TIERS[run.tier]; $('tier').textContent = t[1] + ' ' + t[2];
   $('treasure').textContent = '🪙 ' + S.coins.toLocaleString() + '   💎 ' + (S.gems + S.diamonds);
   $('bolts').textContent = (run.y > 1.5 ? '⬆ ' + Math.round(run.y) + ' m up · ' : Math.floor(run.dist).toLocaleString() + ' m · ') + '🏆 ' + S.missions;
-  const nc = run.climb ? null : nearClimbable(), bc = $('bClimb');
-  bc.classList.toggle('hide', !run.climb && !nc);
-  bc.innerHTML = run.climb ? '<b>✋</b>LET GO' : '<b>🧗</b>CLIMB';
+  const nc = run.climb || run.zip ? null : nearClimbable(), bc = $('bClimb');
+  bc.classList.toggle('hide', !run.climb && !run.zip && !nc);
+  bc.innerHTML = run.climb || run.zip ? '<b>✋</b>LET GO' : '<b>🧗</b>CLIMB';
+  // the zip line button: buy the handle once, then ride
+  const zs = run.zip ? null : nearZipStart(), bz = $('bZip');
+  bz.classList.toggle('hide', !zs);
+  if (zs) {
+    bz.innerHTML = S.zipOwned ? '<b>🪢</b>ZIP!' : S.coins >= ZIP_PRICE ? '<b>🛒</b>BUY 🪙' + ZIP_PRICE : '<b>🔒</b>🪙' + S.coins + '/' + ZIP_PRICE;
+    bz.classList.toggle('locked', !S.zipOwned && S.coins < ZIP_PRICE);
+    if (!run.tips.zipHere) { run.tips.zipHere = 1; tip(S.zipOwned ? '<i>🪢</i>Tap ZIP to ride the zip line!' : S.coins >= ZIP_PRICE ? '<i>🛒</i>You have enough coins!<br>Buy a zip line handle.' : '<i>🔒</i>A zip line! Collect ' + ZIP_PRICE + ' coins<br>to buy a handle for it.', 3000); }
+  }
+  if (!run.tips.zipSeen && zips.some(z => z.on && Math.hypot(z.a.x - run.x, z.a.z - run.z) < 30)) {
+    run.tips.zipSeen = 1;
+    tip(S.zipOwned ? '<i>🪢</i>A zip line! Climb up to the high end to ride it.' : '<i>🪢</i>A zip line! Collect ' + ZIP_PRICE + ' coins<br>to buy a handle and ride it.', 3200);
+  }
+  if (!S.zipOwned && S.coins >= ZIP_PRICE && !run.tips.canBuy) { run.tips.canBuy = 1; tip('<i>🪙</i>' + ZIP_PRICE + ' coins! Climb to the top of a zip line<br>to buy your handle.', 3400); }
   if (nc && !run.tips.climb) { run.tips.climb = 1; tip('<i>🧗</i>Tap CLIMB to climb ' + (nc.kind === 'ladder' ? 'the ladder' : nc.kind === 'flagpole' || nc.kind === 'pole' ? 'the pole' : 'the tree') + '!', 2600); }
   // the arrow points to the mission (relative to the way the camera looks)
   const tgt = nearestMissionTarget(), cp = $('compass');
@@ -1462,7 +1690,7 @@ function orient(bone, parent, x, y, z) {
 }
 function pose(dt) {
   const { P, B, arms, legs } = R, v = run.v, st = run.state, k = Math.min(1, dt * 14);
-  const air = run.y > run.gh + 0.05 && !run.climb, wheel = st === 'run' && v > WHEEL_V && !air && !run.climb;
+  const air = run.y > run.gh + 0.05 && !run.climb && !run.zip, wheel = st === 'run' && v > WHEEL_V && !air && !run.climb && !run.zip;
   const ph = run.phase, sp = Math.sin(ph);
   run.breathe += dt * 1.6;
   // banking into turns
@@ -1470,9 +1698,26 @@ function pose(dt) {
   run.bank = ease(run.bank, Math.max(-0.45, Math.min(0.45, turnRate * 0.06 * Math.min(1, v / 10))), Math.min(1, dt * 6));
   BONES.forEach((bn, i) => prevQ[i].copy(bn.quaternion));
   [-1, 1].forEach(sd => arms[sd].sh.rotation.set(0, 0, 0));
-  const mode = run.climb ? (run.climb.top ? 'top' : 'climb') : st === 'title' || (v < 0.4 && !air) ? 'stand' : air ? 'air' : wheel ? 'wheel' : 'run';
+  const mode = run.zip ? 'zip' : run.climb ? (run.climb.top ? 'top' : 'climb') : st === 'title' || (v < 0.4 && !air) ? 'stand' : air ? 'air' : wheel ? 'wheel' : 'run';
   if (mode !== poseMode) { poseMode = mode; blendT = 0.3; }
-  if (run.climb && run.climb.top) {
+  if (run.zip) {
+    // hanging from the zip line handle: both hands on the bar, legs swinging out in front as he speeds up
+    const zr = run.zip, z = zr.z, sw = zr.sw, kick = Math.min(0.7, zr.v * 0.035);
+    B.hips.position.y = ease(B.hips.position.y, 0.62, k);
+    B.hips.rotation.set(-sw * 0.5, 0, 0); B.spine.rotation.set(0.08, 0, 0); B.chest.rotation.set(0.05, 0, 0);
+    B.neck.rotation.set(-0.15, 0, 0); B.head.rotation.set(-0.05, 0, 0);
+    P.updateMatrixWorld(true);
+    [-1, 1].forEach(sd => {
+      const a = arms[sd], l = legs[sd];
+      _tgt.set(zr.bar[0] - z.hd[1] * sd * 0.16, zr.bar[1] + 0.02, zr.bar[2] + z.hd[0] * sd * 0.16);
+      a.sh.rotation.set(-0.1, 0, sd * 0.22); a.sh.updateMatrixWorld(true);
+      _pole.set(sd, -0.3, 0.5).applyQuaternion(P.quaternion);
+      ik(a.ua, a.fa, _tgt, 0.2155, 0.205, _pole, false);
+      orient(a.hand, a.fa, Math.PI, 0, 0);
+      const wig = Math.sin(run.breathe * 5 + sd) * 0.12;
+      l.th.rotation.set(0.25 + kick + sw * 0.6 + wig, 0, sd * 0.08); l.shin.rotation.set(-0.35 - kick * 0.4 - wig, 0, 0); l.foot.rotation.set(0.3, 0, 0);
+    });
+  } else if (run.climb && run.climb.top) {
     // standing on the very top: arms out, wobbling a little to keep his balance, looking all around
     const w = Math.sin(run.breathe * 3) * 0.05;
     B.hips.position.y = ease(B.hips.position.y, 0.66, k); B.hips.rotation.set(0, 0, w);
@@ -1584,7 +1829,7 @@ function fit() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, f
 addEventListener('resize', fit); fit();
 
 const camOff = new THREE.Vector3(0.35, 1.45, 2.1), lookOff = new THREE.Vector3(0, 1.22, 0);
-let last = performance.now(), hudT = 0;
+let last = performance.now(), hudT = 0, zipT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
@@ -1592,9 +1837,13 @@ function frame(now) {
   if (run.lookHold > 0) run.lookHold -= dt;
   // while he climbs, the camera swings round behind him (unless someone is looking around)
   if (st === 'run' && run.climb && !run.climb.top && !(run.lookHold > 0)) run.camYawT = run.camYaw + angDiff(run.climb.ang, run.camYaw);
+  // on a zip line it looks the way he is going
+  if (st === 'run' && run.zip && !(run.lookHold > 0)) run.camYawT = run.camYaw + angDiff(Math.atan2(-run.zip.z.hd[0], -run.zip.z.hd[1]), run.camYaw);
+  zipT -= dt; if (zipT < 0) { zipT = 1.2; refreshZips(run.x, run.z); }
+  zipFrame(dt);
   // once he runs off again, the view tilts back to normal
   if (st === 'run' && !run.climb && run.v > 3 && !(run.lookHold > 0)) run.pitch += (0 - run.pitch) * Math.min(1, dt * 1.5);
-  run.camYaw += angDiff(run.camYawT, run.camYaw) * Math.min(1, dt * 4);
+  run.camYaw += angDiff(run.camYawT, run.camYaw) * Math.min(1, dt * (run.climb && !run.climb.top ? 2.2 : 4));
   const cy = run.camYaw;
   const fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy);
 
@@ -1603,7 +1852,8 @@ function frame(now) {
     const s = stick();
     if (jumpReq) doJump(s, fx, fz, rx, rz);
     if (run.grabCD > 0) run.grabCD -= dt;
-    if (run.climb) { climbStep(dt, s); run.gh = 0; }
+    if (run.zip) zipStep(dt);
+    else if (run.climb) { climbStep(dt, s); run.gh = 0; }
     else {
     if (s.m > 0.18 && run.intro < 0.6) {
       let wx = fx * -s.y + rx * s.x, wz = fz * -s.y + rz * s.x; const wl = Math.hypot(wx, wz) || 1; wx /= wl; wz /= wl;
@@ -1614,11 +1864,11 @@ function frame(now) {
       const cur = Math.atan2(run.dx, run.dz), tgt = Math.atan2(wx, wz);
       const na = cur + angDiff(tgt, cur) * Math.min(1, dt * (run.v > 30 ? 6 : 9));
       run.dx = Math.sin(na); run.dz = Math.cos(na);
-      // super speed from the first step, then faster and faster the longer he keeps going
-      const cap = V_MAX * Math.min(1, 0.3 + s.m);
-      if (run.v < START_V) run.v = Math.min(START_V, run.v + 70 * dt);
-      else if (run.v < cap) run.v = Math.min(cap, run.v + (0.4 + run.v * 0.022) * dt * (0.5 + 0.5 * s.m));
-      else run.v += (cap - run.v) * dt;
+      // he starts at an easy run he can steer (a small push just jogs), then gets faster and faster the longer he keeps going
+      const cap = s.m < 0.65 ? 3 + 7 * s.m : V_MAX, first = Math.min(START_V, cap);
+      if (run.v < first) run.v = Math.min(first, run.v + 18 * dt);
+      else if (run.v < cap) run.v = Math.min(cap, run.v + (run.v < 16 ? 1.5 : 0.35 + run.v * 0.02) * dt);
+      else run.v += (cap - run.v) * dt * 2;
     } else {
       run.v *= Math.exp(-3 * dt);
       if (run.v < 0.25) run.v = 0;
@@ -1640,7 +1890,7 @@ function frame(now) {
       run.vy -= 30 * dt; run.y += run.vy * dt;
       if (run.y <= run.gh) { if (run.vy < -4) { sfx.land(); kick(run.x, run.gh + 0.05, run.z, 10, 0, 2); } run.y = run.gh; run.vy = 0; run.jumps = 0; if (run.gh > 2 && !run.tops.roof) { run.tops.roof = 1; toast('🏠 On the roof!'); } }
       // jumping at a tree or a pole grabs it
-      else if (run.vy < 6 && !(run.grabCD > 0)) { const c = nearClimbable(); if (c && Math.hypot(run.x - c.x, run.z - c.z) - c.r(run.y + 0.8) < 0.35) startClimb(c); }
+      else if (run.vy < 6 && !(run.grabCD > 0)) { const c = nearClimbable(); if (c && Math.hypot(run.x - c.x, run.z - c.z) - c.r(run.y + 0.8) < 0.35 && ((c.x - run.x) * run.dx + (c.z - run.z) * run.dz) > 0) startClimb(c); }
     } else run.y = run.gh;
     }
     if (run.spin > 0) run.spin -= dt;
@@ -1683,7 +1933,7 @@ function frame(now) {
       if (T[2] === 'FASTER THAN LIGHT') flash(0.9);
     }
     run.phase += dt * (run.v > WHEEL_V ? Math.min(42, 14 + run.v * 0.6) : Math.min(5.5, 1.2 + run.v * 0.25) * Math.PI * 2);
-    if (run.v > 0.3 && !run.climb && run.y <= run.gh + 0.01 && Math.random() < dt * (4 + run.v * 0.3)) kick(run.x, run.gh + 0.05, run.z, run.v > 10 ? 4 : 2, 0.5 + run.v * 0.04, 0.8 + run.v * 0.05);
+    if (run.v > 0.3 && !run.climb && !run.zip && run.y <= run.gh + 0.01 && Math.random() < dt * (4 + run.v * 0.3)) kick(run.x, run.gh + 0.05, run.z, run.v > 10 ? 4 : 2, 0.5 + run.v * 0.04, 0.8 + run.v * 0.05);
     recycle(run.x, run.z, run.dx, run.dz);
     if (Math.random() < dt * 0.5) save();
   }
@@ -1795,7 +2045,7 @@ function frame(now) {
   ground.position.set(snap(run.x, 10), 0, snap(run.z, 10));
   sun.position.set(run.x + 12, 22, run.z + 10); sun.target.position.set(run.x, 0, run.z);
 
-  pineView();
+  pineView(dt);
   hudT += dt; if (hudT > 0.08) { hudT = 0; if (st === 'run') hud(); }
   updateBubble();
   drawConfetti(dt);
@@ -1807,5 +2057,6 @@ loadFace();
 scatterAll(0, 0);
 scatterLoose(0, 0);
 buildings.forEach(roofTreasure);
-window.DASH = { ok: true, look, get pose() { return poseMode; }, buildings, poles, climbables, nearClimbable, startClimb, letGo, groundAt, run, S, ms, MISSIONS, input, startRun, startMission, jump, spin, turnView, mphOf, tierOf, TIERS, crop, drawCrop, camera, R, loose, get face() { return !!faceImg; } };
+refreshZips(0, 0);
+window.DASH = { ok: true, scatterAll, look, limbPos, THREE, zips, refreshZips, nearZipStart, zipStart, buyZip, ZIP_PRICE, get pose() { return poseMode; }, buildings, poles, climbables, nearClimbable, startClimb, letGo, groundAt, run, S, ms, MISSIONS, input, startRun, startMission, jump, spin, turnView, mphOf, tierOf, TIERS, crop, drawCrop, camera, R, loose, get face() { return !!faceImg; } };
 requestAnimationFrame((t) => { last = t; frame(t); });
