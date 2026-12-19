@@ -11,8 +11,11 @@ const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_mod
   const res = await page.evaluate(() => {
     const out = [];
     COMET.S.helper = false;      // prove it with the normal (smaller) wake-up rings
-    COMET.LEVELS.forEach((lv, i) => {
-      COMET.startLevel(i); COMET.home();
+    // the 18 levels, then pretend skies made for 8 different days (Today's Sky makes a new one each day)
+    const skies = COMET.LEVELS.map((lv, i) => ({ lv, go: () => COMET.startLevel(i) }));
+    for (let d = 1; d <= 8; d++) { const lv = COMET.readySky('day:2027-01-0' + d, 'Today\'s Sky', 'day ' + d); lv.name = 'Today\'s Sky for 2027-01-0' + d; skies.push({ lv, go: () => COMET.playSky(lv) }); }
+    skies.forEach(({ lv, go }, i) => {
+      go(); COMET.home();
       const bodies = COMET.bodies, need = bodies.filter(b => !b.star && !b.hole);
       const awake = new Set(); let t = 0, shots = 0; const log = [];
       while (awake.size < need.length && shots < 8) {

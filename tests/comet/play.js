@@ -48,6 +48,25 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bHome'); await page.click('#bHelp');
     check('the helper switch turns off (and is saved)', await page.evaluate(() => COMET.S.helper === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).helper === false));
     await page.click('#bHelp');
+    // Today's Sky: the same new sky all day, and waking it lights a star in My Night Sky
+    check('the same day always makes the same sky', await page.evaluate(() => JSON.stringify(COMET.genSky('day:2027-03-04', 'a', 'b')) === JSON.stringify(COMET.genSky('day:2027-03-04', 'a', 'b')) && JSON.stringify(COMET.genSky('day:2027-03-04', 'a', 'b')) !== JSON.stringify(COMET.genSky('day:2027-03-05', 'a', 'b'))));
+    await page.evaluate(() => COMET.home()); await page.click('#bDay');
+    check('📅 Today\'s Sky starts a sky made for today', await until(() => COMET.game.state === 'aim' && COMET.game.li === -2 && COMET.dayL.today === COMET.todayKey(), 15000));
+    for (let k = 0; k < 6; k++) {
+      if (await page.evaluate(() => COMET.game.state === 'won')) break;
+      await until(() => COMET.game.state === 'aim', 30000);
+      await page.evaluate(() => COMET.pipHelp()); await until(() => !!COMET.PIP.help || COMET.game.state !== 'aim', 20000);
+      await page.evaluate(() => COMET.PIP.help && COMET.launch(COMET.PIP.help.vx, COMET.PIP.help.vz));
+      await until(() => COMET.game.state === 'aim' || COMET.game.state === 'won', 30000);
+      await page.waitForTimeout(1200);
+    }
+    check('waking today\'s sky lights the first star in My Night Sky', await until(() => COMET.S.cstars === 1 && !!COMET.S.daily[COMET.todayKey()] && /new star/.test(document.getElementById('winF').textContent), 8000), await page.evaluate(() => JSON.stringify({ st: COMET.game.state, c: COMET.S.cstars, awake: COMET.bodies.filter(b => b.awake).length + '/' + COMET.bodies.length })));
+    await page.click('#bNext');
+    check('🌌 See it! shows the new star in the Big Dipper', await page.evaluate(() => COMET.game.state === 'night' && /1 of 7/.test(document.getElementById('nightSub').textContent)));
+    await page.click('#bNightDone');
+    check('the title says today is done', await page.evaluate(() => /Done today/.test(document.getElementById('dayNote').textContent)));
+    await page.click('#bSurprise');
+    check('🎲 Surprise Sky makes another sky to play any time', await until(() => COMET.game.state === 'aim' && COMET.game.li === -2 && !COMET.dayL.today, 15000));
     // Make a Sky: build your own solar system, then fly through it
     await page.evaluate(() => COMET.home()); await page.click('#bMake');
     check('Make a Sky opens with a star and no worlds yet', await page.evaluate(() => COMET.game.state === 'make' && COMET.bodies.length >= 1 && COMET.bodies[0].star));

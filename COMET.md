@@ -20,7 +20,7 @@ Play it: `comet.html` (in the arcade) or the single-file build
 | `dist/little-comet.html` | the latest build (one file, three.js inside) |
 | `dist/little-comet-build-NN.html` | every build, kept |
 | `tests/comet/play.js` | plays it like a child would, tall and wide screens, plus the build from disk |
-| `tests/comet/solve.js` | proves every level can be finished (searches launches through the real gravity) |
+| `tests/comet/solve.js` | proves every level, and Today's Sky for 8 sample days, can be finished (searches launches through the real gravity) |
 
 ## Build and test
 
@@ -48,10 +48,12 @@ node tests/comet/solve.js            # must say: all levels solvable
 - Little Comet has a face: it blinks, smiles when a world wakes, and says "oh!" when you pull back hard.
 - Pip, a pretend star friend, talks in a bubble at the bottom (opposite the nest). Tap Pip and it searches launches with the game's own gravity, holds the worlds still, and shows a gold path and a gold ring to pull back to. The dotted line turns gold when your pull matches.
 - Pip helps (title switch, on by default): wake-up rings 30% bigger, a longer dotted path, and Pip offers help after one miss instead of two. `solve.js` proves the levels with helper off.
+- Today's Sky (title screen): a pretend sky made from today's date on the device (no internet), the same all day. `genSky` builds it from a seed; `checkSky` proves it can be finished with a greedy search through the real gravity and sets its par (it tries new seeds until one works). The first win of the day lights the next star in My Night Sky. Surprise Sky makes a new one any time (no star).
+- My Night Sky: 31 stars in 5 real constellations, lit one per day in order: the Big Dipper, Cassiopeia, Orion, Cygnus the Swan and the Little Dipper (`CONS`). Lines join lit stars; a finished constellation shows a true fact. `solve.js` also checks skies made for 8 different days.
 - Make a Sky (title screen): pick a kind of world (rocky, ocean, red, giant, ringed, ice, moon) and tap space; it goes into a circular orbit around your star at that distance, and farther worlds go around more slowly (Kepler's third law, `orbitT`). Moons go around the planet you tap next to. Tap the star to switch between a Sun-like star, a red dwarf and a blue star (each with a true fact). Pop takes a world away. Up to 10 worlds, with pretend names. Then ☄️ Fly! plays it like a level (Pip helps there too). Made skies are labeled pretend and never change level stars.
 - Sky Song (title screen, `KEYS` in `comet.js`): every world you wake in the levels becomes a key you can tap. The eight planets go from Neptune (lowest note) to Mercury (highest), like a piano, plus the Moon, Pluto, the two stars and the black hole. Gas giants, ice giants, rocky planets, moons, stars and the black hole each have their own sound. Record a song (up to 30 s), play it back, or let Pip play one. Little Comet zooms to each world as it sings.
 - The Comet Shop (title screen) trades stardust for tails (colors) and sparkles (little shapes left behind). Prices are in `TAILS` and `SPARKS` in `comet.js`.
-- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level, your made sky, helper on or off, whether you met Pip, your recorded Sky Song, the tail and sparkles worn, and what was bought). Never delete or reset it.
+- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level, your made sky, the days you woke Today's Sky, how many Night Sky stars are lit, helper on or off, whether you met Pip, your recorded Sky Song, the tail and sparkles worn, and what was bought). Never delete or reset it.
 
 ## Rules for changes
 
@@ -72,3 +74,4 @@ node tests/comet/solve.js            # must say: all levels solvable
 | 4 | 2026-12-18 | Sky Song: the worlds you wake become an instrument. Tap Neptune for the lowest note and Mercury for the highest, plus the Moon, Pluto, the two stars and the black hole, each with its own sound. Record your own song and play it back, or let Pip play one, while Little Comet zooms to each world as it sings. Winning a level for the first time says which worlds joined your Sky Song. |
 | 5 | 2026-12-18 | Real planets of other stars: a new chapter of 6 levels with true facts, Proxima Centauri (the closest star), TRAPPIST-1 (7 Earth-sized planets), Kepler-16 (a planet with two suns), 51 Pegasi (the first planet found around a Sun-like star), HR 8799 (four giant planets photographed by astronomers) and Kepler-90 (8 planets, like ours). Stars light their planets from the middle. The title groups levels into chapters, Little Comet flies loops behind it, and a tall title can scroll all the way to the top. |
 | 6 | 2026-12-18 | Make a Sky: build your own pretend solar system. Pick rocky, ocean, red, giant, ringed or ice worlds and tap space to put them in orbit, give planets moons, tap the star to make it a Sun-like star, a red dwarf or a blue star, and watch the far worlds go around more slowly, just like real ones. Then fly the comet through it and wake everything up. Your sky is saved. |
+| 7 | 2026-12-18 | Today's Sky, Surprise Sky and My Night Sky. A new pretend sky is made every day (Pip checks it can be finished first), and waking it lights one star in a real constellation: the Big Dipper, Cassiopeia, Orion, Cygnus the Swan and the Little Dipper, 31 stars in all, each finished picture with a true fact. Surprise Sky makes a new sky any time. The title now has six big tiles for all the ways to play. |

@@ -27,7 +27,7 @@ renderer.toneMappingExposure = 1.1;
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.comet.v1';
-const S = Object.assign({ sky: null, stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ daily: {}, cstars: 0, sky: null, stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -237,7 +237,7 @@ function bodyPos(b, t, out) {
   return out.set(c.x + Math.cos(a) * o.R, 0, c.z + Math.sin(a) * o.R);
 }
 function buildLevel(i) {
-  L = typeof i === 'object' ? i : i === MY ? mySkyLevel() : LEVELS[i];
+  L = typeof i === 'object' ? i : i === MY ? mySkyLevel() : i === DAY ? dayL : LEVELS[i];
   while (level.children.length) level.remove(level.children[0]);
   bodies = L.bodies.map((d, k) => {
     const b = Object.assign({}, d, { i: k, awake: !!d.star, wake: d.star ? 1 : 0, g: new THREE.Group() });
@@ -483,13 +483,14 @@ const game = { state: 'title', li: 0, t: 0, shots: 0, dust: 0, p: new THREE.Vect
 let winT = null;
 function startLevel(i) {
   audio(); clearTimeout(winT);
-  game.li = i; if (i !== MY) S.last = i; save();
+  game.li = i; if (i >= 0) S.last = i; save();
+  $('night').classList.add('hide'); nightG.visible = false;
   level.visible = true; $('shop').classList.add('hide'); $('make').classList.add('hide'); orbitG.visible = false;
   buildLevel(i); sunGroup.visible = !L.noSun;
   Object.assign(game, { state: 'aim', t: 0, shots: 0, dust: 0, flyT: 0, aim: null });
   game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
   $('title').classList.add('hide'); $('win').classList.add('hide'); $('hud').classList.remove('hide');
-  $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>' + (i === MY ? 'The sky you made' : 'Level ' + (i + 1) + ' of ' + LEVELS.length) + '</small>';
+  $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>' + (i === MY ? 'The sky you made' : i === DAY ? L.sub : 'Level ' + (i + 1) + ' of ' + LEVELS.length) + '</small>';
   PIP.misses = 0; clearHelp();
   $('pip').classList.remove('hide'); placePip();
   pipSay(!S.metPip ? 'Hi! I am Pip, a pretend star. ' + L.pip + '<small>Tap me any time and I will show you a way.</small>' : L.pip, 7000);
@@ -525,22 +526,26 @@ function win() {
   if (game.state === 'won' || !bodies.every(x => x.awake || x.star || x.hole)) return;
   game.state = 'won'; sfx.win();
   const n = game.shots <= L.par ? 3 : game.shots <= L.par + 1 ? 2 : 1;
-  const prev = game.li === MY ? 3 : S.stars[game.li] || 0; if (n > prev) S.stars[game.li] = n;
+  const prev = game.li < 0 ? 3 : S.stars[game.li] || 0; if (n > prev) S.stars[game.li] = n;
+  let lit = null;
+  if (game.li === DAY && L.today && !S.daily[L.today]) { S.daily[L.today] = n; if (S.cstars < CONS_TOTAL) { lit = consOf(S.cstars); S.cstars++; } }
   const joined = prev ? [] : KEYS.filter(k => k.lv === game.li).map(k => k.name);
   S.dust += game.dust; save();
-  $('winT').textContent = game.li === MY ? 'Your sky is awake!' : game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
+  $('winT').textContent = game.li === DAY ? (L.today ? 'Today\'s sky is awake!' : 'All awake!') : game.li === MY ? 'Your sky is awake!' : game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
   $('winS').textContent = '⭐'.repeat(n) + '☆'.repeat(3 - n);
-  $('winF').innerHTML = '💡 ' + L.fact + (joined.length ? '<br><br>🎵 ' + joined.join(' and ') + (joined.length > 1 ? ' joined' : ' joined') + ' your Sky Song!' : '') + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust. You have ' + S.dust + ' in all for the Comet Shop.' : '');
-  $('bNext').textContent = game.li === MY ? '✏️ Change my sky' : game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
+  $('winF').innerHTML = (lit ? '🌟 A new star lit up in ' + lit.c.name + ' in your Night Sky!<br><br>' : '') + '💡 ' + L.fact + (joined.length ? '<br><br>🎵 ' + joined.join(' and ') + (joined.length > 1 ? ' joined' : ' joined') + ' your Sky Song!' : '') + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust. You have ' + S.dust + ' in all for the Comet Shop.' : '');
+  $('bNext').textContent = game.li === DAY ? (lit ? '🌌 See it!' : L.today ? '🌌 Night Sky' : '🎲 Another!') : game.li === MY ? '✏️ Change my sky' : game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
   const li = game.li; setTimeout(() => { if (game.li === li && game.state === 'won') $('win').classList.remove('hide'); }, 600);
 }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
-function home() { clearTimeout(winT); game.state = 'title'; $('make').classList.add('hide'); orbitG.visible = false; if (game.li === MY) game.li = S.last || 0; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
+function home() { clearTimeout(winT); game.state = 'title'; $('make').classList.add('hide'); $('night').classList.add('hide'); nightG.visible = false; orbitG.visible = false; if (game.li < 0) game.li = S.last || 0; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
 const CHAPTERS = ['☀️ Our Solar System', '✨ Stars and a Black Hole', '🔭 Real Planets of Other Stars'];
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   $('dustAll').textContent = S.dust;
+  const done = !!S.daily[todayKey()]; $('bDay').classList.toggle('done', done); $('dayNote').textContent = done ? '✓ Done today!' : S.cstars < CONS_TOTAL ? 'A new star tonight!' : 'A new sky today!';
+  $('nightNote').textContent = S.cstars + ' of ' + CONS_TOTAL + ' stars lit';
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((lv, i) => {
     const ch = lv.chapter || (i >= 10 ? 1 : 0);
@@ -656,7 +661,7 @@ $('bHome').addEventListener('click', (e) => { e.stopPropagation(); if (game.li =
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
 $('bAgain').addEventListener('click', () => startLevel(game.li));
-$('bNext').addEventListener('click', () => { if (game.li === MY) openMake(); else if (game.li < LEVELS.length - 1) startLevel(game.li + 1); else home(); });
+$('bNext').addEventListener('click', () => { if (game.li === DAY) { if (L.today) openNight(true); else surpriseSky(); } else if (game.li === MY) openMake(); else if (game.li < LEVELS.length - 1) startLevel(game.li + 1); else home(); });
 
 /* ----------------------------- Sky Song: the worlds you wake become an instrument -----------------------------
    Every planet you wake in the levels joins the Sky Song. Big, far-out planets sing low notes and small,
@@ -879,6 +884,150 @@ $('bMake').addEventListener('click', openMake);
 $('bFly').addEventListener('click', flyMySky);
 $('bMakeDone').addEventListener('click', () => { MAKE.t = game.t; game.li = S.last || 0; home(); });
 
+/* ----------------------------- Today's Sky, Surprise Sky and My Night Sky -----------------------------
+   A new pretend sky is made from today's date (on this iPad, no internet), the same all day. Before it is
+   played, Pip checks it can really be finished (by searching launches through the game's own gravity) and
+   sets its par from that. Waking today's sky lights one star in a real constellation in My Night Sky. */
+const DAY = -2;
+let dayL = null;
+const todayKey = (d) => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function seeded(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+const SKY_FACTS = [
+  'Light from the Sun takes about 8 minutes to reach Earth.',
+  'A day on Venus is longer than its whole year!',
+  'Jupiter\'s Great Red Spot is a giant storm that is bigger than Earth.',
+  'Saturn is so light for its size that it would float in water, if you had a big enough bathtub!',
+  'The footprints astronauts left on the Moon can last a very long time, because there is no wind there to blow them away.',
+  'Neptune takes about 165 years to go around the Sun once.',
+  'Mars has the tallest volcano we know of. It is called Olympus Mons.',
+  'The Sun is so big that about a million Earths could fit inside it.',
+  'The Milky Way is our galaxy. It has hundreds of billions of stars.',
+  'Stars twinkle because their light wiggles as it passes through the air around Earth.',
+  'A comet is a ball of ice and dust. When it comes near the Sun, the ice turns into a glowing tail.',
+  'Uranus and Neptune are called ice giants. They are mostly made of icy stuff, like water and ammonia.'
+];
+function genSky(seed, title, sub) {
+  const R = seeded(seed), pick = (a) => a[Math.floor(R() * a.length)];
+  const st = pick(STAR_KINDS), cx = Math.round(R() * 4) - 1, cz = -Math.round(R() * 3) - 1;
+  const bodies = [{ name: st.label, x: cx, z: cz, r: st.r, mu: st.mu, look: 'star', color: st.color, star: true }];
+  const slots = [3.8, 5.4, 7.0, 8.6, 10.2, 11.8].filter(s => s > st.r + 2), n = 3 + Math.floor(R() * 3), used = [];
+  while (used.length < Math.min(n, slots.length)) { const s = pick(slots); if (!used.includes(s)) used.push(s); }
+  used.sort((a, b) => a - b);
+  const kinds = WORLD_KINDS.filter(k => !k.moon), names = PRETEND_NAMES.slice().sort(() => R() - 0.5);
+  used.forEach((Rr, j) => {
+    const k = Rr < 6 ? pick(kinds.filter(x => x.r < 1)) : pick(kinds);
+    const T = orbitT(Rr) * (R() < 0.2 ? -1 : 1);
+    bodies.push({ name: names[j], r: k.r, mu: k.mu, look: k.look, color: k.color, rings: k.rings ? [k.r * 1.35, k.r * 2.1] : undefined, orbit: { around: 0, R: Rr, T, phase: R() * 6.28 } });
+    if (k.r >= 1.2 && R() < 0.5) bodies.push({ name: names[j + 6] || 'Moonlet', r: 0.35, mu: 4, look: 'rock', color: 0xd8d4cc, orbit: { around: bodies.length - 1, R: k.r + 1.2, T: 5, phase: R() * 6.28 } });
+  });
+  const dust = [];
+  while (dust.length < 5) { const x = -12 + R() * 28, z = -11 + R() * 21; if (Math.hypot(x - cx, z - cz) > st.r + 2.5 && Math.hypot(x + 15, z - 10) > 4) dust.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]); }
+  return { name: title, sub, icon: title === 'Surprise Sky' ? '🎲' : '📅', par: 3, sun: [0, 0], start: [-15, 10], noSun: true,
+    fact: pick(SKY_FACTS) + ' (This sky is pretend, made just for you.)', pip: 'A brand new sky! The ' + st.label.toLowerCase() + ' in the middle pulls hard.', bodies, dust };
+}
+// can it really be finished? a greedy search through the real gravity (like tests/comet/solve.js); returns the launches it took, or 0
+function checkSky(lv) {
+  const keep = S.helper; S.helper = false; buildLevel(lv);
+  const need = bodies.filter(b => !b.star && !b.hole), awake = new Set(); let t = 0, shots = 0;
+  while (awake.size < need.length && shots < 6) {
+    let best = null;
+    for (let a = 0; a < 360; a += 5) for (let sp = 5; sp <= 21; sp += 2) {
+      const vx = Math.cos(a * Math.PI / 180) * sp, vz = Math.sin(a * Math.PI / 180) * sp, got = new Set();
+      const pts = simulate(lv.start[0], lv.start[1], vx, vz, t, 12, (b) => { if (!awake.has(b.i)) got.add(b.i); });
+      const score = got.size * 10 - (pts.hit && pts.hit.crash ? 0.5 : 0);
+      if (got.size && (!best || score > best.score)) best = { score, got, dur: pts.length * 14 / 240 };
+    }
+    shots++;
+    if (!best) { t += 2; continue; }
+    best.got.forEach(i => awake.add(i)); t += best.dur + 1.5;
+  }
+  S.helper = keep;
+  return awake.size === need.length ? shots : 0;
+}
+function readySky(seed, title, sub) {
+  for (let k = 0; k < 8; k++) { const lv = genSky(seed + '#' + k, title, sub), shots = checkSky(lv); if (shots && shots <= 4) { lv.par = shots; return lv; } }
+  const lv = genSky(seed + '#easy', title, sub); lv.bodies = lv.bodies.slice(0, 3).map(b => Object.assign({}, b, { orbit: b.orbit && Object.assign({}, b.orbit, { around: 0 }) })); lv.par = Math.max(1, checkSky(lv) || 3); return lv;
+}
+function busy(text, then) { $('busyT').textContent = text; $('busy').classList.remove('hide'); setTimeout(() => { try { then(); } finally { $('busy').classList.add('hide'); } }, 60); }
+function todaySky() {
+  audio(); const key = todayKey();
+  busy('Pip is drawing today\'s sky...', () => { dayL = readySky('day:' + key, 'Today\'s Sky', new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })); dayL.today = key; startLevel(DAY); });
+}
+function surpriseSky() {
+  audio();
+  busy('Pip is drawing a surprise sky...', () => { dayL = readySky('surprise:' + Date.now() + ':' + Math.random(), 'Surprise Sky', 'A brand new sky, just for now'); startLevel(DAY); });
+}
+// real constellations (star positions are drawn by hand, close to how they look in the sky)
+const CONS = [
+  { name: 'the Big Dipper', icon: '🥄', fact: 'The Big Dipper is part of a bigger star picture called the Great Bear. The two stars at the end of its bowl point to the North Star.',
+    stars: [[0, 0], [0.1, 1.2], [1.5, 1.5], [1.6, 0.5], [2.7, 0.3], [3.7, 0.35], [4.8, 0.9]], lines: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]] },
+  { name: 'Cassiopeia', icon: '👑', fact: 'Cassiopeia looks like a W. It is named for a queen in old stories from Greece, and it goes around the North Star all night.',
+    stars: [[0, 0.4], [1, 1.4], [2, 0.6], [3, 1.5], [4, 0]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  { name: 'Orion', icon: '🏹', fact: 'Orion is named for a hunter in old stories from Greece. The three stars in a row are his belt, and Betelgeuse, on his shoulder, is a giant red star.',
+    stars: [[0, 0], [2.2, 0.2], [0.9, 2.2], [1.3, 2.05], [1.7, 1.9], [0.5, 4.1], [2.7, 3.8]], lines: [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]], red: 0 },
+  { name: 'Cygnus the Swan', icon: '🦢', fact: 'Cygnus is the Swan, flying along the Milky Way. Its brightest stars also make a shape called the Northern Cross.',
+    stars: [[0, 0], [1.3, 1.3], [3.0, 3.3], [0, 2.6], [2.5, -0.1]], lines: [[0, 1], [1, 2], [3, 1], [1, 4]] },
+  { name: 'the Little Dipper', icon: '⭐', fact: 'The North Star, Polaris, is at the end of the Little Dipper\'s handle. It stays in almost the same spot in the sky all night.',
+    stars: [[0, 0], [1, 0.3], [1.9, 0.8], [2.6, 1.4], [3.6, 1.7], [3.9, 0.7], [2.9, 0.5]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]], big: 0 }
+];
+const CONS_TOTAL = CONS.reduce((s, c) => s + c.stars.length, 0);
+function consOf(k) { let i = 0; for (const c of CONS) { if (k < i + c.stars.length) return { c, j: k - i, start: i }; i += c.stars.length; } return null; }
+const nightG = new THREE.Group(); nightG.visible = false; scene.add(nightG);
+const NIGHT = { ci: 0, fresh: -1, stars: [] };
+function drawNight() {
+  while (nightG.children.length) nightG.remove(nightG.children[0]);
+  const c = CONS[NIGHT.ci], start = CONS.slice(0, NIGHT.ci).reduce((s, x) => s + x.stars.length, 0);
+  const xs = c.stars.map(p => p[0]), ys = c.stars.map(p => p[1]);
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), tall = camera.aspect < 1;
+  const sc = Math.min((tall ? 22 : 30) / Math.max(w, 0.1), (tall ? 22 : 15) / Math.max(h, 0.1)), mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const pos = c.stars.map(([x, y]) => songPos((x - mx) * sc, -(y - my) * sc + (tall ? 1.5 : 1), new THREE.Vector3()));
+  const litN = clamp(S.cstars - start, 0, c.stars.length);
+  NIGHT.stars = pos.map((p, j) => {
+    const lit = j < litN, g = new THREE.Group(); g.position.copy(p); nightG.add(g);
+    const col = c.red === j ? 0xff9a6a : 0xfff4d0;
+    const core = glow(col, lit ? (c.big === j ? 3.4 : 2.6) : 1.1, lit ? 1 : 0.5); g.add(core);
+    const halo = glow(col, lit ? 7 : 2, lit ? 0.45 : 0.12); g.add(halo);
+    return { g, core, halo, lit, pop: start + j === NIGHT.fresh ? 1.6 : 0, next: !lit && j === litN };
+  });
+  const seg = [];
+  c.lines.forEach(([a, b]) => { if (a < litN && b < litN) seg.push(pos[a], pos[b]); });
+  if (seg.length) nightG.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), new THREE.LineBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.55 })));
+  const done = litN === c.stars.length;
+  $('nightSub').textContent = c.icon + ' ' + c.name[0].toUpperCase() + c.name.slice(1) + ': ' + litN + ' of ' + c.stars.length + ' stars lit' + (done ? ' ✓' : '');
+  $('nightFact').innerHTML = done ? '💡 ' + c.fact : litN ? 'Wake Today\'s Sky each day to light the next star. When every star is lit, you will learn about ' + c.name + '!' : 'Wake Today\'s Sky to light the first star of ' + c.name + '!';
+  const box = $('consChips'); box.innerHTML = '';
+  let at = 0;
+  CONS.forEach((cc, i) => {
+    const n = clamp(S.cstars - at, 0, cc.stars.length); at += cc.stars.length;
+    const b = document.createElement('button'), open = i === 0 || S.cstars >= CONS.slice(0, i).reduce((s, x) => s + x.stars.length, 0);
+    b.className = 'chip' + (i === NIGHT.ci ? ' on' : '') + (open ? '' : ' lock'); b.textContent = (open ? cc.icon : '🔒') + ' ' + (n === cc.stars.length ? '✓' : n + '/' + cc.stars.length);
+    b.addEventListener('click', () => { if (open) { NIGHT.ci = i; NIGHT.fresh = -1; drawNight(); } });
+    box.appendChild(b);
+  });
+  $('bNightDay').classList.toggle('hide', !!S.daily[todayKey()]);
+}
+function openNight(fresh) {
+  audio(); clearTimeout(winT);
+  game.state = 'night'; game.aim = null; level.visible = false; sunGroup.visible = false; nightG.visible = true;
+  ['title', 'win', 'hud', 'pip', 'shop', 'make', 'song'].forEach(id => $(id).classList.add('hide')); $('night').classList.remove('hide');
+  const k = Math.max(0, Math.min(CONS_TOTAL - 1, S.cstars - (fresh ? 1 : 0)));
+  NIGHT.ci = CONS.indexOf((consOf(fresh ? S.cstars - 1 : Math.min(S.cstars, CONS_TOTAL - 1)) || consOf(k)).c); NIGHT.fresh = fresh ? S.cstars - 1 : -1;
+  drawNight();
+  if (fresh) [0, 4, 7, 9].forEach((s, i) => tone(SCALE[s], 1.2, 0.08, 'sine', 0.4 + i * 0.15));
+}
+function nightFrame(dt, now) {
+  for (const s of NIGHT.stars) {
+    s.pop = Math.max(0, s.pop - dt * 0.8);
+    const tw = s.lit ? 1 + 0.08 * Math.sin(now * 0.004 + s.g.position.x) : s.next ? 1 + 0.5 * (0.5 + 0.5 * Math.sin(now * 0.005)) : 1;
+    s.g.scale.setScalar(tw + s.pop * 1.2);
+  }
+}
+$('bDay').addEventListener('click', todaySky);
+$('bSurprise').addEventListener('click', surpriseSky);
+$('bNight').addEventListener('click', () => openNight(false));
+$('bNightDay').addEventListener('click', todaySky);
+$('bNightDone').addEventListener('click', () => home());
+
 /* ----------------------------- aiming: pull back and let go ----------------------------- */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
 function toWorld(cx, cy, out) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, out); }
@@ -917,7 +1066,7 @@ function fitCamera() {
   else { camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist * 0.92 + 1); camera.lookAt(0, 0, 1.2); }
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', () => { fitCamera(); if (game.state === 'song') buildSong(); });
+addEventListener('resize', () => { fitCamera(); if (game.state === 'song') buildSong(); if (game.state === 'night') drawNight(); });
 
 /* ----------------------------- each frame ----------------------------- */
 let last = performance.now();
@@ -925,7 +1074,8 @@ const _a = { x: 0, z: 0 }, _v = new THREE.Vector3(), awayFromSun = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
-  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song' && game.state !== 'make';
+  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song' && game.state !== 'make' && game.state !== 'night';
+  if (game.state === 'night') nightFrame(dt, now);
   if (game.state === 'make') { game.t += dt; for (const b of bodies) { bodyPos(b, game.t, _bp); b.g.position.copy(_bp); if (b.mesh) b.mesh.rotation.y += dt * 0.4; if (b.zzz) b.zzz.forEach(z => z.material.opacity = 0); if (b.wr) b.wr.material.opacity = 0; if (!b.star && !b.hole) { b.mesh.material.color.set(0xffffff); b.mesh.material.emissiveIntensity = 0.18; b.halo.material.opacity = 0.4; b.label.material.opacity = 0.9; if (b.ring) b.ring.material.color.set(0xffffff); } } const mid = bodies[0]; starLight.position.set(mid.g.position.x, 0.5, mid.g.position.z); }
   if (game.state === 'song') songFrame(dt, now);
   if (playing && L) {
@@ -1026,7 +1176,7 @@ function frame(now) {
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
 drawLevels(); wearLook(); level.visible = false; sunGroup.visible = false;
-export const BUILD = { n: 6, date: '2026-12-18', note: 'Make a Sky: build your own pretend solar system, then fly through it.' };
+export const BUILD = { n: 7, date: '2026-12-18', note: 'Today\'s Sky, Surprise Sky, and My Night Sky: a new sky every day lights a star in a real constellation.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, genSky, checkSky, readySky, todaySky, surpriseSky, openNight, todayKey, CONS, CONS_TOTAL, get dayL() { return dayL; }, playSky: (lv) => { dayL = lv; startLevel(DAY); }, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });
