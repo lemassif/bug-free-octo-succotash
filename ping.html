@@ -97,6 +97,11 @@
   .mkRow button { font-size: 17px; padding: 9px 12px; }
   #mkSlots { display: flex; gap: 4px; }
   #mkPlay.go { background: linear-gradient(180deg, #ffe08a, #ffb43a); color: #3a2000; }
+  #showUI { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+  #showTop { display: flex; justify-content: space-between; align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+  #showDone { pointer-events: auto; }
+  #showCap { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 64px); transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; background: rgba(30,16,40,.7); border-radius: 18px; padding: 10px 18px; font-weight: 800; font-size: clamp(16px, 2.6vw, 22px); }
+  .btn.alt.locked { opacity: .5; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 20px; font-weight: 800; background: #050a18; }
   @media (max-width: 560px) { #levels { grid-template-columns: repeat(2, 1fr); } #pingBtn { width: 108px; height: 108px; font-size: 24px; } #listenBtn { width: 72px; height: 72px; font-size: 13px; right: calc(max(18px, env(safe-area-inset-right)) + 18px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 120px); } #listenBtn b { font-size: 24px; } #hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); } #counts .chip { min-width: 60px; font-size: 17px; padding: 6px 9px; } #lvlName { font-size: 15px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #lvlName small { display: none; } #btns { gap: 5px; } #btns button { width: 40px; height: 40px; font-size: 19px; } #songPad { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 210px); padding: 6px 8px 10px; } .pads { gap: 6px; } .pads button { width: 52px; height: 52px; } #say { top: calc(max(10px, env(safe-area-inset-top)) + 62px); font-size: 15px; } }
 </style>
@@ -114,6 +119,11 @@
 <button id="listenBtn" class="hide" aria-label="Listen"><b>👂</b>LISTEN</button>
 <button id="pingBtn" class="hide" aria-label="Ping"><b>🔊</b>PING</button>
 
+<div id="showUI" class="hide">
+  <div id="showTop"><div class="chip" id="showCount">🦇</div><button class="btn alt" id="showDone">✔ Done</button></div>
+  <div id="showCap"></div>
+</div>
+
 <div id="songPad" class="hide">
   <div class="padT">🎵 Copy the door's song!</div>
   <div class="pads"><button id="pad0" aria-label="Pink crystal"></button><button id="pad1" aria-label="Yellow crystal"></button><button id="pad2" aria-label="Blue crystal"></button><button id="pad3" aria-label="Purple crystal"></button><button id="padAgain" aria-label="Sing again">🔁</button></div>
@@ -125,7 +135,7 @@
     <div class="sub">🦇 Dot is a little bat. She sees with sound.<br>Squeak, listen for the echo, and bring the lost pups home.<br><small style="opacity:.75">🎧 Best with headphones!</small></div>
     <div class="row"><button class="btn big" id="bPlay">🔊 PLAY</button></div>
     <div id="levels"></div>
-    <div class="row"><button class="btn alt" id="bAlbum">📖 Album</button><button class="btn alt" id="bMaker">✏️ Make a Cave</button><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
+    <div class="row"><button class="btn alt" id="bAlbum">📖 Album</button><button class="btn alt" id="bMaker">✏️ Make a Cave</button><button class="btn alt" id="bFlight">🌅 Bat Flight</button><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
     <div id="build"></div>
   </div>
 </div>

@@ -18,7 +18,7 @@ import { LEVELS, THEMES, MAT, BATS, WORLDS, reachMap, roomy, blankMade, checkMad
 // sound speed and reach for this level (faster and farther under water)
 let SPEED = SOUND_SPEED, RANGE = PING_RANGE;
 
-export const BUILD = { n: 10, date: '2026-12-19', note: 'Glimmer the glowworm (and Flick the lanternfish) come to help when you are stuck, with a listening tip and a glowing trail.' };
+export const BUILD = { n: 11, date: '2026-12-19', note: 'The Sunset Bat Flight: fly with a giant swirl of bats pouring out of a cave at sunset. Plus smoother play on an iPad.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'); let ctx = cv.getContext('2d');
@@ -680,11 +680,12 @@ const sfx = {
 };
 
 /* ----------------------------- input ----------------------------- */
-cv.addEventListener('pointerdown', (e) => { audio(); if (game.state !== 'play') return; game.steer = { id: e.pointerId, sx: e.clientX, sy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+cv.addEventListener('pointerdown', (e) => { audio(); if (game.state === 'show') { SHOW.aim = { x: e.clientX, y: e.clientY }; SHOW.held = e.pointerId; return; } if (game.state !== 'play') return; game.steer = { id: e.pointerId, sx: e.clientX, sy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
 cv.addEventListener('pointermove', (e) => { if (game.steer && e.pointerId === game.steer.id) { game.steer.sx = e.clientX; game.steer.sy = e.clientY; } });
-const lift = (e) => { if (game.steer && e.pointerId === game.steer.id) game.steer = null; };
+cv.addEventListener('pointermove', (e) => { if (game.state === 'show' && SHOW.held === e.pointerId) SHOW.aim = { x: e.clientX, y: e.clientY }; });
+const lift = (e) => { if (e.pointerId === SHOW.held) SHOW.held = null; if (game.steer && e.pointerId === game.steer.id) game.steer = null; };
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-$('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (game.state === 'play') { ping(); $('pingBtn').classList.add('hit'); setTimeout(() => $('pingBtn').classList.remove('hit'), 120); } });
+$('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (game.state === 'show') { SHOW.rings.push({ x: SHOW.dot.x, y: SHOW.dot.y, t0: SHOW.t }); sfx.squeak(); return; } if (game.state === 'play') { ping(); $('pingBtn').classList.add('hit'); setTimeout(() => $('pingBtn').classList.remove('hit'), 120); } });
 $('listenBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (listen()) { $('listenBtn').classList.add('hit'); setTimeout(() => $('listenBtn').classList.remove('hit'), 120); } });
 [0, 1, 2, 3].forEach(i => $('pad' + i).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); padTap(i); }));
 $('padAgain').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); singDoor(0.2); });
@@ -721,14 +722,104 @@ function showResult() {
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
   if (i < 0) { const lv = game.lv; btn('↻ Again', 'alt', () => startLevel(lv)); btn('✏️ Change it', 'alt', () => openMaker(lv.slot)); btn('🏠 Menu', 'big go', () => home()); }
   else { btn('↻ Again', 'alt', () => startLevel(i));
+  if (LEVELS[i].name === 'Big Bat Home') btn('🌅 Bat Flight', 'alt', () => startShow());
   btn(last ? '🏠 Menu' : 'Next ▶', 'big go', () => last ? home() : startLevel(i + 1)); }
   $('result').classList.remove('hide'); ['pingBtn', 'listenBtn', 'songPad'].forEach(id => $(id).classList.add('hide'));
 }
 function home() {
-  $('maker').classList.add('hide'); game.state = 'title'; game.steer = null; game.auto = null;
+  $('maker').classList.add('hide'); $('showUI').classList.add('hide'); game.state = 'title'; game.steer = null; game.auto = null;
   ['hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'result', 'songPad'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
   loadLevel(0); drawLevels();
 }
+/* ----------------------------- the Sunset Bat Flight -----------------------------
+   A show you can fly in: at sunset, bats pour out of a cave mouth, swirl up in a
+   spiral and stream away to hunt, the way millions of real bats leave Bracken
+   Cave in Texas on summer evenings. Dot (with Mama and the pups) leads the
+   stream wherever your finger goes. Tap PING to squeak. Every caption is true.
+   The bats are drawn from 4 little pictures made once, so hundreds stay smooth on an iPad. */
+const SHOW = { t: 0, bats: [], aim: null, held: null, sprites: null, cap: -1, dot: { x: 0, y: 0, vx: 0, vy: 0, flap: 0, face: 1 }, rings: [], trail: [] };
+const SHOW_CAPS = [
+  'Every summer evening, millions of bats fly out of Bracken Cave in Texas.',
+  'They swirl up in a big spiral, then stream away across the sky to hunt.',
+  'In one night they eat tons of bugs, like moths that eat farm crops.',
+  'Even in a crowd of millions, each bat finds its way with its own squeaks.',
+  'Hold your finger on the sky, and Dot leads the bats there!'
+];
+function batSprites() {
+  if (SHOW.sprites) return SHOW.sprites;
+  SHOW.sprites = [0, 1, 2, 3].map(k => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), w = Math.sin(k / 4 * Math.PI * 2) * 7; g.fillStyle = '#24142e';
+    g.beginPath(); g.moveTo(16, 14); g.quadraticCurveTo(9, 10 - w, 2, 13 - w); g.quadraticCurveTo(7, 15, 9, 19); g.quadraticCurveTo(12, 16, 16, 19); g.quadraticCurveTo(20, 16, 23, 19); g.quadraticCurveTo(25, 15, 30, 13 - w); g.quadraticCurveTo(23, 10 - w, 16, 14); g.fill();
+    g.beginPath(); g.ellipse(16, 16, 3, 4, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(14, 13); g.lineTo(13.5, 10); g.lineTo(15.5, 12.5); g.moveTo(18, 13); g.lineTo(18.5, 10); g.lineTo(16.5, 12.5); g.fill(); return c; });
+  return SHOW.sprites;
+}
+function startShow() {
+  audio(); batSprites();
+  ['title', 'result', 'hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'songPad', 'maker', 'album'].forEach(id => $(id).classList.add('hide'));
+  $('showUI').classList.remove('hide'); $('pingBtn').classList.remove('hide'); $('pingBtn').innerHTML = '<b>🔊</b>PING';
+  game.state = 'show'; SHOW.t = 0; SHOW.cap = -1; SHOW.aim = null; SHOW.rings = []; SHOW.trail = [];
+  const N = W < 600 ? 320 : 520; SHOW.bats = [];
+  for (let k = 0; k < N; k++) SHOW.bats.push({ born: k * 0.022, x: 0, y: 0, vx: 0, vy: 0, a: Math.random() * 6.28, ph: Math.random() * 4, s: 0.55 + Math.random() * 0.6, lane: Math.random() });
+  Object.assign(SHOW.dot, { x: W * 0.3, y: H * 0.5, vx: 0, vy: 0 });
+  if (!S.seen.flight) { S.seen.flight = true; save(); }
+  sfx.win();
+}
+function showStep(dt) {
+  const T = (SHOW.t += dt), mx = W * 0.28, my = H * 0.86, top = H * 0.32, d = SHOW.dot;
+  // Dot flies toward your finger (or drifts in a slow loop over the cave when you let go)
+  const aim = SHOW.aim && SHOW.held != null ? SHOW.aim : { x: W * 0.55 + Math.cos(T * 0.35) * W * 0.25, y: H * 0.3 + Math.sin(T * 0.7) * H * 0.12 };
+  const ax = aim.x - d.x, ay = aim.y - d.y, dl = Math.hypot(ax, ay) || 1, sp = Math.min(420, dl * 3);
+  d.vx += (ax / dl * sp - d.vx) * Math.min(1, dt * 3); d.vy += (ay / dl * sp - d.vy) * Math.min(1, dt * 3); d.x += d.vx * dt; d.y += d.vy * dt;
+  d.x = clamp(d.x, 20, W - 20); d.y = clamp(d.y, 20, H * 0.8); if (Math.abs(d.vx) > 20) d.face = d.vx > 0 ? 1 : -1; d.flap += dt * 14;
+  SHOW.trail.push({ x: d.x, y: d.y }); if (SHOW.trail.length > 60) SHOW.trail.shift();
+  SHOW.bats.forEach(b => {
+    const age = T - b.born; if (age < 0) return;
+    if (!b.out) { b.out = true; b.x = mx + (Math.random() - 0.5) * 30; b.y = my; b.vx = 0; b.vy = -60; b.mode = 0; }
+    b.ph += dt * (9 + b.s * 4);
+    let tx, ty;
+    if (b.mode === 0) { // the spiral: up and around a column over the cave
+      const h = (my - b.y) / (my - top), rad = 30 + h * 110 * (0.6 + b.lane * 0.8); b.a += dt * (2.4 - h); tx = mx + Math.cos(b.a) * rad; ty = b.y - 140;
+      if (b.y < top + b.lane * 40) b.mode = 1;
+    } else { // the stream: follow Dot, each bat a little to the side of the river
+      const tr = SHOW.trail[Math.floor(b.lane * (SHOW.trail.length - 1))] || d; tx = tr.x + Math.cos(b.a + T) * 40 * b.lane; ty = tr.y + Math.sin(b.a * 2 + T) * 30 * b.lane;
+      if (Math.random() < dt * 0.05) { b.out = false; b.born = T + Math.random() * 3; }
+    }
+    const k = Math.min(1, dt * (b.mode ? 1.6 : 3)); b.vx += ((tx - b.x) * 1.6 - b.vx) * k; b.vy += ((ty - b.y) * 1.6 - b.vy) * k;
+    // a squeak ring: bats near its front swerve a little, then carry on
+    SHOW.rings.forEach(r => { const rr = (T - r.t0) * 500, dx = b.x - r.x, dy = b.y - r.y, dd = Math.hypot(dx, dy); if (Math.abs(dd - rr) < 20 && dd > 1) { b.vx += dx / dd * 40; b.vy += dy / dd * 40; } });
+    b.x += b.vx * dt; b.y += b.vy * dt;
+  });
+  SHOW.rings = SHOW.rings.filter(r => T - r.t0 < 1.2);
+  const cap = Math.min(SHOW_CAPS.length - 1, Math.floor(T / 6));
+  if (cap !== SHOW.cap) { SHOW.cap = cap; $('showCap').textContent = SHOW_CAPS[cap]; }
+  const out = SHOW.bats.filter(b => b.out).length, shown = T < 12 ? Math.round(out * Math.pow(10, Math.min(3.5, T / 3))) : 0;
+  $('showCount').textContent = T < 12 ? '🦇 ' + shown.toLocaleString() + ' bats' : '🦇 millions of bats!';
+  if (ac && S.sound && Math.random() < dt * 6) tone(rnd(2600, 4200), rnd(1800, 2600), 0.04, 0.012, 0, rnd(-0.8, 0.8));
+}
+function drawShow() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // the sky after sunset: no sun, just a warm glow along the hills
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1c1840'); g.addColorStop(0.45, '#6a3a78'); g.addColorStop(0.75, '#e0786a'); g.addColorStop(1, '#ffb070');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const T = SHOW.t, mx = W * 0.28, my = H * 0.86;
+  // hills and the cave mouth
+  ctx.fillStyle = '#2a1a30'; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H * 0.82 + Math.sin(x * 0.006 + 1) * H * 0.04 + Math.sin(x * 0.017) * H * 0.015);
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0c0610'; ctx.beginPath(); ctx.ellipse(mx, my + 8, 46, 24, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(mx - 46, my + 8, 92, 30);
+  // the bats
+  const sp = batSprites();
+  SHOW.bats.forEach(b => { if (!b.out) return; const z = 16 * b.s * (b.mode ? 1 : 0.8); ctx.drawImage(sp[Math.floor(b.ph) & 3], b.x - z / 2, b.y - z / 2, z, z); });
+  // squeak rings
+  SHOW.rings.forEach(r => { const rr = (T - r.t0) * 500; ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, 0.6 - (T - r.t0) * 0.5).toFixed(3)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, rr, 0, Math.PI * 2); ctx.stroke(); });
+  // Dot, with Mama and the pups flying close behind
+  const d = SHOW.dot, tr = SHOW.trail;
+  [[20, '#7a5a9a', 30], [32, '#b08ad0', 20], [42, '#b08ad0', 20]].forEach(([k, col, s]) => { const p = tr[Math.max(0, tr.length - 1 - k)]; if (p) drawBat(p.x, p.y, s, d.flap + k, d.face, false, col); });
+  drawBat(d.x, d.y, 40, d.flap, d.face, false, '#8a64b8', { vx: d.vx / 40, vy: d.vy / 40 });
+}
+function endShow() { $('showUI').classList.add('hide'); home(); }
+$('showDone').addEventListener('click', (e) => { e.stopPropagation(); endShow(); });
+$('bFlight').addEventListener('click', () => { if (S.done[LEVELS.findIndex(l => l.name === 'Big Bat Home')]) startShow(); else say('Bring every pup home in Big Bat Home first!', 2500); });
+
 /* ----------------------------- the Cave Maker -----------------------------
    Draw a cave with your finger: Dig makes tunnels, Rock fills them back in,
    then hide pups and moths, paint crystal and moss, and press Play. Before it
@@ -843,6 +934,7 @@ function drawLevels() {
   let next = 0; while (next < LEVELS.length - 1 && (S.done[next] || !unlocked(next))) next++;
   $('bPlay').textContent = S.done[0] ? '🔊 PLAY ' + LEVELS[next].name : '🔊 PLAY';
   $('bPlay').onclick = () => startLevel(next);
+  { const bb = LEVELS.findIndex(l => l.name === 'Big Bat Home'), f = $('bFlight'); f.textContent = S.done[bb] ? '🌅 Bat Flight' : '🔒 Bat Flight'; f.classList.toggle('locked', !S.done[bb]); }
   $('bAlbum').textContent = '📖 Album ' + BATS.filter(b => S.album[b.id]).length + '/' + BATS.length;
 }
 let sayT = null, sayUntil = 0; const sayQ = [];
@@ -854,11 +946,14 @@ $('bHint').addEventListener('click', (e) => { e.stopPropagation(); audio(); hint
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
 
+// an iPad going to sleep or switching apps: hush the sound, and pick up again on return
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { ac.suspend && ac.suspend(); game.steer = null; game.keys = {}; } else if (S.sound) ac.resume && ac.resume(); });
 /* ----------------------------- the loop ----------------------------- */
 let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - lastT) / 1000); lastT = now;
+  if (game.state === 'show') { showStep(dt); drawShow(); return; }
   update(dt);
   $('listenBtn').classList.toggle('wait', game.listenCd > 0);
   if (sayQ.length && performance.now() > sayUntil + 300) { if (game.state === 'play') say(...sayQ.shift()); else sayQ.length = 0; }
@@ -870,7 +965,7 @@ function frame(now) {
 { const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 if (bonuses().length) save();
 loadLevel(0); drawLevels();
-window.PING = { hint, musicStep, MK, openMaker, mkPlay, flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
+window.PING = { SHOW, startShow, endShow, hint, musicStep, MK, openMaker, mkPlay, flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
   path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
   _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
 requestAnimationFrame((t) => { lastT = t; frame(t); });

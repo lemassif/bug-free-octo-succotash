@@ -271,6 +271,18 @@ const FLY = `(async (tx, ty, ms) => {
   ok((await page.$$('#levels .lv.locked')).length === 0, 'all caves open after finishing them');
   ok(await page.evaluate(() => window.PING.S.album.flyingfox === true), 'finishing every cave earns the Flying Fox card');
   ok(await page.evaluate(() => window.PING.S.made[0] && window.PING.S.made[0].pups.length === 2), 'made caves survive a reload');
+  // build 11: the Sunset Bat Flight: open after Big Bat Home; hundreds of bats pour out and follow Dot
+  ok(/🌅/.test(await page.textContent('#bFlight')), 'the Bat Flight is open after Big Bat Home');
+  await page.click('#bFlight'); await page.waitForTimeout(5000);
+  const F = await page.evaluate(() => { const S2 = window.PING.SHOW; return { st: window.PING.game.state, out: S2.bats.filter(b => b.out).length, high: S2.bats.filter(b => b.out && b.y < innerHeight * 0.5).length, cap: document.getElementById('showCap').textContent }; });
+  await page.mouse.move(900, 200); await page.mouse.down(); await page.waitForTimeout(1500); await page.click('#pingBtn'); await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(OUT, '13-bat-flight.png') });
+  const dotAt = await page.evaluate(() => window.PING.SHOW.dot); await page.mouse.up();
+  ok(F.st === 'show' && F.out > 150 && F.high > 20, `bats pour out of the cave and swirl up (${F.out} out, ${F.high} up high)`);
+  ok(/Bracken Cave/.test(F.cap), 'the show tells a true fact');
+  ok(Math.hypot(dotAt.x - 900, dotAt.y - 200) < 80, 'Dot leads the bats where the finger goes');
+  await page.click('#showDone'); await page.waitForTimeout(300);
+  ok(await page.isVisible('#title') && await page.isHidden('#showUI'), 'Done goes back to the title');
   await page.click('#bAlbum'); await page.waitForTimeout(300);
   const NB = await page.evaluate(() => window.PING.BATS.length);
   ok((await page.$$('#albG .acard')).length === NB, 'the Bat Album shows ' + NB + ' cards');

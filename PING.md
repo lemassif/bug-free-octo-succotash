@@ -67,6 +67,12 @@ a lanternfish (real lanternfish make their own light). The helper gives a
 listening tip and lights a short glowing trail toward the nearest lost pup,
 or home to Mama, or to a shut Song Door if that is what is in the way.
 
+Finish Big Bat Home and the **🌅 Bat Flight** opens: at sunset, hundreds of
+bats pour out of a cave mouth, swirl up in a spiral and stream across the
+sky, the way millions of real bats leave Bracken Cave in Texas on summer
+evenings. Hold a finger on the sky and Dot (with Mama and the pups) leads the
+stream there; tap PING to squeak. True captions tell the story.
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -84,8 +90,8 @@ Play it: `ping.html` (in the arcade) or the single-file build
 | `tools/build-ping.js` | makes the playable single-file build |
 | `dist/ping.html` | the latest build (one file, the engine inside) |
 | `dist/ping-build-NN.html` | every build, kept |
-| `tests/ping/engine.mjs` | proves every cave: the same every time, solid edges, Dot can reach every pup and moth, she cannot fly through rock |
-| `tests/ping/play.js` | plays it in a real browser: a squeak lights rock as the ring spreads, Dot is steered along a path to the pup and home, moths, bonks, every cave finished, saves, tall and phone screens, the build from disk |
+| `tests/ping/engine.mjs` | proves every level (caves, forest, sea): the same every time, solid edges, Dot can reach every pup, moth, pool and bat friend, each Song Door really blocks a pup but its front is reachable, a pretend Dot flies to every pup with the wind on, she cannot fly through rock, and the Cave Maker's reach check |
+| `tests/ping/play.js` | plays it in a real browser: a squeak lights rock as the ring spreads, Dot is steered along a path to the pup and home, crystals, pools, LISTEN, the Echo Picture, bat friends and the album, Song Doors, forest moths, the sea, the Cave Maker, drips, roots, wind, music, Glimmer, the Bat Flight, every level finished, saves, tall and phone screens, the build from disk |
 
 ## Build and test
 
@@ -155,6 +161,11 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   bumping) from home to every pup in each windy level with the wind on, to
   prove the wind never stops her. Music (`musicStep`): 4 parts (bass,
   arpeggio, bells, high notes); the share of pups found picks how many play.
+- **The Bat Flight** (`startShow`, `showStep`, `drawShow`): 320 to 520 bats,
+  each drawn from one of 4 tiny pictures made once (fast on an iPad). A bat
+  leaves the cave mouth, spirals up a column, then joins the stream that
+  follows Dot's trail. The sky is an after-sunset glow with no sun drawn.
+  When the iPad sleeps or switches apps, the sound is paused.
 - **The helper** (`hint()`, `helperStep()`, `drawHelper()`): comes when 💡
   is tapped, or after 45 seconds with no pup found. The trail is the first
   21 steps of the engine's `path()` to the nearest lost pup (or home, or the
@@ -213,6 +224,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 11 | 2026-12-19 | The Sunset Bat Flight: after Big Bat Home, fly with hundreds of bats pouring out of a cave at sunset, spiraling up and streaming across the sky where your finger leads (true captions about Bracken Cave); a button for it on the title and on the Big Bat Home result; the sound pauses when the iPad sleeps or switches apps. |
 | 10 | 2026-12-19 | A helper when you are stuck: tap 💡 (or wait 45 seconds) and Glimmer the glowworm (Flick the lanternfish under the sea) comes with a listening tip and a glowing trail toward the nearest lost pup, home, or a shut Song Door; both helpers are original and teach a true fact about animals that make light. |
 | 9 | 2026-12-19 | Gentle challenges and music: water drips that fall and splash (each splash is heard from its side and lights a little rock; a drop on Dot goes plop), tree roots that dangle and swish, moving air (a current in the sea) that gently pushes Dot, proven in the tests by a flight with the wind on; music that grows one part at a time as pups are found. |
 | 8 | 2026-12-19 | The Cave Maker: draw your own cave (Dig, Rock, Pup, Moth, Crystal, Moss, 5 colors, 3 save slots, saved at every change), then press Play so Papa can find the pups; before it plays, any pup or moth Dot cannot reach is shown in red; after a win, "Change it" goes back to the Maker. |
