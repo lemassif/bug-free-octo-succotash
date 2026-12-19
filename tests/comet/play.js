@@ -37,6 +37,10 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bSnd');
     // real planets of other stars
     check('TRAPPIST-1 has 7 sleeping planets around a lit red star', await page.evaluate(() => { COMET.startLevel(13); return COMET.bodies.filter(b => !b.star).length === 7 && COMET.bodies[0].star; }));
+    // far, far away: clouds slow you, a pulsar's beam gives a zoom
+    check('a nebula cloud slows the comet a little', await page.evaluate(() => { COMET.startLevel(18); return COMET.extrasTest(-5, -3, 0, 8, 0) < 8 && COMET.extrasTest(-12, 0, 0, 8, 0) === 8; }));
+    check('a pulsar beam gives the comet a zoom', await page.evaluate(() => { COMET.startLevel(19); return COMET.extrasTest(8, -1, 0, 0, 6) > 6 && COMET.extrasTest(2, 6, 0, 6, 0) === 6; }));
+    check('galaxies can be woken', await page.evaluate(() => { COMET.startLevel(21); return COMET.bodies.filter(b => b.galaxy && !b.awake).length === 5; }));
     // Pip, the pretend star friend
     await page.evaluate(() => COMET.startLevel(5));
     check('Pip says hello at the start of a level', await page.evaluate(() => !document.getElementById('pip').classList.contains('hide') && /Jupiter/.test(document.getElementById('pipSay').textContent)));

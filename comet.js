@@ -135,7 +135,41 @@ const LEVELS = [
       { name: 'f', say: 'Kepler-90 f', r: 0.5, mu: 5, look: 'neptune', color: 0x6a9ae0, orbit: { around: 0, R: 8.5, T: 18, phase: 3.1 } },
       { name: 'g', say: 'Kepler-90 g', r: 0.85, mu: 14, look: 'saturn', color: 0xe0c890, orbit: { around: 0, R: 10.4, T: 26, phase: 4.9 } },
       { name: 'h', say: 'Kepler-90 h', r: 0.95, mu: 18, look: 'jupiter', color: 0xd8a878, orbit: { around: 0, R: 12.8, T: 38, phase: 0.9 } }],
-    dust: [[-9, 7], [-7, -9], [14, -8], [15, 6], [2, 12]] }
+    dust: [[-9, 7], [-7, -9], [14, -8], [15, 6], [2, 12]] },
+  // ---- far, far away: a star nursery, a pulsar, the middle of our galaxy, and other galaxies ----
+  { name: 'The Orion Nebula', icon: '🌸', par: 3, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 3,
+    fact: 'The Orion Nebula is a giant cloud of gas and dust where new stars are being born. You can see it as a fuzzy spot in Orion\'s sword, with just your eyes!',
+    clouds: [[-5, -5, 4.5, 0xff6ab0], [10, -6, 4, 0x4ad8d0], [10, 5, 4.2, 0xff8a6a], [-2, 5, 3.6, 0xb07aff]],
+    bodies: [{ name: 'Trapezium', x: 1.6, z: -1.6, r: 0.42, mu: 40, look: 'star', color: 0xcfe0ff, star: true }, { name: ' ', x: 2.8, z: -1.2, r: 0.36, mu: 35, look: 'star', color: 0xdfe8ff, star: true },
+      { name: ' ', x: 1.9, z: -0.2, r: 0.34, mu: 35, look: 'star', color: 0xffffff, star: true }, { name: ' ', x: 3.0, z: -0.5, r: 0.3, mu: 30, look: 'star', color: 0xcfe0ff, star: true },
+      { name: 'Baby Star A', say: 'A baby star', x: -5, z: -5, r: 0.55, mu: 16, look: 'star', color: 0xffb0d0, baby: true },
+      { name: 'Baby Star B', say: 'A baby star', x: 10, z: -6, r: 0.55, mu: 16, look: 'star', color: 0xa0fff0, baby: true },
+      { name: 'Baby Star C', say: 'A baby star', x: 10, z: 5, r: 0.55, mu: 16, look: 'star', color: 0xffd0a0, baby: true },
+      { name: 'Baby Star D', say: 'A baby star', x: -2, z: 5, r: 0.5, mu: 14, look: 'star', color: 0xd8c0ff, baby: true }],
+    dust: [[-10, 1], [4, -8], [5, 8], [14, 0], [-8, 8]] },
+  { name: 'A Pulsar', icon: '🔦', par: 2, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 3, beams: { around: 0, T: 5, len: 17 },
+    fact: 'The very first planets ever found around another star go around a pulsar, a tiny, heavy star that spins very fast. Its beams sweep around like a lighthouse.',
+    bodies: [{ name: 'Pulsar', x: 2, z: -1, r: 0.55, mu: 200, look: 'star', color: 0xbfe8ff, star: true },
+      { name: 'b', say: 'PSR B1257+12 b', r: 0.35, mu: 3, look: 'rock', color: 0xa8a0b0, orbit: { around: 0, R: 4, T: 6, phase: 1 } },
+      { name: 'c', say: 'PSR B1257+12 c', r: 0.55, mu: 7, look: 'rock', color: 0x9aa8c0, orbit: { around: 0, R: 7, T: 12, phase: 3.2 } },
+      { name: 'd', say: 'PSR B1257+12 d', r: 0.55, mu: 7, look: 'ice', color: 0xb0c8e0, orbit: { around: 0, R: 10, T: 18, phase: 5.2 } }],
+    dust: [[-9, 5], [-5, -7], [10, -9], [13, 5], [0, 10]] },
+  { name: 'The Middle of the Milky Way', icon: '🌀', par: 3, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 3,
+    fact: 'In the very middle of our Milky Way galaxy is a giant black hole called Sagittarius A*. A star named S2 zooms around it every 16 years.',
+    bodies: [{ name: 'Sagittarius A*', x: 2, z: -1, r: 1.0, mu: 420, look: 'hole', color: 0x000000, hole: true },
+      { name: 'S29', r: 0.42, mu: 6, look: 'star', color: 0xcfe0ff, baby: true, orbit: { around: 0, R: 3.8, T: 4.5, phase: 0.5 } },
+      { name: 'S2', r: 0.5, mu: 8, look: 'star', color: 0xa8c8ff, baby: true, orbit: { around: 0, R: 5.6, T: 7.5, phase: 2.6 } },
+      { name: 'S1', r: 0.5, mu: 8, look: 'star', color: 0xe0e8ff, baby: true, orbit: { around: 0, R: 8.2, T: -13, phase: 4.4 } },
+      { name: 'S4', r: 0.55, mu: 9, look: 'star', color: 0xfff0d0, baby: true, orbit: { around: 0, R: 11, T: 21, phase: 1.4 } }],
+    dust: [[-9, 6], [-5, -9], [10, -9], [14, 5], [3, 11]] },
+  { name: 'Andromeda and Friends', icon: '🌌', par: 3, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 3,
+    fact: 'The Andromeda Galaxy is the biggest galaxy near ours. In about 4 or 5 billion years, Andromeda and our Milky Way will come together and make one giant galaxy. (Galaxies are really much, much farther apart than this!)',
+    bodies: [{ name: 'Milky Way', say: 'Our Milky Way', x: -3, z: -2, r: 1.5, mu: 150, look: 'galaxy', color: 0xaac8ff, galaxy: true },
+      { name: 'Large Cloud', say: 'The Large Magellanic Cloud', r: 0.6, mu: 8, look: 'galaxy', color: 0xd0e0ff, galaxy: true, irregular: true, orbit: { around: 0, R: 3.8, T: 9, phase: 1 } },
+      { name: 'Small Cloud', say: 'The Small Magellanic Cloud', r: 0.45, mu: 6, look: 'galaxy', color: 0xe0d8ff, galaxy: true, irregular: true, orbit: { around: 0, R: 5.6, T: 15, phase: 3.6 } },
+      { name: 'Andromeda', say: 'The Andromeda Galaxy', x: 10, z: -4, r: 2.0, mu: 200, look: 'galaxy', color: 0xffd8b0, galaxy: true },
+      { name: 'Triangulum', say: 'The Triangulum Galaxy', x: 9, z: 7, r: 1.0, mu: 50, look: 'galaxy', color: 0xb0e0ff, galaxy: true }],
+    dust: [[-9, 6], [-8, -8], [3, -9], [16, 1], [2, 4]] }
 ];
 
 // what Pip (a pretend star friend) says at the start of each level
@@ -157,7 +191,11 @@ const PIP_LINES = [
   'This is a real planet with two suns! The two stars dance in the middle.',
   'This giant planet zooms around its star really fast. Time your launch!',
   'Astronomers took real pictures of these four giant planets!',
-  'Eight planets, just like our solar system! This is the biggest one yet.'
+  'Eight planets, just like our solar system! This is the biggest one yet.',
+  'This is where stars are born! The colored clouds slow you down. Wake the baby stars.',
+  'A pulsar spins super fast. Fly through a beam and it will give you a zoom!',
+  'The middle of our galaxy! Stars zoom around a giant black hole. Do not fall in!',
+  'Whole galaxies! Each one has billions of stars. Wake them all up!'
 ];
 LEVELS.forEach((lv, i) => { lv.pip = PIP_LINES[i]; });
 
@@ -225,10 +263,22 @@ function surface(look, color) {
     }
   });
 }
-const sleepCol = new THREE.Color(0x5c5c72);
+const sleepCol = new THREE.Color(0x5c5c72), babyDim = new THREE.Color(0x4a3a50);
+// a small, cloudy (irregular) galaxy, like the Magellanic Clouds
+const cloudyTex = canvasTex(128, 128, (g) => { for (let k = 0; k < 60; k++) { const x = 64 + (Math.random() - 0.5) * 70, y = 64 + (Math.random() - 0.5) * 50, rr = 6 + Math.random() * 18, rg = g.createRadialGradient(x, y, 0, x, y, rr); rg.addColorStop(0, 'rgba(255,255,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); } for (let k = 0; k < 300; k++) { g.fillStyle = 'rgba(255,255,255,' + Math.random() * 0.8 + ')'; g.fillRect(64 + (Math.random() - 0.5) * 80, 64 + (Math.random() - 0.5) * 56, 1.5, 1.5); } });
+// a spiral galaxy, seen from above: two arms of stars around a bright middle
+const galaxyTex = canvasTex(256, 256, (g) => {
+  const c = 128, rg = g.createRadialGradient(c, c, 0, c, c, 128); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.12, 'rgba(255,250,230,.8)'); rg.addColorStop(0.5, 'rgba(200,210,255,.18)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+  for (let arm = 0; arm < 2; arm++) for (let k = 0; k < 900; k++) {
+    const s = Math.random(), a = arm * Math.PI + s * 3.4 * Math.PI / 2 * 1.6, rr = 10 + s * 108, sp = 4 + s * 14;
+    const x = c + Math.cos(a) * rr + (Math.random() - 0.5) * sp, y = c + Math.sin(a) * rr + (Math.random() - 0.5) * sp;
+    g.fillStyle = 'rgba(255,255,255,' + (0.25 + Math.random() * 0.6) * (1 - s * 0.6) + ')'; g.fillRect(x, y, 1.6, 1.6);
+  }
+});
 
 /* ----------------------------- bodies, comet, dust ----------------------------- */
-let L = null, bodies = [], dusts = [], rocks = [];
+let L = null, bodies = [], dusts = [], rocks = [], beamG = null;
 const level = new THREE.Group(); scene.add(level);
 function bodyPos(b, t, out) {
   if (!b.orbit) return out.set(b.x, 0, b.z);
@@ -249,14 +299,16 @@ function buildLevel(i) {
       disk.geometry.attributes.uv.array.forEach((v, j, arr) => { if (j % 2 === 0) { const vx = disk.geometry.attributes.position.array[(j / 2) * 3], vy = disk.geometry.attributes.position.array[(j / 2) * 3 + 1]; arr[j] = (Math.hypot(vx, vy) - d.r * 1.3) / (d.r * 2.1); } });
       b.g.add(glow(0x9a5aff, d.r * 6, 0.35));
     } else {
-      const mat = d.star ? new THREE.MeshBasicMaterial({ color: d.color }) : new THREE.MeshStandardMaterial({ map: surface(d.look, d.color), roughness: 0.85, metalness: 0, color: sleepCol.clone(), emissive: new THREE.Color(d.color), emissiveIntensity: 0 });
-      b.mesh = new THREE.Mesh(new THREE.SphereGeometry(d.r, 40, 28), mat); b.mesh.rotation.z = 0.3; b.g.add(b.mesh);
+      const mat = d.star ? new THREE.MeshBasicMaterial({ color: d.color }) : d.baby ? new THREE.MeshBasicMaterial({ color: babyDim.clone() }) : d.galaxy ? null : new THREE.MeshStandardMaterial({ map: surface(d.look, d.color), roughness: 0.85, metalness: 0, color: sleepCol.clone(), emissive: new THREE.Color(d.color), emissiveIntensity: 0 });
+      if (d.galaxy) { b.mesh = new THREE.Mesh(new THREE.CircleGeometry(d.r * 1.7, 48), new THREE.MeshBasicMaterial({ map: d.irregular ? cloudyTex : galaxyTex, color: sleepCol.clone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); b.mesh.rotation.x = -Math.PI / 2 + 0.35; }
+      else { b.mesh = new THREE.Mesh(new THREE.SphereGeometry(d.r, 40, 28), mat); b.mesh.rotation.z = 0.3; }
+      b.g.add(b.mesh);
       if (d.rings) {
         const ring = new THREE.Mesh(new THREE.RingGeometry(d.rings[0], d.rings[1], 96), new THREE.MeshStandardMaterial({ map: canvasTex(256, 8, (g, w, h) => { for (let x = 0; x < w; x++) { g.fillStyle = 'rgba(230,210,170,' + (0.3 + 0.6 * Math.abs(Math.sin(x * 0.21) * Math.sin(x * 0.05))) + ')'; g.fillRect(x, 0, 1, h); } }), transparent: true, side: THREE.DoubleSide, color: sleepCol.clone(), roughness: 0.8 }));
         ring.geometry.attributes.uv.array.forEach((v, j, arr) => { if (j % 2 === 0) { const p = ring.geometry.attributes.position.array; const vx = p[(j / 2) * 3], vy = p[(j / 2) * 3 + 1]; arr[j] = (Math.hypot(vx, vy) - d.rings[0]) / (d.rings[1] - d.rings[0]); } });
         ring.rotation.x = -Math.PI / 2 + 0.35; if (d.ringTilt) ring.rotation.y = d.ringTilt; b.g.add(ring); b.ring = ring;
       }
-      b.halo = glow(d.color, d.r * (d.star ? 7 : 4.2), d.star ? 0.8 : 0); b.g.add(b.halo);
+      b.halo = glow(d.color, d.r * (d.star ? 7 : d.baby ? 8 : 4.2), d.star ? 0.8 : 0); b.g.add(b.halo);
       // the wake-up ring: a faint circle showing how close to fly
       if (!d.star) { const wr = new THREE.Mesh(new THREE.RingGeometry(wakeR(b) - 0.06, wakeR(b), 72), new THREE.MeshBasicMaterial({ color: 0x8ff0ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })); wr.rotation.x = -Math.PI / 2; b.g.add(wr); b.wr = wr; }
     }
@@ -277,6 +329,19 @@ function buildLevel(i) {
       const m = new THREE.Mesh(rg, rm); m.position.set(x, 0, z); m.scale.set(r, r * sr(0.7, 1.2), r); m.rotation.set(sr(0, 6), sr(0, 6), 0); level.add(m);
       rocks.push({ x, z, r, m, spin: rnd(-1, 1) });
     }
+  }
+  // the colored gas clouds of a nebula (they slow the comet a little)
+  if (L.clouds) for (const [x, z, R, col] of L.clouds) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(R * 1.25, 40), new THREE.MeshBasicMaterial({ map: glowTex, color: col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, -0.3, z); level.add(m);
+    const e = new THREE.Mesh(new THREE.RingGeometry(R - 0.05, R, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false })); e.rotation.x = -Math.PI / 2; e.position.set(x, -0.2, z); level.add(e);
+  }
+  // a pulsar's two beams, sweeping around like a lighthouse
+  beamG = null;
+  if (L.beams) {
+    beamG = new THREE.Group(); level.add(beamG);
+    const bt = canvasTex(256, 32, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(220,245,255,1)'); gr.addColorStop(1, 'rgba(120,200,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); const v = g.createLinearGradient(0, 0, 0, h); });
+    for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(L.beams.len, 1.0), new THREE.MeshBasicMaterial({ map: bt, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.x = s * L.beams.len / 2; if (s < 0) m.rotation.z = Math.PI; beamG.add(m); }
   }
   // stardust to pick up
   dusts = L.dust.map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 0, z); const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: 0xfff2a0 })); g.add(core); g.add(glow(0xffe070, 1.8, 0.8)); level.add(g); return { x, z, g, core, got: false }; });
@@ -425,17 +490,36 @@ function accel(px, pz, t, out) {
 }
 // what is the comet touching at this moment? ('crash', 'gone', or a list of worlds it is close enough to wake)
 function touch(px, pz, t, flyT) {
-  for (const b of bodies) { bodyPos(b, t, _bp); const d = Math.hypot(_bp.x - px, _bp.z - pz); if (d < b.r * (b.hole ? 1.2 : 0.92) + 0.2) return { crash: b }; }
+  for (const b of bodies) { bodyPos(b, t, _bp); const d = Math.hypot(_bp.x - px, _bp.z - pz); if (d < b.r * (b.hole ? 1.2 : b.galaxy ? 0.45 : 0.92) + 0.2) return { crash: b }; }
   for (const r of rocks) if (Math.hypot(r.x - px, r.z - pz) < r.r + 0.25) return { crash: r };
   if (Math.abs(px) > BOUND * 1.25 || Math.abs(pz) > BOUND || flyT > MAXFLY) return { gone: true };
   return null;
 }
 // fly forward from a launch, for the aiming dots (and for the tests)
+// gas clouds slow the comet down a little; a pulsar's beams give it a zoom (the same in the dotted path and in flight)
+const _bp2 = new THREE.Vector3(), XS = { vx: 0, vz: 0, cool: 0 };
+const beamAngle = (t) => (t / L.beams.T) * Math.PI * 2;
+function extras(px, pz, t, s) {
+  if (L.clouds) for (const c of L.clouds) if ((px - c[0]) ** 2 + (pz - c[1]) ** 2 < c[2] * c[2]) { const k = 1 - 0.9 * STEP; s.vx *= k; s.vz *= k; }
+  if (L.beams) {
+    s.cool -= STEP;
+    if (s.cool <= 0) {
+      bodyPos(bodies[L.beams.around], t, _bp2); const dx = px - _bp2.x, dz = pz - _bp2.z, d = Math.hypot(dx, dz);
+      if (d > 1.3 && d < L.beams.len) {
+        let da = (Math.atan2(dz, dx) - beamAngle(t)) % Math.PI; if (da < 0) da += Math.PI; da = Math.min(da, Math.PI - da);
+        if (da * d < 0.5) { const sp = Math.hypot(s.vx, s.vz) || 1, ns = Math.min(VMAX * 1.15, sp * 1.35 + 1); s.vx *= ns / sp; s.vz *= ns / sp; s.cool = 0.6; return true; }
+      }
+    }
+  }
+  return false;
+}
 function simulate(sx, sz, vx, vz, t0, secs, onWake) {
-  const out = []; let px = sx, pz = sz, t = t0; const a = { x: 0, z: 0 };
+  const out = []; let px = sx, pz = sz, t = t0; const a = { x: 0, z: 0 }, xs = { vx: 0, vz: 0, cool: 0 };
   const n = Math.round(secs / STEP);
   for (let i = 0; i < n; i++) {
-    accel(px, pz, t, a); vx += a.x * STEP; vz += a.z * STEP; px += vx * STEP; pz += vz * STEP; t += STEP;
+    accel(px, pz, t, a); vx += a.x * STEP; vz += a.z * STEP;
+    if (L.clouds || L.beams) { xs.vx = vx; xs.vz = vz; extras(px, pz, t, xs); vx = xs.vx; vz = xs.vz; }
+    px += vx * STEP; pz += vz * STEP; t += STEP;
     if (i % 14 === 0) out.push([px, pz]);
     if (onWake) for (const b of bodies) if (!b.star && !b.hole) { bodyPos(b, t, _bp); if (Math.hypot(_bp.x - px, _bp.z - pz) < wakeR(b)) onWake(b); }
     const hit = touch(px, pz, t, (i + 1) * STEP); if (hit) { out.hit = hit; break; }
@@ -503,7 +587,7 @@ function hud() {
 }
 function launch(vx, vz) {
   if (game.state !== 'aim') return false;
-  game.v.set(vx, 0, vz); game.state = 'fly'; game.flyT = 0; game.acc = 0; game.shots++; game.shotWoke = 0;
+  game.v.set(vx, 0, vz); game.state = 'fly'; game.flyT = 0; game.acc = 0; XS.cool = 0; game.shots++; game.shotWoke = 0;
   sfx.launch(Math.min(8, Math.hypot(vx, vz) / 3)); hud();
   clearHelp(); pipQuiet();
   return true;
@@ -540,7 +624,7 @@ function win() {
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
 function home() { clearTimeout(winT); game.state = 'title'; $('make').classList.add('hide'); $('night').classList.add('hide'); nightG.visible = false; orbitG.visible = false; if (game.li < 0) game.li = S.last || 0; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
-const CHAPTERS = ['☀️ Our Solar System', '✨ Stars and a Black Hole', '🔭 Real Planets of Other Stars'];
+const CHAPTERS = ['☀️ Our Solar System', '✨ Stars and a Black Hole', '🔭 Real Planets of Other Stars', '🌌 Far, Far Away'];
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   $('dustAll').textContent = S.dust;
@@ -1085,7 +1169,9 @@ function frame(now) {
       game.acc += dt;
       while (game.acc >= STEP && game.state === 'fly') {
         game.acc -= STEP;
-        accel(game.p.x, game.p.z, game.t, _a); game.v.x += _a.x * STEP; game.v.z += _a.z * STEP; game.p.x += game.v.x * STEP; game.p.z += game.v.z * STEP; game.flyT += STEP; game.t += STEP;
+        accel(game.p.x, game.p.z, game.t, _a); game.v.x += _a.x * STEP; game.v.z += _a.z * STEP;
+        if (L.clouds || L.beams) { XS.vx = game.v.x; XS.vz = game.v.z; if (extras(game.p.x, game.p.z, game.t, XS)) { tone(600, 0.35, 0.1, 'sawtooth', 0, 1400); toast('Zoom!'); } game.v.x = XS.vx; game.v.z = XS.vz; }
+        game.p.x += game.v.x * STEP; game.p.z += game.v.z * STEP; game.flyT += STEP; game.t += STEP;
         for (const b of bodies) if (!b.awake && !b.star && !b.hole) { bodyPos(b, game.t, _bp); if (Math.hypot(_bp.x - game.p.x, _bp.z - game.p.z) < wakeR(b)) wakeUp(b); }
         for (const d of dusts) if (!d.got && Math.hypot(d.x - game.p.x, d.z - game.p.z) < 0.9) { d.got = true; game.dust++; d.g.visible = false; sfx.dust(); hud(); }
         const hit = touch(game.p.x, game.p.z, game.t, game.flyT);
@@ -1101,13 +1187,16 @@ function frame(now) {
     // the worlds move along their orbits and wake up slowly
     for (const b of bodies) {
       bodyPos(b, game.t, _bp); b.g.position.copy(_bp);
-      if (b.mesh) b.mesh.rotation.y += dt * (b.star ? 0.3 : 0.4);
+      if (b.galaxy) b.mesh.rotation.z += dt * 0.25; else if (b.mesh) b.mesh.rotation.y += dt * (b.star ? 0.3 : 0.4);
       if (camera.aspect < 1) b.label.position.set(-(b.r + 0.95), 0, 0); else b.label.position.set(0, 0, b.r + 0.8);     // the name sits under each world
       if (b.disk) b.disk.rotation.z += dt * 0.9;
       b.wake = clamp(b.wake + (b.awake ? dt / 1.2 : -dt), 0, 1);
       if (!b.star && !b.hole) {
-        const k = b.wake; b.mesh.material.color.copy(sleepCol).lerp(new THREE.Color(0xffffff), k); b.mesh.material.emissiveIntensity = 0.06 + k * 0.12;
-        b.halo.material.opacity = k * 0.55; b.label.material.opacity = 0.45 + k * 0.5;
+        const k = b.wake;
+        if (b.baby) b.mesh.material.color.copy(babyDim).lerp(new THREE.Color(b.color), k);
+        else if (b.galaxy) b.mesh.material.color.copy(sleepCol).lerp(new THREE.Color(b.color), k);
+        else { b.mesh.material.color.copy(sleepCol).lerp(new THREE.Color(0xffffff), k); b.mesh.material.emissiveIntensity = 0.06 + k * 0.12; }
+        b.halo.material.opacity = k * (b.baby ? 0.85 : 0.55); b.label.material.opacity = 0.45 + k * 0.5;
         if (b.ring) b.ring.material.color.copy(sleepCol).lerp(new THREE.Color(0xffffff), k);
         if (b.wr) b.wr.material.opacity = (1 - k) * (0.18 + 0.1 * Math.sin(now * 0.004 + b.i));
         // sleepy z z z floating up from sleeping worlds
@@ -1116,6 +1205,7 @@ function frame(now) {
     }
     { const mid = bodies.find(b => b.star); if (mid) starLight.position.set(mid.g.position.x, 0.5, mid.g.position.z); }
     for (const r of rocks) r.m.rotation.y += dt * r.spin;
+    if (beamG) { bodyPos(bodies[L.beams.around], game.t, _bp); beamG.position.set(_bp.x, 0.1, _bp.z); beamG.rotation.y = -beamAngle(game.t); }
     for (const d of dusts) if (!d.got) { d.core.rotation.y += dt * 2; d.g.position.y = Math.sin(now * 0.003 + d.x) * 0.15; }
     song(dt);
   }
@@ -1176,7 +1266,7 @@ function frame(now) {
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
 drawLevels(); wearLook(); level.visible = false; sunGroup.visible = false;
-export const BUILD = { n: 7, date: '2026-12-18', note: 'Today\'s Sky, Surprise Sky, and My Night Sky: a new sky every day lights a star in a real constellation.' };
+export const BUILD = { n: 8, date: '2026-12-18', note: 'Far, Far Away: a star nursery, a pulsar with zooming beams, the middle of the Milky Way, and whole galaxies.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, genSky, checkSky, readySky, todaySky, surpriseSky, openNight, todayKey, CONS, CONS_TOTAL, get dayL() { return dayL; }, playSky: (lv) => { dayL = lv; startLevel(DAY); }, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, extrasTest: (x, z, t, vx, vz) => { const s = { vx, vz, cool: 0 }; extras(x, z, t, s); return Math.hypot(s.vx, s.vz); }, genSky, checkSky, readySky, todaySky, surpriseSky, openNight, todayKey, CONS, CONS_TOTAL, get dayL() { return dayL; }, playSky: (lv) => { dayL = lv; startLevel(DAY); }, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });
