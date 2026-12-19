@@ -21,8 +21,10 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(OUT, '01-title.png') });
   ok(await page.isVisible('#title'), 'title screen shows');
-  ok((await page.$$('#levels .lv')).length === 10, '10 level buttons');
-  ok((await page.$$('#levels .lv.locked')).length === 9, 'only level 1 is open at the start');
+  const NL = await page.evaluate(() => window.BRIDGE.LEVELS.length);
+  ok((await page.$$('#levels .lv')).length === NL, NL + ' level buttons');
+  ok((await page.$$('#levels .wh')).length >= 2, 'levels are grouped into worlds');
+  ok((await page.$$('#levels .lv.locked')).length === NL - 1, 'only level 1 is open at the start');
   const bn = await page.evaluate(() => window.BRIDGE.BUILD.n);
   ok(new RegExp('Build ' + bn + ' ').test(await page.textContent('#build')), 'build stamp shows build ' + bn);
 
@@ -47,10 +49,10 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(/Engineer's report/.test(rep1) && /Safety factor: (\d|very high)/.test(rep1) && /Bridge weight/.test(rep1) && /Pulled the hardest|Pushed the hardest|bolted at both ends/.test(rep1) && !/1 one|1 beams/.test(rep1), 'the engineer report card shows: ' + rep1.slice(0, 160));
 
   // every level: the idea bridge wins in the real game too (shown at the end of each)
-  for (let i = 1; i < 10; i++) {
+  for (let i = 1; i < NL; i++) {
     await page.evaluate((i) => { window.BRIDGE.startLevel(i); }, i); await page.waitForTimeout(300);
     await page.click('#bIdea'); await page.waitForTimeout(300);
-    if (i === 4 || i === 9) await page.screenshot({ path: path.join(OUT, `04-build-L${i + 1}.png`) });
+    if (i === 4 || i === 9 || i === 10) await page.screenshot({ path: path.join(OUT, `04-build-L${i + 1}.png`) });
     await page.click('#bTest'); await page.waitForTimeout(i === 9 ? 2500 : 0);
     if (i === 9) await page.screenshot({ path: path.join(OUT, '05-testing-L10.png') });
     if (i === 6) {
@@ -71,7 +73,8 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
       await page.click('#bFollow');
     }
     if (i === 7) { ok(await page.evaluate(() => window.BRIDGE.game.xray && window.BRIDGE.S.xray), 'X-ray choice is remembered for the next test'); await page.click('#bXray'); ok(await page.evaluate(() => !window.BRIDGE.game.xray), 'X-ray turns off'); }
-    const s = await waitState(page, ['won', 'fell', 'stuck'], 40000);
+    if (i === 12) { await page.waitForTimeout(3000); await page.screenshot({ path: path.join(OUT, '05c-freight-train.png') }); }
+    const s = await waitState(page, ['won', 'fell', 'stuck', 'bent'], 60000);
     ok(s === 'won', `level ${i + 1} idea bridge wins in the game (${s})`);
   }
   // a weak bridge on level 2 (just road) breaks and falls
@@ -142,10 +145,21 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(await page.evaluate(() => window.BRIDGE.VIEW.zoom < 0.9), 'the mouse wheel zooms in');
   await page.click('#bFit');
 
+  // Rail Valley: a strong but shallow truss bends too much, and the train stops to be safe
+  await page.evaluate(() => { const B = window.BRIDGE; B.startLevel(10); const d = []; for (let i = 0; i < 4; i++) { const a = i * 2.5, b = a + 2.5, c = a + 1.25; d.push([a, 0, b, 0, 'track'], [a, 0, c, 1.5, 'steel'], [c, 1.5, b, 0, 'steel']); if (i < 3) d.push([c, 1.5, c + 2.5, 1.5, 'steel']); } B.setDesign(d); });
+  ok(await page.evaluate(() => window.BRIDGE.game.sim === null && window.BRIDGE.level.train.length === 2), 'All Aboard has a train of two');
+  await page.click('#bTest');
+  const sb = await waitState(page, ['won', 'fell', 'stuck', 'bent'], 40000);
+  ok(sb === 'bent', 'a bendy railroad bridge stops the train (' + sb + ')');
+  await page.waitForSelector('#result:not(.hide)', { timeout: 6000 });
+  ok(/bent too much/.test(await page.textContent('#resT')) && /Track sag/.test(await page.textContent('#report')), 'the card explains the track bent too much, with the sag in cm');
+  await page.screenshot({ path: path.join(OUT, '07e-bent.png') });
+  await page.click('#resB .btn.go');
+
   // saves survive a reload
   await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);
   const saved = await page.evaluate(() => ({ stars: window.BRIDGE.S.stars, d1: (window.BRIDGE.S.designs[1] || []).length }));
-  ok(Object.keys(saved.stars).length === 10 && saved.d1 === 2, 'stars and designs survive a reload ' + JSON.stringify(saved));
+  ok(Object.keys(saved.stars).length === NL && saved.d1 === 2, 'stars and designs survive a reload ' + JSON.stringify(saved));
   ok((await page.$$('#levels .lv.locked')).length === 0, 'all levels open after winning them');
   await page.screenshot({ path: path.join(OUT, '08-title-done.png') });
 
@@ -179,7 +193,7 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   await page.click('#albumList .ab:nth-child(2)'); await page.waitForTimeout(400);
   const op = await page.evaluate(() => ({ sand: !!window.BRIDGE.level.sandbox, gap: window.BRIDGE.level.cfg && window.BRIDGE.level.cfg.gap, n: window.BRIDGE.game.design.length }));
   ok(op.sand && op.gap === 12 && op.n === 26, 'opening a kept bridge brings back its canyon and beams ' + JSON.stringify(op));
-  ok(await page.evaluate(() => (window.BRIDGE.S.stars[3] || 0) === 3 && Object.keys(window.BRIDGE.S.stars).length === 10), 'stars are untouched');
+  ok(await page.evaluate((NL) => (window.BRIDGE.S.stars[3] || 0) === 3 && Object.keys(window.BRIDGE.S.stars).length === NL, NL), 'stars are untouched');
   await page.evaluate(() => window.BRIDGE.home()); await page.click('#bAlbum'); await page.click('#albumList .ab:nth-child(1) .del');
   ok((await page.$$('#albumList .ab')).length === 2, 'one tap on 🗑️ only asks (nothing is lost by accident)');
   await page.click('#albumList .ab:nth-child(1) .del');

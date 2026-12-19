@@ -27,15 +27,21 @@ export const MATERIALS = {
   road:  { name: 'Road',  icon: '🛣️', cost: 100, density: 1.0,  maxLen: 3.0, compliance: 2e-5, tension: 420, compression: 380, road: true },
   wood:  { name: 'Wood',  icon: '🪵', cost: 50,  density: 0.5,  maxLen: 3.5, compliance: 3e-5, tension: 300, compression: 260 },
   steel: { name: 'Steel', icon: '🔩', cost: 120, density: 0.8,  maxLen: 4.0, compliance: 6e-6, tension: 900, compression: 800 },
-  cable: { name: 'Cable', icon: '🪢', cost: 40,  density: 0.15, maxLen: 11.0, compliance: 1e-5, tension: 800, compression: 0, cable: true }
+  cable: { name: 'Cable', icon: '🪢', cost: 40,  density: 0.15, maxLen: 11.0, compliance: 1e-5, tension: 800, compression: 0, cable: true },
+  // railroad track: rails on wooden ties. Trains can only run on track.
+  track: { name: 'Track', icon: '🛤️', cost: 110, density: 1.1, maxLen: 3.0, compliance: 1.6e-5, tension: 520, compression: 480, road: true, rail: true }
 };
 
 export const VEHICLES = {
   car:    { name: 'Little car',    mass: 3,  len: 1.8, r: 0.38, speed: 3.2, color: 0xe8402a },
   truck:  { name: 'Truck',         mass: 6,  len: 2.4, r: 0.44, speed: 3.0, color: 0x2a7ae8 },
   bus:    { name: 'School bus',    mass: 9,  len: 3.2, r: 0.46, speed: 2.8, color: 0xffc21a },
-  mixer:  { name: 'Cement mixer',  mass: 13, len: 3.0, r: 0.5,  speed: 2.6, color: 0xf08a1a }
+  mixer:  { name: 'Cement mixer',  mass: 13, len: 3.0, r: 0.5,  speed: 2.6, color: 0xf08a1a },
+  // a train is a locomotive with wagons hooked on behind (couplers keep them a set distance apart)
+  loco:   { name: 'Train',         mass: 12, len: 3.0, r: 0.4,  speed: 2.2, color: 0x2a9a5a, rail: true, part: true },
+  wagon:  { name: 'Wagon',         mass: 9,  len: 3.0, r: 0.4,  speed: 2.2, color: 0xc8502a, rail: true, part: true }
 };
+export const COUPLER = 0.9;              // meters between one train car and the next
 
 /* Levels. ground: flat land spans [x0, x1] at height 0 (cliff tops); the river is below.
    anchors: bolts you can build from. piers: rock pillars [x, topY] rising from the river.
@@ -84,8 +90,24 @@ export const LEVELS = [
   { name: 'Cement Mixer', icon: '🚛', vehicle: 'mixer', ground: [[-30, 0], [16, 46]], anchors: [[0, 0], [16, 0], [8, -3], [0, -2], [16, -2]], piers: [[8, -3]], mats: ['road', 'wood', 'steel', 'cable'], budget: 11900,
     teach: 'The heaviest one of all. Use everything you have learned!',
     fact: 'The Brooklyn Bridge in New York opened in 1883, and people still walk and drive across it every day.',
-    idea: [...deck(0, 16, 8), ...warren(0, 16, 8, 2, 'steel'), [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel'], [0, -2, 2, 0, 'steel'], [16, -2, 14, 0, 'steel']] }
+    idea: [...deck(0, 16, 8), ...warren(0, 16, 8, 2, 'steel'), [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel'], [0, -2, 2, 0, 'steel'], [16, -2, 14, 0, 'steel']] },
+  /* Rail Valley: trains are heavy, and a railroad bridge must also be stiff. The
+     track may only sag 1/600 of the gap (1.7 cm on a 10 m gap) or the train
+     stops to be safe. Real railroad bridges have limits like this too. */
+  { world: 'rail', unlock: 3, name: 'All Aboard', icon: '🚂', vehicle: 'loco', train: ['loco', 'wagon'], ground: [[-30, 0], [10, 40]], anchors: [[0, 0], [10, 0], [0, -2], [10, -2]], mats: ['track', 'wood', 'steel'], maxSag: 10 / 600, budget: 5400,
+    teach: 'Trains are heavy, and the track must stay almost flat. Build a tall, stiff truss!',
+    fact: 'Railroad bridges must bend much less than road bridges, so the track stays smooth and level for the train wheels.',
+    idea: [...deck(0, 10, 4, 'track'), ...warren(0, 10, 4, 2, 'steel')] },
+  { world: 'rail', name: 'Trestle', icon: '🪵', vehicle: 'loco', train: ['loco', 'wagon', 'wagon'], ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0], [4, -2.5], [8, -2.5]], piers: [[4, -2.5], [8, -2.5]], mats: ['track', 'wood', 'steel'], maxSag: 12 / 600, budget: 3600,
+    teach: 'Two rock piers. Stand the track on wooden legs from pier to pier, like a trestle.',
+    fact: 'A trestle is a bridge held up by lots of short legs. Long ago, wooden trestles carried trains over valleys all across America.',
+    idea: [...deck(0, 12, 6, 'track'), [4, 0, 4, -2.5, 'wood'], [8, 0, 8, -2.5, 'wood'], [2, 0, 4, -2.5, 'wood'], [6, 0, 4, -2.5, 'wood'], [6, 0, 8, -2.5, 'wood'], [10, 0, 8, -2.5, 'wood'], [0, 0, 2, -1.5, 'wood'], [2, -1.5, 4, -2.5, 'wood'], [2, 0, 2, -1.5, 'wood'], [12, 0, 10, -1.5, 'wood'], [10, -1.5, 8, -2.5, 'wood'], [10, 0, 10, -1.5, 'wood']] },
+  { world: 'rail', name: 'Freight Train', icon: '🚃', vehicle: 'loco', train: ['loco', 'wagon', 'wagon', 'wagon'], ground: [[-30, 0], [16, 46]], anchors: [[0, 0], [16, 0], [8, -3], [0, -2], [16, -2]], piers: [[8, -3]], towers: [[-0.5, 6], [16.5, 6]], mats: ['track', 'wood', 'steel', 'cable'], maxSag: 16 / 600, budget: 6100,
+    teach: 'A long freight train! Use the pier, cables from the towers, and steel.',
+    fact: 'Some freight trains are more than 3 kilometers long, with more than 100 cars.',
+    idea: [...deck(0, 16, 8, 'track'), [-0.5, 6, 2, 0, 'cable'], [-0.5, 6, 4, 0, 'cable'], [-0.5, 6, 6, 0, 'cable'], [16.5, 6, 10, 0, 'cable'], [16.5, 6, 12, 0, 'cable'], [16.5, 6, 14, 0, 'cable'], [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel']] }
 ];
+export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' } };
 
 /* My Canyon: a free-build level made from a few choices. The gap is 4 to 20 m,
    and you can add a rock pier in the middle, tall towers, and low bolts on the
@@ -100,7 +122,7 @@ const CANYON_FACTS = [
 ];
 export function makeCanyon(cfg) {
   const c = Object.assign({}, CANYON, cfg || {}), g = Math.max(4, Math.min(20, Math.round(c.gap)));
-  c.gap = g; if (!VEHICLES[c.vehicle]) c.vehicle = 'truck';
+  c.gap = g; if (!VEHICLES[c.vehicle] || (VEHICLES[c.vehicle].part && c.vehicle !== 'loco')) c.vehicle = 'truck';
   const anchors = [[0, 0], [g, 0]];
   if (c.low) anchors.push([0, -2], [g, -2]);
   if (c.pier) anchors.push([g / 2, -2.5]);
@@ -109,6 +131,7 @@ export function makeCanyon(cfg) {
     teach: 'Your own canyon! Tap Canyon to change the gap, add a pier or towers, and pick a vehicle.',
     fact: CANYON_FACTS[(g + (c.pier ? 1 : 0) + (c.towers ? 2 : 0)) % CANYON_FACTS.length] };
   if (c.towers) lv.towers = [[-0.5, 6], [g + 0.5, 6]];
+  if (c.vehicle === 'loco') { lv.train = ['loco', 'wagon', 'wagon']; lv.mats = ['track', 'wood', 'steel', 'cable']; lv.maxSag = g / 600; }
   return lv;
 }
 
@@ -136,12 +159,14 @@ export function makeSim(lv, design) {
   nodes.forEach(n => { n.w = n.fixed || n.mass <= 0 ? 0 : 1 / n.mass; });
   // the ground: flat tops of the cliffs and the island, as segments a wheel can roll on
   const ground = lv.ground.map(([x0, x1]) => ({ x0, y0: 0, x1, y1: 0 }));
-  // the vehicle: rear and front wheels joined by a stiff chassis
-  const V = VEHICLES[lv.vehicle], startX = lv.ground[0][1] - 5;
-  const wheel = (x) => ({ x, y: V.r, px: x, py: V.r, w: 2 / V.mass, contact: 0, spin: 0 });
-  const car = { V, rear: wheel(startX - V.len), front: wheel(startX), done: false };
+  // the vehicles: each is a rear and a front wheel joined by a stiff chassis. A train is several, hooked together.
+  const parts = lv.train || [lv.vehicle], startX = lv.ground[0][1] - 5, cars = [];
+  let x = startX;
+  parts.forEach((k) => { const V = VEHICLES[k]; const wheel = (wx) => ({ x: wx, y: V.r, px: wx, py: V.r, r: V.r, w: 2 / V.mass, contact: 0, spin: 0 }); cars.push({ V, k, rear: wheel(x - V.len), front: wheel(x) }); x -= V.len + COUPLER; });
   const finishX = lv.ground[lv.ground.length - 1][0] + 4;
-  const sim = { lv, nodes, beams, stubs: [], events: [], ground, car, finishX, t: 0, endT: 0, state: 'running', broke: 0, maxStress: 0 };
+  // a railroad must stay almost flat: the joints under the track may only sag this far (meters)
+  const roadNodes = lv.maxSag ? [...new Set(beams.filter(b => b.mat.road).flatMap(b => [b.a, b.b]))].filter(n => !n.fixed) : [];
+  const sim = { lv, nodes, beams, stubs: [], events: [], ground, cars, car: cars[0], wheels: cars.flatMap(c => [c.rear, c.front]), roadNodes, sag: 0, finishX, t: 0, endT: 0, state: 'running', broke: 0, maxStress: 0 };
   sim.step = () => stepSim(sim);
   return sim;
 }
@@ -169,13 +194,13 @@ function stepSim(s) {
   const dt = STEP, dt2 = dt * dt;
   // move: gravity and a touch of air damping
   for (const n of s.nodes) { if (n.w === 0) continue; const vx = (n.x - n.px) * 0.9995, vy = (n.y - n.py) * 0.9995; n.px = n.x; n.py = n.y; n.x += vx; n.y += vy - G * dt2; }
-  const car = s.car, wheels = [car.rear, car.front];
+  const wheels = s.wheels;
   for (const w of wheels) { const vx = (w.x - w.px), vy = (w.y - w.py); w.px = w.x; w.py = w.y; w.x += vx; w.y += vy - G * dt2; w.contact = 0; }
   // the river: things that fall in splash, then slow down in the water and rest on the bottom
   for (const n of s.nodes.concat(wheels)) {
     if (n.w === 0) continue;
     if (n.y < WATER) {
-      if (!n.wet) { n.wet = true; s.events.push({ t: s.t, x: n.x, k: n === car.rear || n === car.front ? 'car' : 'piece' }); }
+      if (!n.wet) { n.wet = true; s.events.push({ t: s.t, x: n.x, k: wheels.includes(n) ? 'car' : 'piece' }); }
       n.px = n.x - (n.x - n.px) * 0.96; n.py = n.y - (n.y - n.py) * 0.96;
       if (n.y < RIVERBED) { n.y = RIVERBED; n.py = n.y; }
     }
@@ -201,13 +226,14 @@ function stepSim(s) {
       a.x -= a.w * dl * nx; a.y -= a.w * dl * ny; c.x += c.w * dl * nx; c.y += c.w * dl * ny;
     }
     // the chassis keeps the wheels apart
-    { const a = car.rear, c = car.front, dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1e-9, C = d - car.V.len, dl = -C / (a.w + c.w); a.x -= a.w * dl * dx / d; a.y -= a.w * dl * dy / d; c.x += c.w * dl * dx / d; c.y += c.w * dl * dy / d; }
+    const link = (a, c, len) => { const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1e-9, dl = -(d - len) / (a.w + c.w); a.x -= a.w * dl * dx / d; a.y -= a.w * dl * dy / d; c.x += c.w * dl * dx / d; c.y += c.w * dl * dy / d; };
+    s.cars.forEach((car, k) => { link(car.rear, car.front, car.V.len); if (k > 0) link(s.cars[k].front, s.cars[k - 1].rear, COUPLER); });
     // wheels on the ground and on road beams (a wheel pushes its road beam's two joints down)
     for (const w of wheels) {
-      for (const g of s.ground) { const k = contact(w, car.V.r, g.x0, g.y0, g.x1, g.y1); if (k) { w.x += k.nx * k.pen; w.y += k.ny * k.pen; w.contact = 1; w.tx = 1; w.ty = 0; } }
+      for (const g of s.ground) { const k = contact(w, w.r, g.x0, g.y0, g.x1, g.y1); if (k) { w.x += k.nx * k.pen; w.y += k.ny * k.pen; w.contact = 1; w.tx = 1; w.ty = 0; } }
       for (const b of s.beams) {
         if (b.broken || !b.mat.road) continue;
-        const k = contact(w, car.V.r, b.a.x, b.a.y, b.b.x, b.b.y); if (!k) continue;
+        const k = contact(w, w.r, b.a.x, b.a.y, b.b.x, b.b.y); if (!k) continue;
         const wa = b.a.w * (1 - k.t) ** 2, wb = b.b.w * k.t ** 2, wsum = w.w + wa + wb, dl = k.pen / wsum;
         w.x += w.w * dl * k.nx; w.y += w.w * dl * k.ny;
         b.a.x -= b.a.w * (1 - k.t) * dl * k.nx; b.a.y -= b.a.w * (1 - k.t) * dl * k.ny;
@@ -220,11 +246,15 @@ function stepSim(s) {
   for (const w of wheels) {
     if (!w.contact) continue;
     const vx = (w.x - w.px) / dt, vy = (w.y - w.py) / dt, vt = vx * w.tx + vy * w.ty;
-    const dv = Math.max(-12 * dt, Math.min(12 * dt, car.V.speed - vt));
+    const want = s.state === 'bent' ? 0 : s.cars[0].V.speed;                 // a train on a bendy track stops to be safe
+    const dv = Math.max(-12 * dt, Math.min(12 * dt, want - vt));
     w.px -= w.tx * dv * dt; w.py -= w.ty * dv * dt;
     // rolling friction across the road: no sliding sideways along the normal
   }
-  for (const w of wheels) w.spin += ((w.x - w.px)) / car.V.r;
+  for (const w of wheels) w.spin += ((w.x - w.px)) / w.r;
+  // how far the track has sagged under the train (the deepest any track joint has gone down)
+  // (it counts only while the train is out over the river, so the bridge can settle first)
+  if (s.roadNodes.length && wheels.some(w => w.x > s.lv.ground[0][1] && w.x < s.lv.ground[s.lv.ground.length - 1][0])) for (const n of s.roadNodes) { const d = n.y0 - n.y; if (d > s.sag) s.sag = d; }
   // forces, and beams that snap
   let maxS = 0;
   for (const b of s.beams) {
@@ -242,14 +272,16 @@ function stepSim(s) {
   s.t += dt;
   if (s.state !== 'running') return;
   // how did it go?
-  if (car.front.x > s.finishX && car.rear.x > s.finishX - car.V.len - 0.5) s.state = 'won';
-  else if (car.front.y < -3 || car.rear.y < -3) s.state = 'fell';
-  else if (s.t > 30) s.state = 'stuck';
+  const last = s.cars[s.cars.length - 1];
+  if (s.cars[0].front.x > s.finishX && last.rear.x > s.finishX - last.V.len - 0.5 - (s.cars.length - 1) * 0) s.state = 'won';
+  else if (wheels.some(w => w.y < -3)) s.state = 'fell';
+  else if (s.lv.maxSag && s.sag > s.lv.maxSag && !s.broke) s.state = 'bent';
+  else if (s.t > 30 + s.cars.length * 4) s.state = 'stuck';
   if (s.state !== 'running') s.endT = s.t;
 }
 // run a whole test without graphics (for the tests and the 💡 check)
 export function runTest(lv, design, maxT) {
-  const s = makeSim(lv, design); const n = Math.round((maxT || 30) / STEP);
+  const s = makeSim(lv, design); const n = Math.round((maxT || 50) / STEP);
   for (let i = 0; i < n && s.state === 'running'; i++) s.step();
   return { state: s.state, t: s.t, broke: s.broke, maxStress: s.maxStress, sim: s };
 }

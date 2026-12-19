@@ -51,7 +51,11 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   vehicle's speed.
 - **Materials**: road (the deck, the only thing wheels touch), wood (cheap,
   weak, up to 3.5 m), steel (strong, stiff, up to 4 m), cable (pull only,
-  up to 11 m). The cost is coins per meter.
+  up to 11 m), track (the deck for trains, up to 3 m). The cost is coins per meter.
+- **Trains**: `lv.train` lists the cars (`loco`, `wagon`); couplers keep them
+  `COUPLER` apart. `lv.maxSag` is the stiffness limit; the engine keeps the
+  deepest sag of any track joint while the train is over the river
+  (`sim.sag`), and a sag past the limit ends the test as `bent`.
 - **Design format**: a list of beams `[x1, y1, x2, y2, material]` on a 0.5 m
   grid. Joints at the same point are shared. The level's bolts (anchors,
   piers and tower tops) never move.
@@ -93,6 +97,12 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 8 | Island Hop | Truck | two gaps, two bridges |
 | 9 | Long and High | Truck | long span with cables and steel |
 | 10 | Cement Mixer | Cement mixer | everything together |
+| 11 | All Aboard 🚂 | Train (2 cars) | a railroad bridge must be stiff: tall truss, steel |
+| 12 | Trestle | Train (3 cars) | short wooden legs from pier to pier |
+| 13 | Freight Train | Train (4 cars) | cables, a pier and steel for a long, heavy train |
+
+Levels 1 to 10 are the 🌊 River Canyon; 11 to 13 are 🚂 Rail Valley (open
+after level 4).
 
 ## Rules for changes
 
@@ -116,3 +126,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 4 | 2026-12-19 | Broken beams really fall: a beam that snaps splits into two halves that stay pinned to their joints, so they swing and dangle, and they fall when their joint falls. Anything that drops in the river splashes, with rings on the water and a plop. The world keeps moving for 5 seconds after the end. 🎬 Slow motion replays the moment the first beam snapped, at 3/10 speed, with the camera close to the break. 🎥 Follow rides the camera along with the vehicle (saved as `follow`). |
 | 5 | 2026-12-19 | iPad touch polish and two new tools. Pinch with two fingers to zoom, slide two fingers to look around (the mouse wheel zooms on a computer), and 🔍 shows the whole bridge again. 🦋 Mirror builds and erases on both sides at once and teaches symmetry (saved as `mirror`). ✋ Move drags a joint, and all its beams follow (with the Mirror on, its twin moves too); red bolts stay put. |
 | 6 | 2026-12-19 | 🏜️ My Canyon, a free-build sandbox: ⚙️ Canyon changes the gap (4 to 20 m), adds a rock pier, tall towers or low bolts, and picks the vehicle. No budget, a 🏆 for crossing, and a true engineering fact. 📸 My Bridges: Keep any bridge (from a level or your canyon) with a name and a little picture; open it later from the album, or take it out with two taps. Saved as `sandbox` and `album`. |
+| 7 | 2026-12-19 | 🚂 Rail Valley, a new world with 3 train bridges (it opens after level 4). A train is a locomotive with wagons hooked together. Trains run only on 🛤️ Track. A railroad bridge must be stiff as well as strong: if the track sags more than 1/600 of the gap, the train stops to be safe, and the report shows the sag in cm. Levels are grouped into worlds on the title screen. My Canyon can have a train too. |

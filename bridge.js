@@ -13,9 +13,9 @@
    bridges are saved in this browser only (localStorage).
    ================================================================ */
 import * as THREE from './three.module.min.js';
-import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, WATER, CANYON, makeCanyon, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
+import { LEVELS, WORLDS, COUPLER, MATERIALS, VEHICLES, GRID, STEP, WATER, CANYON, makeCanyon, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 6, date: '2026-12-19', note: 'My Canyon: build anything over a canyon you design, and keep your bridges in My Bridges.' };
+export const BUILD = { n: 7, date: '2026-12-19', note: 'Rail Valley: three train bridges, track, and a stiffness test.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -59,11 +59,14 @@ for (let k = 0; k < 9; k++) { const c = new THREE.Sprite(new THREE.SpriteMateria
 const rockTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#9a8268'; g.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${60 + Math.random() * 80},${50 + Math.random() * 60},${40 + Math.random() * 40},.35)`; g.fillRect(Math.random() * w, Math.random() * h, 6 + Math.random() * 30, 3 + Math.random() * 8); } g.strokeStyle = 'rgba(60,45,30,.35)'; for (let y = 12; y < h; y += 22 + Math.random() * 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + rnd(-6, 6)); g.stroke(); } }, true);
 const grassTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#5cae48'; g.fillRect(0, 0, w, h); for (let k = 0; k < 500; k++) { g.fillStyle = Math.random() < 0.5 ? '#4e9a3e' : '#74c25c'; g.fillRect(Math.random() * w, Math.random() * h, 2, 4); } }, true);
 const asphaltTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#3a3e46'; g.fillRect(0, 0, w, h); for (let k = 0; k < 400; k++) { g.fillStyle = Math.random() < 0.5 ? '#454a52' : '#30343a'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.fillStyle = '#ffd23a'; for (let x = 8; x < w; x += 64) g.fillRect(x, h / 2 - 3, 36, 6); g.fillStyle = '#f0f0f0'; g.fillRect(0, 3, w, 3); g.fillRect(0, h - 6, w, 3); }, true);
+// railroad track from the side and above: gray stones, brown wooden ties, two steel rails
+const trackTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#7a756c'; g.fillRect(0, 0, w, h); for (let k = 0; k < 500; k++) { g.fillStyle = Math.random() < 0.5 ? '#8c877c' : '#65615a'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } g.fillStyle = '#6a4424'; for (let x = 4; x < w; x += 21) g.fillRect(x, 8, 11, h - 16); g.fillStyle = '#c8ccd4'; g.fillRect(0, 15, w, 5); g.fillRect(0, h - 20, w, 5); }, true);
 const woodTex = canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#b57a3e'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(90,50,20,.45)'; for (let k = 0; k < 9; k++) { g.lineWidth = rnd(1, 2.5); g.beginPath(); const y = rnd(0, h); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + rnd(-4, 4), w * 0.6, y + rnd(-4, 4), w, y + rnd(-3, 3)); g.stroke(); } }, true);
 const MAT = {
   rock: new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.95 }),
   grass: new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }),
   road: new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.8 }),
+  track: new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.85 }),
   roadSide: new THREE.MeshStandardMaterial({ color: 0x8a8e96, roughness: 0.7 }),
   wood: new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 }),
   steel: new THREE.MeshStandardMaterial({ color: 0x9db8d6, metalness: 0.35, roughness: 0.4 }),
@@ -90,7 +93,7 @@ function buildLand() {
     const cliff = new THREE.Mesh(new THREE.BoxGeometry(w, 12, 16), MAT.rock); cliff.position.set(cx, -6.15, -4); cliff.receiveShadow = true; cliff.castShadow = true;
     cliff.material = MAT.rock.clone(); cliff.material.map = rockTex.clone(); cliff.material.map.repeat.set(w / 8, 1.5); cliff.material.map.needsUpdate = true; land.add(cliff);
     const grass = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 16), MAT.grass); grass.position.set(cx, -0.17, -4); grass.receiveShadow = true; land.add(grass);
-    const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 2.6), MAT.road.clone()); road.material.map = asphaltTex.clone(); road.material.map.repeat.set(w / 4, 1); road.material.map.needsUpdate = true; road.position.set(cx, -0.08, 0); road.receiveShadow = true; land.add(road);
+    const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 2.6), MAT.road.clone()); road.material.map = (L.train ? trackTex : asphaltTex).clone(); road.material.map.repeat.set(w / 4, 1); road.material.map.needsUpdate = true; road.position.set(cx, -0.08, 0); road.receiveShadow = true; land.add(road);
     // a few trees on the land, away from the road
     for (let k = 0; k < Math.min(6, w / 3); k++) { const x = x0 + rnd(0.5, w - 0.5); if (Math.abs(x) < 2 || L.ground.some(g => Math.abs(x - g[0]) < 1.5 || Math.abs(x - g[1]) < 1.5)) continue; const tr = tree(); tr.position.set(x, -0.15, rnd(-9, -4)); land.add(tr); }
   });
@@ -117,8 +120,8 @@ const arrowPull = new THREE.MeshBasicMaterial({ color: 0x2a8cff }), arrowPush = 
 // one beam is drawn as two side members (front and back), or for road a deck slab across
 function makeBeamMesh(m) {
   const g = new THREE.Group();
-  if (m === 'road') {
-    const slab = new THREE.Mesh(unitBox, MAT.road.clone()); slab.material.map = asphaltTex.clone(); slab.material.map.needsUpdate = true; slab.userData.kind = 'slab'; slab.castShadow = slab.receiveShadow = true; g.add(slab);
+  if (m === 'road' || m === 'track') {
+    const slab = new THREE.Mesh(unitBox, MAT.road.clone()); slab.material.map = (m === 'track' ? trackTex : asphaltTex).clone(); slab.material.map.needsUpdate = true; slab.userData.kind = 'slab'; slab.castShadow = slab.receiveShadow = true; g.add(slab);
     [-1, 1].forEach(s => { const rail = new THREE.Mesh(unitBox, MAT.roadSide.clone()); rail.userData.kind = 'rail'; rail.userData.z = s * SIDE_Z; rail.castShadow = true; g.add(rail); });
   } else {
     [-1, 1].forEach(s => { const mm = new THREE.Mesh(m === 'cable' ? unitCyl : unitBox, MAT[m].clone()); mm.userData.kind = 'side'; mm.userData.z = s * SIDE_Z; mm.castShadow = true; g.add(mm); });
@@ -127,7 +130,7 @@ function makeBeamMesh(m) {
   [0, 1].forEach(e => { const a = new THREE.Mesh(arrowGeo, arrowPull); a.userData.kind = 'arrow'; a.userData.end = e; a.visible = false; a.renderOrder = 3; g.add(a); });
   g.userData.m = m; return g;
 }
-const THICK = { road: 0.24, wood: 0.18, steel: 0.16, cable: 0.04 };
+const THICK = { road: 0.24, track: 0.26, wood: 0.18, steel: 0.16, cable: 0.04 };
 function placeBeam(g, x0, y0, x1, y1) {
   const m = g.userData.m, dx = x1 - x0, dy = y1 - y0, L2 = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, th = THICK[m];
   g.children.forEach(c => {
@@ -162,7 +165,7 @@ function snapshot(s) {
   const n = new Float32Array(s.nodes.length * 2); s.nodes.forEach((q, i) => { n[i * 2] = q.x; n[i * 2 + 1] = q.y; });
   const st = new Float32Array(s.beams.length), br = new Uint8Array(s.beams.length);
   s.beams.forEach((b, i) => { st[i] = b.force >= 0 ? b.stress : -b.stress; br[i] = b.broken ? 1 : 0; });
-  const c = s.car; return { t: s.t, n, st, br, car: [c.rear.x, c.rear.y, c.rear.spin, c.front.x, c.front.y, c.front.spin] };
+  return { t: s.t, n, st, br, car: s.cars.flatMap(c => [c.rear.x, c.rear.y, c.rear.spin, c.front.x, c.front.y, c.front.spin]) };
 }
 const view = { a: { x: 0, y: 0 }, b: { x: 0, y: 0 } };
 let stubMeshes = [];
@@ -189,7 +192,7 @@ function drawSnap(s, snap, now) {
     g.children.forEach(c => { if (c.userData.kind === 'arrow') c.visible = false; });
   });
   boltMeshes.forEach(bm => { const i = bm.userData.node; if (i >= 0) { const [x, y] = P(i); bm.position.set(x, y, 0); } });
-  const c = snap.car; placeVehicle({ x: c[0], y: c[1], spin: c[2] }, { x: c[3], y: c[4], spin: c[5] });
+  const c = snap.car; for (let k = 0; k * 6 < c.length; k++) placeVehicle(k, { x: c[k * 6], y: c[k * 6 + 1], spin: c[k * 6 + 2] }, { x: c[k * 6 + 3], y: c[k * 6 + 4], spin: c[k * 6 + 5] });
 }
 // snaps and splashes: bits fly, water jumps up, and rings spread on the river
 const rings = [];
@@ -249,10 +252,12 @@ function setXray(on) {
 }
 
 /* ----------------------------- vehicles ----------------------------- */
-const carG = new THREE.Group(); scene.add(carG);
-let carParts = null;
-function buildVehicle(kind) {
-  while (carG.children.length) carG.remove(carG.children[0]);
+const vehG = new THREE.Group(); scene.add(vehG);
+let carList = [];
+// all the vehicles of this level: one, or a whole train (a locomotive and its wagons)
+function buildVehicle() { while (vehG.children.length) vehG.remove(vehG.children[0]); carList = (L.train || [L.vehicle]).map(k => { const p = makeVehicle(k); vehG.add(p.g); return p; }); }
+function makeVehicle(kind) {
+  const carG = new THREE.Group();
   const V = VEHICLES[kind], body = new THREE.Group(); carG.add(body);
   const paint = new THREE.MeshStandardMaterial({ color: V.color, roughness: 0.35, metalness: 0.2 }), glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.3 }), dark = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
   const box = (w, h, d, x, y, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, 0); m.castShadow = true; body.add(m); return m; };
@@ -260,17 +265,29 @@ function buildVehicle(kind) {
   if (kind === 'car') { box(L2 + 0.9, 0.5, 1.5, 0, r + 0.2, paint); box(L2 * 0.6, 0.5, 1.3, -0.1, r + 0.65, glass); box(L2 * 0.6 + 0.04, 0.08, 1.34, -0.1, r + 0.92, paint); }
   else if (kind === 'truck') { box(1.1, 1.1, 1.6, L2 / 2 + 0.2, r + 0.55, paint); box(0.08, 0.5, 1.3, L2 / 2 + 0.76, r + 0.8, glass); box(L2 + 0.1, 0.8, 1.7, -0.45, r + 0.45, white); box(L2 + 0.1, 0.15, 1.72, -0.45, r + 0.9, paint); }
   else if (kind === 'bus') { box(L2 + 1.2, 1.4, 1.7, 0, r + 0.75, paint); for (let k = 0; k < 5; k++) box(0.5, 0.45, 1.72, -L2 / 2 + 0.2 + k * 0.75, r + 1.05, glass); box(L2 + 1.22, 0.1, 1.72, 0, r + 0.45, dark); }
+  else if (kind === 'loco') {
+    // a diesel locomotive: a long hood, a cab with windows, a yellow stripe and a little horn
+    box(L2 + 0.7, 0.25, 1.6, 0, r + 0.15, dark); box(L2 * 0.62, 0.95, 1.2, L2 * 0.17, r + 0.75, paint); box(0.95, 1.4, 1.6, -L2 / 2 + 0.25, r + 0.98, paint);
+    box(0.08, 0.45, 1.2, -L2 / 2 + 0.74, r + 1.3, glass); box(0.97, 0.12, 1.62, -L2 / 2 + 0.25, r + 1.74, dark);
+    box(L2 + 0.72, 0.14, 1.62, 0, r + 0.45, new THREE.MeshStandardMaterial({ color: 0xffc21a, roughness: 0.5 }));
+    box(0.18, 0.3, 0.18, L2 * 0.35, r + 1.35, MAT.bolt); box(0.1, 0.3, 1.7, L2 / 2 + 0.38, r + 0.2, new THREE.MeshStandardMaterial({ color: 0xe0402a }));
+  } else if (kind === 'wagon') {
+    // a hopper wagon full of gravel
+    box(L2 + 0.6, 0.22, 1.5, 0, r + 0.15, dark); box(L2 + 0.4, 1.0, 1.6, 0, r + 0.8, paint); box(L2 + 0.2, 0.2, 1.4, 0, r + 1.25, new THREE.MeshStandardMaterial({ color: 0x8a8274, roughness: 1, flatShading: true }));
+    for (let k = -1; k <= 1; k++) box(0.08, 0.95, 1.62, k * 1.1, r + 0.8, dark);
+  }
   else { box(1.1, 1.2, 1.7, L2 / 2 + 0.25, r + 0.6, paint); box(0.08, 0.5, 1.3, L2 / 2 + 0.81, r + 0.85, glass); const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.55, 2.2, 18), white); drum.rotation.z = Math.PI / 2 - 0.15; drum.position.set(-0.45, r + 1.0, 0); drum.castShadow = true; body.add(drum); body.userData.drum = drum; box(L2, 0.3, 1.6, -0.3, r + 0.2, dark);
     const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.06, 8, 24), paint); stripe.rotation.y = Math.PI / 2; stripe.position.set(-0.45, r + 1.0, 0); body.add(stripe); }
   const wheels = [];
-  [-L2 / 2, L2 / 2].forEach(x => [-0.75, 0.75].forEach(z => { const w = new THREE.Group(); const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.3, 20).rotateX(Math.PI / 2), dark); tire.castShadow = true; w.add(tire); const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.32, 12).rotateX(Math.PI / 2), MAT.bolt); w.add(hub); w.position.set(x, r, z); body.add(w); wheels.push(w); }));
-  carParts = { body, wheels, V };
+  [-L2 / 2, L2 / 2].forEach(x => (V.rail ? [-0.72, 0.72] : [-0.75, 0.75]).forEach(z => { const w = new THREE.Group(); const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.3, 20).rotateX(Math.PI / 2), dark); tire.castShadow = true; w.add(tire); const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.32, 12).rotateX(Math.PI / 2), MAT.bolt); w.add(hub); w.position.set(x, r, z); body.add(w); wheels.push(w); }));
+  return { g: carG, body, wheels, V };
 }
-function placeVehicle(rear, front) {
-  const V = carParts.V, cx = (rear.x + front.x) / 2, cy = (rear.y + front.y) / 2, ang = Math.atan2(front.y - rear.y, front.x - rear.x);
-  carG.position.set(cx, cy - V.r, 0); carG.rotation.z = ang;
-  carParts.wheels.forEach((w, i) => { w.rotation.z = -((i < 2 ? rear.spin : front.spin) || 0); });
-  if (carParts.body.userData.drum) carParts.body.userData.drum.rotation.x += 0.05;
+function placeVehicle(k, rear, front) {
+  const P = carList[k]; if (!P) return;
+  const V = P.V, cx = (rear.x + front.x) / 2, cy = (rear.y + front.y) / 2, ang = Math.atan2(front.y - rear.y, front.x - rear.x);
+  P.g.position.set(cx, cy - V.r, 0); P.g.rotation.z = ang;
+  P.wheels.forEach((w, i) => { w.rotation.z = -((i < 2 ? rear.spin : front.spin) || 0); });
+  if (P.body.userData.drum) P.body.userData.drum.rotation.x += 0.05;
 }
 
 /* ----------------------------- building ----------------------------- */
@@ -402,7 +419,7 @@ function drawTools() {
 /* ----------------------------- levels and screens ----------------------------- */
 function startLevel(i) {
   audio(); LI = i; L = i < 0 ? makeCanyon(S.sandbox.cfg) : LEVELS[i]; if (i >= 0) S.last = i; save();
-  buildLand(); buildVehicle(L.vehicle);
+  buildLand(); buildVehicle();
   game.state = 'build'; game.hl = null; game.undo = []; game.tool = 'build'; game.mirror = !!S.mirror; game.moving = null; setView(1, 0, 0); game.mat = L.mats[0]; game.sim = null;
   game.design = ((i < 0 ? S.sandbox.design : S.designs[i]) || []).filter(b => !canPlace(L, [], b));
   drawDesign(game.design); resetVehicle();
@@ -411,7 +428,7 @@ function startLevel(i) {
   drawTools(); hud(); fitCamera(); say(L.teach, 6000);
 }
 function lvlTitle() { $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>' + (LI < 0 ? 'Free build · ' + L.cfg.gap + ' m gap' : 'Level ' + (LI + 1) + ' of ' + LEVELS.length) + ' · ' + VEHICLES[L.vehicle].name + '</small>'; }
-function resetVehicle() { const V = VEHICLES[L.vehicle], x = L.ground[0][1] - 5; placeVehicle({ x: x - V.len, y: V.r, spin: 0 }, { x, y: V.r, spin: 0 }); }
+function resetVehicle() { let x = L.ground[0][1] - 5; (L.train || [L.vehicle]).forEach((k, i) => { const V = VEHICLES[k]; placeVehicle(i, { x: x - V.len, y: V.r, spin: 0 }, { x, y: V.r, spin: 0 }); x -= V.len + COUPLER; }); }
 function hud() {
   const c = cost(game.design); $('money').innerHTML = '🪙 ' + c.toLocaleString() + (L.budget ? ' / ' + L.budget.toLocaleString() : '') + '<small>coins spent</small>';
   $('money').classList.toggle('over', !!L.budget && c > L.budget);
@@ -422,7 +439,7 @@ function test() {
   game.sim.beams.forEach((b, i) => { b.mesh = beamMeshes[i]; });
   boltMeshes.forEach(bm => { const [x, y] = bm.userData.xy, nd = game.sim.nodes.find(q => Math.abs(q.x0 - x) < 1e-6 && Math.abs(q.y0 - y) < 1e-6); bm.userData.node = nd ? nd.i : -1; });
   setXray(!!S.xray);
-  $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true);
+  $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true); if (L.train) sfx.horn();
 }
 function stopTest() { lightsFor(false); game.state = 'build'; game.sim = null; game.rec = []; sfx.engine(false); clearStubs(); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); $('slowmo').classList.add('hide'); drawTools(); snapCamera(); }
 /* ----------------------------- Rivet the beaver and the engineer's report -----------------------------
@@ -446,13 +463,15 @@ function reportHTML(sim, state) {
   const rows = [];
   if (h.pull) rows.push(['🔵', 'Pulled the hardest: ' + nm(h.pull), pct(h.pull.pullMax) + ' of its strength' + bar(h.pull.pullMax, '#2a8cff')]);
   if (h.push) rows.push(['🟠', 'Pushed the hardest: ' + nm(h.push), pct(h.push.pushMax) + ' of its strength' + bar(h.push.pushMax, '#ff8a1a')]);
-  const w = h.weight / V.mass;
+  const parts = L.train || [L.vehicle], tm = parts.reduce((m, k) => m + VEHICLES[k].mass, 0), w = h.weight / tm;
+  if (L.maxSag) rows.push(['📏', sim.sag > L.maxSag ? 'Track sag: past the ' + (L.maxSag * 100).toFixed(1) + ' cm limit' : 'Track sag: ' + (sim.sag * 100).toFixed(1) + ' cm (the limit is ' + (L.maxSag * 100).toFixed(1) + ' cm)', sim.sag > L.maxSag ? 'Too bendy for a train. Make it stiffer.' : 'Stiff enough for a train!']);
   if (!h.pull && !h.push) rows.push(['🔩', 'Every beam was bolted at both ends', 'So the bolts held up all the weight.']);
-  const n = Math.round(w * 2) / 2, vn = V.name.toLowerCase(), many = vn + (vn.endsWith('s') ? 'es' : 's');
+  const n = Math.round(w * 2) / 2, vn = L.train ? 'whole train' : V.name.toLowerCase(), many = vn + (vn.endsWith('s') ? 'es' : 's');
   rows.push(['⚖️', 'Bridge weight: ' + (w < 0.95 ? 'less than one ' + vn : n === 1 ? 'about one ' + vn : 'about ' + n + ' ' + many), 'Every beam has to hold up its own weight too.']);
   rows.push(['🪙', 'Cost: ' + cost(game.design).toLocaleString() + ' coins', game.design.length + (game.design.length === 1 ? ' beam' : ' beams')]);
   const sf = h.sf;
-  if (h.first || state === 'fell') rows.push(['🛡️', 'Safety factor: less than 1', h.first ? 'A beam snapped, so the load was more than it could hold.' : 'The bridge did not hold the road up.']);
+  if (state === 'bent' && !h.first) rows.push(['🛡️', 'Strong enough, but too bendy', 'A bridge must be strong AND stiff.']);
+  else if (h.first || state === 'fell') rows.push(['🛡️', 'Safety factor: less than 1', h.first ? 'A beam snapped, so the load was more than it could hold.' : 'The bridge did not hold the road up.']);
   else if (!h.pull && !h.push) rows.push(['🛡️', 'Safety factor: very high', 'The bolts in the rock did all the work.']);
   else rows.push(['🛡️', 'Safety factor: ' + (sf >= 9 ? 'more than 9' : sf.toFixed(1)), 'It could hold about ' + (sf >= 9 ? '9' : sf.toFixed(1)) + ' times this much before a beam snaps. ' + (sf < 1.5 ? 'Just barely! Real engineers add extra strength, just in case.' : sf > 4 ? 'Very safe! Maybe it could use fewer beams.' : 'Strong and safe!')]);
   game.report = { pull: h.pull ? h.pull.i : -1, push: h.push ? h.push.i : -1, first: h.first ? h.first.i : -1, firstPull: h.first ? h.first.force >= 0 : false };
@@ -470,6 +489,7 @@ function hint() {
   const r = runTest(L, game.design), h = hardest(r.sim);
   if (h.first) { game.hl = { i: h.first.i, pull: h.first.force >= 0 }; drawDesign(game.design); say(advice(game.hl.pull), 7000); }
   else if (r.state === 'won') { const b = h.pull && (!h.push || h.pull.pullMax >= h.push.pushMax) ? h.pull : h.push; if (b) { game.hl = { i: b.i, pull: b === h.pull }; drawDesign(game.design); } say(L.budget && cost(game.design) > L.budget * 0.8 ? 'It will make it! This beam works the hardest. To save coins, take away beams that only glow green.' : 'It will make it! Tap Test and watch.', 7000); }
+  else if (r.state === 'bent') say('Strong, but too bendy for a train. Make it stiffer: taller triangles, or steel.', 7000);
   else if (r.state === 'fell') say('The road has a gap or it droops down. Make the road go all the way across, and hold it up.', 7000);
   else say('The road is too bumpy or too steep. Make it smooth and flat from side to side.', 7000);
   game.hints = (game.hints || 0) + 1;
@@ -480,10 +500,11 @@ function finish(state) {
   const c = cost(game.design), won = state === 'won';
   const stars = won && !L.sandbox ? starsFor(c) : 0;
   if (won) { sfx.win(); confetti(); }
-  $('resT').textContent = won ? (LI === LEVELS.length - 1 ? 'You are a real engineer!' : 'It made it across!') : state === 'fell' ? 'Splash! The bridge broke.' : 'The ' + VEHICLES[L.vehicle].name.toLowerCase() + ' got stuck.';
+  $('resT').textContent = won ? (LI === LEVELS.length - 1 ? 'You are a real engineer!' : 'It made it across!') : state === 'fell' ? 'Splash! The bridge broke.' : state === 'bent' ? 'The track bent too much!' : 'The ' + VEHICLES[L.vehicle].name.toLowerCase() + ' got stuck.';
   $('resS').textContent = won ? (L.sandbox ? '🏆' : '⭐'.repeat(stars) + '☆'.repeat(3 - stars)) : '🔧';
   $('resF').innerHTML = won ? '💡 ' + L.fact + (!L.sandbox && stars < 3 ? '<br><br>🪙 ' + (stars < 2 ? 'It cost ' + c.toLocaleString() + ' coins. Under ' + L.budget.toLocaleString() + ' gets 2 stars.' : 'Make it cost ' + Math.floor(L.budget * 0.8).toLocaleString() + ' coins or less for 3 stars!') : '') :
-    state === 'fell' ? 'Look at the beams that turned red and snapped. Add triangles there, or use a stronger material.' : 'Make the road smooth from one side to the other, with no big bumps or gaps.';
+    state === 'fell' ? 'Look at the beams that turned red and snapped. Add triangles there, or use a stronger material.' :
+    state === 'bent' ? 'The train stopped to stay safe. Make the bridge stiffer: taller triangles, or steel instead of wood. Steel bends much less than wood.' : 'Make the road smooth from one side to the other, with no big bumps or gaps.';
   $('report').innerHTML = game.sim ? reportHTML(game.sim, state) : '';
   const B = $('resB'); B.innerHTML = '';
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
@@ -502,17 +523,20 @@ function starsFor(c) { return c <= L.budget * 0.8 ? 3 : c <= L.budget ? 2 : 1; }
 // the stars are saved the moment the vehicle crosses, even if the player leaves before the card shows
 function recordWin() { if (LI < 0) return; const st = starsFor(cost(game.design)); if (st > (S.stars[LI] || 0)) { S.stars[LI] = st; save(); } }
 function home() { lightsFor(false); clearStubs(); $('slowmo').classList.add('hide'); game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result', 'canyon', 'keep', 'album'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
-function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
+function unlocked(i) { const u = LEVELS[i].unlock; return i === 0 || (S.stars[u != null ? u : i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   const box = $('levels'); box.innerHTML = '';
+  let world = null;
   LEVELS.forEach((lv, i) => {
+    const wk = lv.world || 'river';
+    if (wk !== world) { world = wk; const h = document.createElement('div'); h.className = 'wh'; h.textContent = WORLDS[wk].icon + ' ' + WORLDS[wk].name + (!unlocked(i) && lv.unlock != null ? ' · win level ' + (lv.unlock + 1) + ' to open' : ''); box.appendChild(h); }
     const b = document.createElement('button'), st = S.stars[i] || 0, open = unlocked(i);
     b.className = 'lv' + (open ? '' : ' locked'); b.dataset.i = i;
     b.innerHTML = '<b>' + (open ? lv.icon : '🔒') + '</b>' + (i + 1) + '. ' + lv.name + '<span class="st">' + (st ? '⭐'.repeat(st) + '☆'.repeat(3 - st) : open ? 'Ready!' : '') + '</span>';
     b.addEventListener('click', () => { if (open) startLevel(i); });
     box.appendChild(b);
   });
-  let next = 0; while (next < LEVELS.length - 1 && S.stars[next]) next++;
+  let next = 0; while (next < LEVELS.length - 1 && (S.stars[next] || !unlocked(next))) next++; if (!unlocked(next)) next = 0;
   $('bPlay').textContent = S.stars[0] ? '🔧 BUILD Level ' + (next + 1) : '🔧 BUILD';
   $('bPlay').onclick = () => startLevel(next);
   $('bSand').onclick = () => startLevel(-1);
@@ -527,7 +551,7 @@ function drawCanyon() {
   el.innerHTML = '<div class="ch">⚙️ My Canyon</div>' +
     '<div class="crow"><button class="cb sq" data-gap="-1">−</button><b id="gapV">' + c.gap + ' m gap</b><button class="cb sq" data-gap="1">+</button></div>' +
     '<div class="crow">' + tog('pier', '🪨', 'Pier') + tog('towers', '🗼', 'Towers') + tog('low', '⬇️', 'Low bolts') + '</div>' +
-    '<div class="crow">' + Object.keys(VEHICLES).map(k => '<button class="cb' + (c.vehicle === k ? ' on' : '') + '" data-v="' + k + '">' + VEHICLES[k].name + '</button>').join('') + '</div>';
+    '<div class="crow">' + Object.keys(VEHICLES).filter(k => !VEHICLES[k].part || k === 'loco').map(k => '<button class="cb' + (c.vehicle === k ? ' on' : '') + '" data-v="' + k + '">' + VEHICLES[k].name + '</button>').join('') + '</div>';
   el.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation(); audio();
     if (b.dataset.gap) c.gap = Math.max(4, Math.min(20, c.gap + +b.dataset.gap));
@@ -537,7 +561,7 @@ function drawCanyon() {
   }));
 }
 function remakeCanyon() {
-  L = makeCanyon(S.sandbox.cfg); buildLand(); buildVehicle(L.vehicle); drawDesign(game.design); resetVehicle(); lvlTitle(); hud(); fitCamera(); setView(VIEW.zoom, VIEW.px, VIEW.py);
+  L = makeCanyon(S.sandbox.cfg); buildLand(); buildVehicle(); drawDesign(game.design); resetVehicle(); lvlTitle(); hud(); fitCamera(); setView(VIEW.zoom, VIEW.px, VIEW.py);
 }
 
 /* ----------------------------- My Bridges: keep a bridge with a little picture of it ----------------------------- */
@@ -626,6 +650,7 @@ const sfx = {
   no: () => tone(180, 0.2, 0.15, 'square'),
   snap: () => { tone(1800, 0.15, 0.3, 'noise', 0, 300); tone(120, 0.3, 0.25, 'sine', 0, 50); },
   splash: () => tone(900, 1.0, 0.3, 'noise', 0, 150),
+  horn: () => { tone(311, 0.7, 0.09, 'sawtooth'); tone(370, 0.7, 0.07, 'sawtooth'); },
   plop: () => { tone(500 + Math.random() * 300, 0.12, 0.12, 'sine', 0, 180); tone(1200, 0.25, 0.05, 'noise', 0.02, 400); },
   creak: () => tone(140 + Math.random() * 60, 0.35, 0.06, 'sawtooth', 0, 90),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, 0.12, 'triangle', i * 0.1)),
@@ -725,7 +750,7 @@ function frame(now) {
 
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 L = LEVELS[Math.min(S.last || 0, LEVELS.length - 1)]; LI = S.last || 0;
-buildLand(); buildVehicle(L.vehicle); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
+buildLand(); buildVehicle(); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
 window.BRIDGE = { ok: true, BUILD, game, S, VIEW, showAlbum, keepIt, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
   _cam() { return { x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2) }; },
   _project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };

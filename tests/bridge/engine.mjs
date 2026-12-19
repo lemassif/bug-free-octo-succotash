@@ -2,7 +2,7 @@
 // and weak designs (no bridge, a long road with no triangles) fail the way real ones would.
 import { LEVELS, runTest, cost, canPlace, MATERIALS, makeSim, RIVERBED, makeCanyon } from '../../bridge-engine.js';
 let fails = 0; const check = (n, ok, d) => { console.log((ok ? '  ok   ' : '  FAIL ') + n + (d != null ? '  ' + d : '')); if (!ok) fails++; };
-const deckOnly = (x0, x1, n) => { const d = (x1 - x0) / n, o = []; for (let i = 0; i < n; i++) o.push([x0 + i * d, 0, x0 + (i + 1) * d, 0, 'road']); return o; };
+const deckOnly = (x0, x1, n, m) => { const d = (x1 - x0) / n, o = []; for (let i = 0; i < n; i++) o.push([x0 + i * d, 0, x0 + (i + 1) * d, 0, m || 'road']); return o; };
 LEVELS.forEach((lv, i) => {
   console.log(`L${i + 1} ${lv.name} (${lv.vehicle})`);
   const r = runTest(lv, lv.idea);
@@ -11,8 +11,18 @@ LEVELS.forEach((lv, i) => {
   check('...using only this level\'s materials, every beam placeable', lv.idea.every((b, k) => !canPlace(lv, lv.idea.slice(0, k), b)), lv.idea.map((b, k) => canPlace(lv, lv.idea.slice(0, k), b)).filter(Boolean)[0]);
   check('no bridge: the vehicle falls in the river', runTest(lv, []).state === 'fell');
   const span = lv.ground[1][0] - lv.ground[0][1];
-  if (span > 3) { const r2 = runTest(lv, deckOnly(lv.ground[0][1], lv.ground[1][0], Math.ceil(span / 3))); check('a road with no triangles under it fails', r2.state !== 'won', r2.state + ', broke ' + r2.broke); }
+  if (span > 3) { const r2 = runTest(lv, deckOnly(lv.ground[0][1], lv.ground[1][0], Math.ceil(span / 3), lv.mats.includes('road') ? 'road' : 'track')); check('a road with no triangles under it fails', r2.state !== 'won', r2.state + ', broke ' + r2.broke); }
 });
+// Rail Valley: a railroad bridge must be stiff. A truss that is strong enough but too shallow bends too much, and the train stops to be safe.
+{ console.log('Rail Valley');
+  const lv = LEVELS.find(l => l.name === 'All Aboard'), d = (h, m) => { const o = deckOnly(0, 10, 4, 'track'); for (let i = 0; i < 4; i++) { const a = i * 2.5, b = a + 2.5, c = a + 1.25; o.push([a, 0, c, h, m], [c, h, b, 0, m]); if (i < 3) o.push([c, h, c + 2.5, h, m]); } return o; };
+  const tall = runTest(lv, d(2, 'steel')), low = runTest(lv, d(1.5, 'steel'));
+  check('a tall steel truss is stiff enough', tall.state === 'won', 'sag ' + (tall.sim.sag * 100).toFixed(1) + ' cm of ' + (lv.maxSag * 100).toFixed(1));
+  check('a shorter one holds the train but bends too much: the train stops', low.state === 'bent' && low.broke === 0, low.state + ', sag ' + (low.sim.sag * 100).toFixed(1) + ' cm');
+  check('trains only run on track: a road deck is not in Rail Valley', LEVELS.filter(l => l.world === 'rail').every(l => !l.mats.includes('road') && l.mats.includes('track')));
+  const tc = makeCanyon({ gap: 10, vehicle: 'loco' }), tr = runTest(tc, d(2, 'steel'));
+  check('a train can cross My Canyon on track', tc.train.length === 3 && tr.state === 'won', tr.state);
+}
 // a bridge that breaks: the snapped beams become two halves that hang from their joints or fall and splash
 { console.log('Broken pieces');
   const lv = LEVELS[1], sim = makeSim(lv, [[0, 0, 3, 0, 'road'], [3, 0, 6, 0, 'road']]);
