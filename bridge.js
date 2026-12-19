@@ -13,9 +13,9 @@
    bridges are saved in this browser only (localStorage).
    ================================================================ */
 import * as THREE from './three.module.min.js';
-import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
+import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, WATER, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 3, date: '2026-12-19', note: 'Rivet the beaver helps, and every test ends with an engineer report card.' };
+export const BUILD = { n: 4, date: '2026-12-19', note: 'Snapped beams really fall and splash, a camera that follows the vehicle, and a slow-motion replay.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -28,7 +28,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.bridge.v1';
-const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false, follow: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } t.anisotropy = 4; return t; }
@@ -153,6 +153,70 @@ function drawDesign(design, sim) {
 const cGreen = new THREE.Color(0x2fb04a), cYellow = new THREE.Color(0xffc21a), cRed = new THREE.Color(0xe0402a), _c = new THREE.Color();
 function stressColor(s) { return s < 0.5 ? _c.copy(cGreen).lerp(cYellow, s / 0.5) : _c.copy(cYellow).lerp(cRed, Math.min(1, (s - 0.5) / 0.5)); }
 
+/* ----------------------------- a test, frame by frame -----------------------------
+   Each drawn frame is kept as a snapshot (every joint, every beam's stress, the
+   wheels), so the moment a bridge breaks can be played again in slow motion. */
+function snapshot(s) {
+  const n = new Float32Array(s.nodes.length * 2); s.nodes.forEach((q, i) => { n[i * 2] = q.x; n[i * 2 + 1] = q.y; });
+  const st = new Float32Array(s.beams.length), br = new Uint8Array(s.beams.length);
+  s.beams.forEach((b, i) => { st[i] = b.force >= 0 ? b.stress : -b.stress; br[i] = b.broken ? 1 : 0; });
+  const c = s.car; return { t: s.t, n, st, br, car: [c.rear.x, c.rear.y, c.rear.spin, c.front.x, c.front.y, c.front.spin] };
+}
+const view = { a: { x: 0, y: 0 }, b: { x: 0, y: 0 } };
+let stubMeshes = [];
+function clearStubs() { stubMeshes.forEach(m => bridgeG.remove(m)); stubMeshes = []; }
+const stubMat = { road: null };
+function drawSnap(s, snap, now) {
+  const N = snap.n, P = (i) => [N[i * 2], N[i * 2 + 1]];
+  s.beams.forEach((b, i) => {
+    if (!b.mesh) return;
+    if (snap.br[i]) { b.mesh.visible = false; return; }
+    b.mesh.visible = true;
+    const [ax, ay] = P(b.a.i), [bx, by] = P(b.b.i), sv = snap.st[i];
+    placeBeam(b.mesh, ax, ay, bx, by);
+    if (game.xray) { view.i = i; view.mesh = b.mesh; view.force = sv; view.stress = Math.abs(sv); view.a.x = ax; view.a.y = ay; view.b.x = bx; view.b.y = by; xrayBeam(view, now); return; }
+    const col = stressColor(Math.abs(sv));
+    b.mesh.children.forEach(c => { if (c.userData.kind === 'arrow') { c.visible = false; return; } c.material.emissive.copy(col); c.material.emissiveIntensity = c.userData.kind === 'slab' ? 0.25 + Math.abs(sv) * 0.35 : 0.45; if (c.userData.kind !== 'slab') c.material.color.copy(col); });
+  });
+  // the broken halves (made the first time they appear)
+  s.stubs.forEach((st, k) => {
+    const live = st.a.i * 2 < N.length && st.b.i * 2 < N.length && st.t <= snap.t + 1e-9;
+    if (!stubMeshes[k]) { if (!live) return; const g = makeBeamMesh(st.m); g.children.forEach(c => { if (c.userData.kind === 'arrow') c.visible = false; else { c.material.color.multiplyScalar(0.8); } }); g.userData.stub = true; bridgeG.add(g); stubMeshes[k] = g; }
+    const g = stubMeshes[k]; g.visible = live; if (!live) return;
+    const [ax, ay] = P(st.a.i), [bx, by] = P(st.b.i); placeBeam(g, ax, ay, bx, by);
+    g.children.forEach(c => { if (c.userData.kind === 'arrow') c.visible = false; });
+  });
+  boltMeshes.forEach(bm => { const i = bm.userData.node; if (i >= 0) { const [x, y] = P(i); bm.position.set(x, y, 0); } });
+  const c = snap.car; placeVehicle({ x: c[0], y: c[1], spin: c[2] }, { x: c[3], y: c[4], spin: c[5] });
+}
+// snaps and splashes: bits fly, water jumps up, and rings spread on the river
+const rings = [];
+for (let k = 0; k < 10; k++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); r.position.y = -999; scene.add(r); rings.push({ m: r, life: 0 }); }
+let ringNext = 0, splashT = 0;
+function ripple(x) { const r = rings[ringNext]; ringNext = (ringNext + 1) % rings.length; r.m.position.set(x, WATER + 0.06, rnd(-0.6, 0.6)); r.life = 1; }
+function playEvent(s, e) {
+  if (e.k === 'snap') {
+    const b = s.beams[e.i]; sfx.snap(); toast('SNAP!');
+    const snap = game.state === 'replay' ? game.rec[game.replay.k] : null, N = snap && snap.n;
+    const x = N ? (N[b.a.i * 2] + N[b.b.i * 2]) / 2 : (b.a.x + b.b.x) / 2, y = N ? (N[b.a.i * 2 + 1] + N[b.b.i * 2 + 1]) / 2 : (b.a.y + b.b.y) / 2;
+    burst(x, y, 0, 18, b.m === 'wood' ? [0xb57a3e, 0xe0b080] : b.m === 'road' ? [0x3a3e46, 0x8a8e96] : [0x8aa0b8, 0xdde6f0], 2.2, 3);
+  } else {
+    const big = e.k === 'car';
+    burst(e.x, WATER + 0.1, rnd(-0.8, 0.8), big ? 70 : 16, [0xffffff, 0xcfeeff, 0x9fd8ff], big ? 2.4 : 1.3, big ? 6 : 3.5); ripple(e.x); if (big) ripple(e.x + 0.8);
+    if (performance.now() - splashT > 150) { splashT = performance.now(); big ? sfx.splash() : sfx.plop(); }
+  }
+}
+function startReplay() {
+  const s = game.sim; if (!s || !s.broke) return;
+  const first = s.beams.filter(b => b.broken).sort((a, b) => a.brokeAt - b.brokeAt)[0];
+  const at = game.rec.findIndex(r => r.br[first.i]) , sn = game.rec[Math.max(0, at)];
+  const focus = [(sn.n[first.a.i * 2] + sn.n[first.b.i * 2]) / 2, (sn.n[first.a.i * 2 + 1] + sn.n[first.b.i * 2 + 1]) / 2];
+  game.replay = { t: Math.max(0, first.brokeAt - 1.2), end: first.brokeAt + 3.5, k: 0, speed: 0.3, focus };
+  game.state = 'replay'; clearStubs(); $('result').classList.add('hide'); $('slowmo').classList.remove('hide'); drawTools();
+  say('Watch the beam that snapped first. Slow motion!', 3500);
+}
+function endReplay() { game.state = 'test'; game.replay = null; $('slowmo').classList.add('hide'); drawTools(); const last = game.rec[game.rec.length - 1]; if (last) drawSnap(game.sim, last, performance.now()); $('result').classList.remove('hide'); }
+
 /* ----------------------------- the Force X-ray -----------------------------
    A pulled beam (tension) glows blue, gets thinner and shows arrows pointing out,
    like a rope in a tug of war. A pushed beam (compression) glows orange, gets
@@ -208,7 +272,7 @@ function placeVehicle(rear, front) {
 }
 
 /* ----------------------------- building ----------------------------- */
-const game = { state: 'title', hl: null, report: null, xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
+const game = { rec: [], evI: 0, shown: false, replay: null, state: 'title', hl: null, report: null, xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
 const ghosts = {}; Object.keys(MATERIALS).forEach(m => { const g = makeBeamMesh(m); g.visible = false; g.renderOrder = 5; scene.add(g); ghosts[m] = g; });
 const lenTag = document.createElement('div'); lenTag.id = 'lenTag';
 lenTag.style.cssText = 'position:fixed;z-index:3;pointer-events:none;display:none;transform:translate(-50%,-100%);color:#fff;font-weight:900;font-size:15px;padding:4px 10px;border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap';
@@ -269,6 +333,9 @@ function drawTools() {
     add('bTest', '<b>▶</b>TEST', test);
   } else if (game.state === 'test') {
     add('bXray', '<b>🩻</b>X-ray', () => { setXray(!game.xray); if (game.xray) say('Blue beams are pulled, like a rope in a tug of war. Orange beams are pushed, like a spring you squeeze.', 6000); }, game.xray ? 'on' : '');
+    add('bFollow', '<b>🎥</b>Follow', () => { S.follow = !S.follow; save(); drawTools(); say(S.follow ? 'The camera rides along with the ' + VEHICLES[L.vehicle].name.toLowerCase() + '.' : 'The camera shows the whole bridge.'); }, S.follow ? 'on' : '');
+    add('bStop', '<b>⏹</b>Build', stopTest);
+  } else if (game.state === 'replay') {
     add('bStop', '<b>⏹</b>Build', stopTest);
   }
 }
@@ -291,12 +358,13 @@ function hud() {
 }
 function test() {
   if (!game.design.length) { say('Build something first! Drag from a red bolt.'); sfx.no(); return; }
-  game.sim = makeSim(L, game.design); game.state = 'test'; game.acc = 0; game.resultT = 0;
+  game.sim = makeSim(L, game.design); game.state = 'test'; game.acc = 0; game.resultT = 0; game.shown = false; game.rec = []; game.evI = 0; clearStubs();
   game.sim.beams.forEach((b, i) => { b.mesh = beamMeshes[i]; });
+  boltMeshes.forEach(bm => { const [x, y] = bm.userData.xy, nd = game.sim.nodes.find(q => Math.abs(q.x0 - x) < 1e-6 && Math.abs(q.y0 - y) < 1e-6); bm.userData.node = nd ? nd.i : -1; });
   setXray(!!S.xray);
   $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true);
 }
-function stopTest() { lightsFor(false); game.state = 'build'; game.sim = null; sfx.engine(false); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); drawTools(); }
+function stopTest() { lightsFor(false); game.state = 'build'; game.sim = null; game.rec = []; sfx.engine(false); clearStubs(); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); $('slowmo').classList.add('hide'); drawTools(); snapCamera(); }
 /* ----------------------------- Rivet the beaver and the engineer's report -----------------------------
    Beavers really are builders: they cut trees with their teeth and build dams
    from sticks and mud. Rivet looks at a test and tells you about it. */
@@ -361,6 +429,7 @@ function finish(state) {
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
   btn('🔧 Build', 'alt', stopTest);
   const R = game.report;
+  if (game.sim && game.sim.broke && game.rec.length > 10) btn('🎬 Slow motion', 'alt', startReplay);
   if (R && R.first >= 0) btn('👀 Show me', 'alt', () => showBeam(R.first, R.firstPull, advice(R.firstPull)));
   else if (R && (R.pull >= 0 || R.push >= 0)) { const ps = game.sim.beams[R.pull], pp = game.sim.beams[R.push], usePull = ps && (!pp || ps.pullMax >= pp.pushMax); btn('👀 Hardest beam', 'alt', () => showBeam(usePull ? R.pull : R.push, usePull, 'This beam worked the hardest. It was ' + (usePull ? 'pulled' : 'pushed') + '.')); }
   if (won) btn(LI < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu', 'big go', () => { if (LI < LEVELS.length - 1) startLevel(LI + 1); else home(); });
@@ -370,7 +439,7 @@ function finish(state) {
 function starsFor(c) { return c <= L.budget * 0.8 ? 3 : c <= L.budget ? 2 : 1; }
 // the stars are saved the moment the vehicle crosses, even if the player leaves before the card shows
 function recordWin() { const st = starsFor(cost(game.design)); if (st > (S.stars[LI] || 0)) { S.stars[LI] = st; save(); } }
-function home() { lightsFor(false); game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
+function home() { lightsFor(false); clearStubs(); $('slowmo').classList.add('hide'); game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   const box = $('levels'); box.innerHTML = '';
@@ -415,6 +484,7 @@ const sfx = {
   no: () => tone(180, 0.2, 0.15, 'square'),
   snap: () => { tone(1800, 0.15, 0.3, 'noise', 0, 300); tone(120, 0.3, 0.25, 'sine', 0, 50); },
   splash: () => tone(900, 1.0, 0.3, 'noise', 0, 150),
+  plop: () => { tone(500 + Math.random() * 300, 0.12, 0.12, 'sine', 0, 180); tone(1200, 0.25, 0.05, 'noise', 0.02, 400); },
   creak: () => tone(140 + Math.random() * 60, 0.35, 0.06, 'sawtooth', 0, 90),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, 0.12, 'triangle', i * 0.1)),
   engine: (on) => {
@@ -434,16 +504,26 @@ function burst(x, y, z, n, col, sp, up) { for (let k = 0; k < n; k++) { const i 
 function confetti() { for (let k = 0; k < 6; k++) burst(game.sim ? game.sim.finishX + rnd(-2, 2) : 0, 2 + rnd(0, 2), rnd(-1, 1), 30, [0xe0402a, 0xffc21a, 0x2fb04a, 0x1e6ad8, 0xff6ad0], 3, 7); }
 
 /* ----------------------------- camera ----------------------------- */
+const camBase = { pos: new THREE.Vector3(4, 4, 30), look: new THREE.Vector3(4, 0, 0) }, camNow = { pos: new THREE.Vector3(4, 4, 30), look: new THREE.Vector3(4, 0, 0) }, camT = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+function snapCamera() { camNow.pos.copy(camBase.pos); camNow.look.copy(camBase.look); camera.position.copy(camNow.pos); camera.lookAt(camNow.look); }
+// where the camera wants to be: riding along with the vehicle, close to the break in a replay, or showing the whole bridge
+function camGoal() {
+  const s = game.sim;
+  if (game.state === 'replay' && game.replay) { const f = game.replay.focus; camT.pos.set(f[0] + 1.5, f[1] + 1.3, 12); camT.look.set(f[0], f[1] - 0.5, 0); return camT; }
+  if (game.state === 'test' && s && S.follow) { const c = s.car, x = (c.rear.x + c.front.x) / 2, y = Math.max(-2.5, (c.rear.y + c.front.y) / 2); camT.pos.set(x - 2.5, y + 3.6, 14); camT.look.set(x + 1.2, y + 0.2, 0); return camT; }
+  return camBase;
+}
 function fitCamera() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-  if (!L) { camera.position.set(4, 4, 30); camera.lookAt(4, 0, 0); camera.updateProjectionMatrix(); return; }
+  if (!L) { camera.updateProjectionMatrix(); snapCamera(); return; }
   // frame the gap(s), the towers and a little land on each side
   const x0 = L.ground[0][1] - 4, x1 = L.ground[L.ground.length - 1][0] + 4;
   const ys = anchorList(L).map(a => a[1]).concat([0, -3.6]), y0 = Math.min(...ys) - 1, y1 = Math.max(...ys, 2) + 2.2;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, halfW = (x1 - x0) / 2, halfH = (y1 - y0) / 2, fov = camera.fov * Math.PI / 180;
   const extra = w < h ? 1.1 : 1.0;
   const dist = Math.max(halfH * 1.35, halfW / camera.aspect * 1.08) / Math.tan(fov / 2) * extra;
-  camera.position.set(cx, cy + dist * 0.18, dist); camera.lookAt(cx, cy - 0.4, 0); camera.updateProjectionMatrix();
+  camBase.pos.set(cx, cy + dist * 0.18, dist); camBase.look.set(cx, cy - 0.4, 0); camera.updateProjectionMatrix();
+  if (game.state !== 'test' && game.state !== 'replay') snapCamera();
   sun.target.position.set(cx, 0, 0); sun.position.set(cx - 12, 22, 18);
 }
 addEventListener('resize', fitCamera);
@@ -468,30 +548,32 @@ function frame(now) {
   // gently pulse the joints you can build from
   if (game.state === 'build') boltMeshes.forEach(b => b.scale.setScalar(1 + 0.08 * Math.sin(now * 0.006)));
   if (hlMesh) { hlMesh.visible = game.state === 'build'; hlMat.opacity = 0.25 + 0.2 * Math.sin(now * 0.008); }
-  // testing
+  // testing: step the physics, record a snapshot (for the replay), and draw it
   if (game.state === 'test' && game.sim) {
     const s = game.sim; game.acc += dt;
-    let n = 0; const before = s.broke;
+    let n = 0;
     while (game.acc >= STEP && n < 40) { game.acc -= STEP; s.step(); n++; }
-    if (s.broke > before) { sfx.snap(); toast('SNAP!'); }
-    s.beams.forEach(b => {
-      if (!b.mesh) return;
-      if (b.broken) { if (b.mesh.visible) { b.mesh.visible = false; burst((b.a.x + b.b.x) / 2, (b.a.y + b.b.y) / 2, 0, 14, b.m === 'wood' ? 0xb57a3e : 0x8aa0b8, 2, 3); } return; }
-      placeBeam(b.mesh, b.a.x, b.a.y, b.b.x, b.b.y);
-      if (game.xray) { xrayBeam(b, now); return; }
-      const col = stressColor(b.stress);
-      b.mesh.children.forEach(c => { if (c.userData.kind === 'arrow') { c.visible = false; return; } c.material.emissive.copy(col); c.material.emissiveIntensity = c.userData.kind === 'slab' ? 0.25 + b.stress * 0.35 : 0.45; if (c.userData.kind !== 'slab') c.material.color.copy(col); });
-    });
-    boltMeshes.forEach(bm => { const [x, y] = bm.userData.xy, nd = s.nodes.find(q => Math.abs(q.x0 - x) < 1e-6 && Math.abs(q.y0 - y) < 1e-6); if (nd) bm.position.set(nd.x, nd.y, 0); });
-    placeVehicle(s.car.rear, s.car.front);
-    creakT -= dt; if (s.maxStress > 0.7 && creakT <= 0) { sfx.creak(); creakT = 0.6; }
+    const snap = snapshot(s); if (game.rec.length < 4000) game.rec.push(snap);
+    drawSnap(s, snap, now);
+    while (game.evI < s.events.length) playEvent(s, s.events[game.evI++]);
+    creakT -= dt; if (s.state === 'running' && s.maxStress > 0.7 && creakT <= 0) { sfx.creak(); creakT = 0.6; }
     if (s.state !== 'running') {
-      if (!game.resultT) { game.resultT = now; if (s.state === 'won') recordWin(); if (s.state === 'fell') { sfx.splash(); burst(s.car.front.x, -3.5, 0, 80, [0xffffff, 0x9fd8ff], 2.5, 6); } }
-      if (now - game.resultT > (s.state === 'won' ? 900 : 1400) && $('result').classList.contains('hide')) finish(s.state);
-      if (s.state === 'fell' && s.car.front.y > -6) { s.car.rear.y -= dt * 3; s.car.front.y -= dt * 3; }      // sink a little after the splash
+      if (!game.resultT) { game.resultT = now; sfx.engine(false); if (s.state === 'won') recordWin(); }
+      if (now - game.resultT > (s.state === 'won' ? 900 : 1800) && $('result').classList.contains('hide') && !game.shown) { game.shown = true; finish(s.state); }
     }
   }
+  // the slow-motion replay of the moment it broke
+  if (game.state === 'replay' && game.sim) {
+    const s = game.sim, R = game.replay, t0 = R.t; R.t += dt * R.speed;
+    while (R.k < game.rec.length - 1 && game.rec[R.k + 1].t <= R.t) R.k++;
+    drawSnap(s, game.rec[R.k], now);
+    s.events.forEach(e => { if (e.t > t0 && e.t <= R.t) playEvent(s, e); });
+    if (R.t >= R.end || R.k >= game.rec.length - 1) endReplay();
+  }
+  // the camera glides to where the action is
+  { const T = camGoal(); const k = 1 - Math.exp(-dt * (game.state === 'replay' ? 2.5 : 3)); camNow.pos.lerp(T.pos, k); camNow.look.lerp(T.look, k); camera.position.copy(camNow.pos); camera.lookAt(camNow.look); }
   for (let i = 0; i < NP; i++) { if (pLife[i] <= 0) continue; pLife[i] -= dt; pVel[i].y -= 9 * dt; pPos[i * 3] += pVel[i].x * dt; pPos[i * 3 + 1] += pVel[i].y * dt; pPos[i * 3 + 2] += pVel[i].z * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -999; }
+  rings.forEach(r => { if (r.life <= 0) return; r.life -= dt * 0.8; const k = 1 - r.life; r.m.scale.setScalar(0.5 + k * 3); r.m.material.opacity = Math.max(0, r.life) * 0.7; if (r.life <= 0) r.m.position.y = -999; });
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
   renderer.render(scene, camera);
 }
@@ -500,5 +582,6 @@ function frame(now) {
 L = LEVELS[Math.min(S.last || 0, LEVELS.length - 1)]; LI = S.last || 0;
 buildLand(); buildVehicle(L.vehicle); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
 window.BRIDGE = { ok: true, BUILD, game, S, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
+  _cam() { return { x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2) }; },
   _project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };
 requestAnimationFrame((t) => { last = t; frame(t); });

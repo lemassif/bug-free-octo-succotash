@@ -18,6 +18,7 @@
 
 export const GRID = 0.5;                      // joints snap to a half-meter grid
 export const G = 9.8, STEP = 1 / 240, ITER = 24;
+export const WATER = -3.6, RIVERBED = -7;     // the river's surface and its bottom
 
 /* Materials. cost: coins per meter. maxLen: longest beam you can place.
    compliance: how much it stretches per unit of force (smaller is stiffer).
@@ -115,7 +116,7 @@ export function makeSim(lv, design) {
   const wheel = (x) => ({ x, y: V.r, px: x, py: V.r, w: 2 / V.mass, contact: 0, spin: 0 });
   const car = { V, rear: wheel(startX - V.len), front: wheel(startX), done: false };
   const finishX = lv.ground[lv.ground.length - 1][0] + 4;
-  const sim = { lv, nodes, beams, ground, car, finishX, t: 0, state: 'running', broke: 0, maxStress: 0 };
+  const sim = { lv, nodes, beams, stubs: [], events: [], ground, car, finishX, t: 0, endT: 0, state: 'running', broke: 0, maxStress: 0 };
   sim.step = () => stepSim(sim);
   return sim;
 }
@@ -128,13 +129,32 @@ function contact(w, r, x0, y0, x1, y1, onPush) {
   const nx = ex / d, ny = ey / d; if (ny < 0.2) return null;
   return { t, nx, ny, pen: r - d, tx: dx / Math.sqrt(L2), ty: dy / Math.sqrt(L2), onPush };
 }
+/* A beam that snaps breaks into two halves. Each half stays pinned to its own
+   joint, so it swings down and dangles, and it falls if its joint falls. */
+function split(s, b) {
+  const a = b.a, c = b.b, mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2, vx = ((a.x - a.px) + (c.x - c.px)) / 2, vy = ((a.y - a.py) + (c.y - c.py)) / 2;
+  const half = (dx) => { const m = b.mat.density * b.L / 4 || 0.05; const n = { x: mx + dx, y: my, px: mx + dx - vx, py: my - vy, x0: NaN, y0: NaN, mass: m, w: 1 / m, fixed: false, i: s.nodes.length, piece: true }; s.nodes.push(n); return n; };
+  const ux = (c.x - a.x) / (b.L || 1) * 0.04;
+  const n1 = half(-ux), n2 = half(ux);
+  s.stubs.push({ a, b: n1, L: b.L / 2, m: b.m, mat: b.mat, of: b.i, t: s.t }, { a: n2, b: c, L: b.L / 2, m: b.m, mat: b.mat, of: b.i, t: s.t });
+}
 function stepSim(s) {
-  if (s.state !== 'running') return;
+  // after the end, the world keeps moving for a few seconds so broken pieces can fall and splash
+  if (s.state !== 'running' && s.t > s.endT + 5) return;
   const dt = STEP, dt2 = dt * dt;
   // move: gravity and a touch of air damping
   for (const n of s.nodes) { if (n.w === 0) continue; const vx = (n.x - n.px) * 0.9995, vy = (n.y - n.py) * 0.9995; n.px = n.x; n.py = n.y; n.x += vx; n.y += vy - G * dt2; }
   const car = s.car, wheels = [car.rear, car.front];
   for (const w of wheels) { const vx = (w.x - w.px), vy = (w.y - w.py); w.px = w.x; w.py = w.y; w.x += vx; w.y += vy - G * dt2; w.contact = 0; }
+  // the river: things that fall in splash, then slow down in the water and rest on the bottom
+  for (const n of s.nodes.concat(wheels)) {
+    if (n.w === 0) continue;
+    if (n.y < WATER) {
+      if (!n.wet) { n.wet = true; s.events.push({ t: s.t, x: n.x, k: n === car.rear || n === car.front ? 'car' : 'piece' }); }
+      n.px = n.x - (n.x - n.px) * 0.96; n.py = n.y - (n.y - n.py) * 0.96;
+      if (n.y < RIVERBED) { n.y = RIVERBED; n.py = n.y; }
+    }
+  }
   for (const b of s.beams) b.lambda = 0;
   let chassisL = 0;
   for (let it = 0; it < ITER; it++) {
@@ -147,6 +167,12 @@ function stepSim(s) {
       const alpha = b.mat.compliance / dt2, dl = (-C - alpha * b.lambda) / (wsum + alpha);
       b.lambda += dl;
       const nx = dx / d, ny = dy / d;
+      a.x -= a.w * dl * nx; a.y -= a.w * dl * ny; c.x += c.w * dl * nx; c.y += c.w * dl * ny;
+    }
+    // broken halves stay stiff and pinned to their joints
+    for (const b of s.stubs) {
+      const a = b.a, c = b.b, dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1e-9, wsum = a.w + c.w; if (wsum === 0) continue;
+      const dl = -(d - b.L) / wsum, nx = dx / d, ny = dy / d;
       a.x -= a.w * dl * nx; a.y -= a.w * dl * ny; c.x += c.w * dl * nx; c.y += c.w * dl * ny;
     }
     // the chassis keeps the wheels apart
@@ -185,14 +211,16 @@ function stepSim(s) {
     maxS = Math.max(maxS, b.stress);
     // the hardest each beam was pulled and pushed in this test (as a share of its strength)
     if (b.force >= 0) b.pullMax = Math.max(b.pullMax || 0, b.stress); else b.pushMax = Math.max(b.pushMax || 0, b.stress);
-    if (b.stress > 1) { b.broken = true; b.brokeAt = s.t; s.broke++; }
+    if (b.stress > 1) { b.broken = true; b.brokeAt = s.t; s.broke++; split(s, b); s.events.push({ t: s.t, k: 'snap', i: b.i }); }
   }
   s.maxStress = Math.max(s.maxStress * 0.995, maxS);
   s.t += dt;
+  if (s.state !== 'running') return;
   // how did it go?
   if (car.front.x > s.finishX && car.rear.x > s.finishX - car.V.len - 0.5) s.state = 'won';
   else if (car.front.y < -3 || car.rear.y < -3) s.state = 'fell';
   else if (s.t > 30) s.state = 'stuck';
+  if (s.state !== 'running') s.endT = s.t;
 }
 // run a whole test without graphics (for the tests and the 💡 check)
 export function runTest(lv, design, maxT) {

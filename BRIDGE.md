@@ -23,7 +23,7 @@ Play it: `bridge.html` (in the arcade) or the single-file build
 | `tools/build-bridge.js` | makes the playable single-file build |
 | `dist/little-engineer.html` | the latest build (one file, three.js and the engine inside) |
 | `dist/little-engineer-build-NN.html` | every build, kept |
-| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails |
+| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash |
 | `tests/bridge/play.js` | plays it in a real browser: dragging beams, every level's idea bridge, a breaking bridge, eraser and undo, saves, a tall screen, and the build from disk |
 
 ## Build and test
@@ -61,6 +61,11 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   the first beam to snap (or the hardest-working one). `reportHTML()` builds the
   report card from each beam's `pullMax` and `pushMax`. Safety factor = 1 over
   the highest share of strength any beam reached.
+- **Breaking**: `split()` in the engine turns a snapped beam into two stiff
+  halves (`sim.stubs`) with new joints at the break. The river (`WATER`) slows
+  anything that falls in and `RIVERBED` stops it. `sim.events` lists every
+  snap and splash with its time. The game keeps a snapshot of every drawn
+  frame (`game.rec`) so the replay can play it back.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -86,7 +91,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - Original work only. No copying another game's levels, art or names.
 - No stars or planets: keep the focus on engineering.
 - Saves are never lost: the key is `arcade.bridge.v1`
-  (`{ stars, designs, sound, last, xray }`). Add fields; never rename or reset.
+  (`{ stars, designs, sound, last, xray, follow }`). Add fields; never rename or reset.
 - Every level must stay solvable: `tests/bridge/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -98,3 +103,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 1 | 2026-12-19 | The first build: 10 bridge levels from a single plank to a cement mixer. Real truss physics, stress colors, snapping beams, 4 vehicles, an idea bridge for every level, stars for building under budget, saves, sound. |
 | 2 | 2026-12-19 | The Force X-ray (🩻 during a test): the world goes dim and every beam glows blue when it is pulled (tension) or orange when it is pushed (compression). Pulled beams get thinner with arrows pointing out; pushed beams get fatter with arrows pointing in (made much bigger than real so you can see it). The choice is saved (`xray`). The engine now keeps the hardest pull and push of every beam (`pullMax`, `pushMax`). |
 | 3 | 2026-12-19 | Rivet the beaver, an engineer helper (an original character in a yellow hard hat), now speaks every tip. The 🦫 Hint button runs a quiet test and points a glowing marker at the beam that snaps first (or works hardest), with true advice. Every test ends with an engineer's report: the hardest pulled beam, the hardest pushed beam, the bridge's weight compared to the vehicle, the cost, and the safety factor explained simply. 👀 Show me goes back to building with that beam marked. |
+| 4 | 2026-12-19 | Broken beams really fall: a beam that snaps splits into two halves that stay pinned to their joints, so they swing and dangle, and they fall when their joint falls. Anything that drops in the river splashes, with rings on the water and a plop. The world keeps moving for 5 seconds after the end. 🎬 Slow motion replays the moment the first beam snapped, at 3/10 speed, with the camera close to the break. 🎥 Follow rides the camera along with the vehicle (saved as `follow`). |

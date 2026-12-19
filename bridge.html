@@ -53,6 +53,8 @@
   .bar { display: inline-block; height: 9px; border-radius: 5px; vertical-align: middle; margin-left: 6px; }
   #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.7); z-index: 4; pointer-events: none; opacity: 0; text-align: center;
     font-weight: 900; font-size: clamp(26px, 6vw, 42px); color: #fff; text-shadow: 0 3px 0 #10233a, 0 0 18px rgba(0,0,0,.35); transition: opacity .3s, transform .3s; width: 92vw; }
+  #slowmo { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 130px); transform: translateX(-50%); z-index: 3; pointer-events: none; font-weight: 900; font-size: 22px; color: #fff; background: rgba(224,64,42,.9); padding: 6px 16px; border-radius: 12px; letter-spacing: 2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .55; } }
   #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
   .screen { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; background: rgba(16,35,58,.35); }
@@ -90,6 +92,7 @@
 <div id="legend" class="hide">How hard each beam works:<br><i style="background:#2fb04a"></i>easy<i style="background:#ffc21a"></i>hard<i style="background:#e0402a"></i>about to snap</div>
 <div id="tools" class="hide"></div>
 <div id="toast"></div>
+<div id="slowmo" class="hide">🎬 SLOW MOTION</div>
 
 <div id="title" class="screen">
   <div class="card">

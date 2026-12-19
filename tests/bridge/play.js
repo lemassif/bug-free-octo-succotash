@@ -62,6 +62,14 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
       const pk = await page.evaluate(() => window.BRIDGE.game.sim.beams.reduce((m, b) => [Math.max(m[0], b.pullMax), Math.max(m[1], b.pushMax)], [0, 0]));
       ok(pk[0] > 0.05 && pk[1] > 0.05, 'the engine keeps the hardest pull and push of each beam ' + pk.map(v => v.toFixed(2)));
     }
+    if (i === 4) {
+      // the follow camera rides along with the truck
+      await page.click('#bFollow'); await page.waitForTimeout(2500);
+      const fc = await page.evaluate(() => { const B = window.BRIDGE, c = B.game.sim.car; return { follow: B.S.follow, cam: B._cam(), car: (c.rear.x + c.front.x) / 2 }; });
+      ok(fc.follow && Math.abs(fc.cam.x - (fc.car - 2.5)) < 3 && fc.cam.z < 16, 'the follow camera rides along ' + JSON.stringify(fc));
+      await page.screenshot({ path: path.join(OUT, '05a-follow-L5.png') });
+      await page.click('#bFollow');
+    }
     if (i === 7) { ok(await page.evaluate(() => window.BRIDGE.game.xray && window.BRIDGE.S.xray), 'X-ray choice is remembered for the next test'); await page.click('#bXray'); ok(await page.evaluate(() => !window.BRIDGE.game.xray), 'X-ray turns off'); }
     const s = await waitState(page, ['won', 'fell', 'stuck'], 40000);
     ok(s === 'won', `level ${i + 1} idea bridge wins in the game (${s})`);
@@ -74,6 +82,15 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(s2 === 'fell', 'road with no triangles falls (' + s2 + ')');
   await page.waitForSelector('#result:not(.hide)', { timeout: 5000 });
   await page.screenshot({ path: path.join(OUT, '07-splash.png') });
+  const pieces = await page.evaluate(() => { const s = window.BRIDGE.game.sim; return { stubs: s.stubs.length, rec: window.BRIDGE.game.rec.length, splash: s.events.filter(e => e.k !== 'snap').length }; });
+  ok(pieces.stubs >= 2 && pieces.rec > 20 && pieces.splash > 0, 'snapped beams break into halves that fall and splash ' + JSON.stringify(pieces));
+  ok(await page.isVisible('#resB >> text=Slow motion'), 'a Slow motion button is on the card');
+  await page.click('#resB >> text=Slow motion'); await page.waitForTimeout(1500);
+  const rp = await page.evaluate(() => ({ st: window.BRIDGE.game.state, label: !document.getElementById('slowmo').classList.contains('hide'), cam: window.BRIDGE._cam() }));
+  ok(rp.st === 'replay' && rp.label, 'the slow-motion replay plays ' + JSON.stringify(rp));
+  await page.screenshot({ path: path.join(OUT, '06b-slowmo.png') });
+  await page.waitForSelector('#result:not(.hide)', { timeout: 30000 });
+  ok(await page.evaluate(() => window.BRIDGE.game.state === 'test' && !window.BRIDGE.game.replay), 'the replay ends back at the report card');
   const rep2 = await page.textContent('#report');
   ok(/Safety factor: less than 1/.test(rep2) && /snapped/.test(rep2), 'the report says the safety factor was less than 1');
   ok(await page.isVisible('#resB >> text=Show me'), 'a Show me button is on the card');
