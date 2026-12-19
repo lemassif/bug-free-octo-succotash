@@ -1,6 +1,6 @@
 // PING! engine test: every cave is the same each time, and Dot can fly from home
 // to every pup and every moth and back. Run: node tests/ping/engine.mjs
-import { LEVELS, BATS, closedGrid, blankMade, checkMade, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
+import { LEVELS, BATS, closedGrid, blankMade, checkMade, windAt, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
 let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 const t0 = Date.now();
 LEVELS.forEach((lv, i) => {
@@ -40,6 +40,23 @@ LEVELS.forEach((lv, i) => {
       ok(c.door.notes.every(n => n >= 0 && n < 4) && c.door.notes.join() === c2.door.notes.join(), tag + ': the song is the same every time');
     }
   } else ok(!c.door, tag + ': no door');
+  // drips, roots and wind: where the level says, in open air, and Dot still gets everywhere WITH the wind pushing (a real flight test)
+  ok((c.drips || []).length === (lv.drips || 0), tag + `: ${lv.drips || 0} drips`);
+  ok((c.roots || []).length === (lv.roots || 0), tag + `: ${lv.roots || 0} dangling roots`);
+  ok((c.wind || []).length === (lv.wind || 0), tag + `: ${lv.wind || 0} breezes`);
+  (c.drips || []).forEach(d => ok(!solid(c, d.x, d.y) && solid(c, d.x, d.y - 1) && !solid(c, d.x, d.y + d.fall - 1), tag + ': a drip hangs from the ceiling over open air'));
+  if (lv.wind) {
+    c.pups.forEach((pp, k) => {
+      const pa = path(c, c.home, pp); if (!pa) return; const b = { x: c.home.x, y: c.home.y, vx: 0, vy: 0 }; let j = 0, t = 0;
+      while (t < 120 && Math.hypot(pp.x - b.x, pp.y - b.y) > 0.9) {
+        while (j < pa.length - 1 && Math.hypot(pa[j].x - b.x, pa[j].y - b.y) < 1.2) j++;
+        const q = pa[Math.min(pa.length - 1, j + 2)], dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(7, d * 2.4);
+        const h = 1 / 120, f = h * 4, w = windAt(c, b.x, b.y); b.vx += (dx / d * sp - b.vx) * f + w.ax * h; b.vy += (dy / d * sp - b.vy) * f + w.ay * h;
+        b.x += b.vx * h; b.y += b.vy * h; collide(c, b, BAT_R); t += h;
+      }
+      ok(Math.hypot(pp.x - b.x, pp.y - b.y) <= 0.9, tag + `: Dot flies to pup ${k + 1} even with the wind pushing (${t.toFixed(1)} s)`);
+    });
+  }
   // the hidden bat friend: a real species, asleep somewhere Dot can fly to
   ok(c.friend && BATS.some(b => b.id === c.friend.id), tag + ': a bat friend hides here');
   if (c.friend) { ok(path(c, c.home, c.friend), tag + ': Dot can fly to the bat friend'); ok(c.friend.x === c2.friend.x && c.friend.y === c2.friend.y, tag + ': the friend is in the same place every time'); }

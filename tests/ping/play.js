@@ -211,6 +211,23 @@ const FLY = `(async (tx, ty, ms) => {
     ok(await page.isVisible('#title'), 'Back goes to the title');
     await page.evaluate(() => window.PING.startLevel(1)); await page.waitForTimeout(200);
   }
+  // build 9: a drip goes plop on Dot, roots swish, moving air pushes, and the music grows as pups are found
+  {
+    const D = await page.evaluate(async () => {
+      const P = window.PING, g = P.game, i = P.LEVELS.findIndex(l => l.name === 'Big Bat Home'); P.startLevel(i); P.openDoor(); await new Promise(r => setTimeout(r, 300));
+      const out = {};
+      const d = g.drips[0]; d.t = 0.9; P.teleport(d.x, d.y + 2.2); g.bat.vy = 0; await new Promise(r => setTimeout(r, 900)); out.plop = !!P.S.seen.drip;
+      const w = g.cave.wind[0]; P.teleport(w.x, w.y); await new Promise(r => setTimeout(r, 400)); out.windV = (g.bat.vx * w.dx + g.bat.vy * w.dy); out.wind = !!P.S.seen.wind;
+      const rt = g.roots[0], s = rt.strands[0]; P.teleport(rt.x + s.dx - 1.5, rt.y + s.len / 2 + 0.3); g.auto = { x: rt.x + s.dx + 2, y: rt.y + s.len / 2 + 0.3 }; await new Promise(r => setTimeout(r, 700)); g.auto = null; out.swish = !!P.S.seen.roots;
+      out.m0 = g.music.layers; const p = g.pups[0]; P.teleport(p.x - 0.3, p.y); await new Promise(r => setTimeout(r, 300)); out.m1 = g.music.layers;
+      return out;
+    });
+    await page.screenshot({ path: path.join(OUT, '07k-drips-roots.png') });
+    ok(D.plop, 'a falling drip goes plop on Dot');
+    ok(D.wind && D.windV > 0.3, 'moving air gives Dot a gentle push (' + D.windV.toFixed(2) + ')');
+    ok(D.swish, 'dangling roots swish when Dot brushes past');
+    ok(D.m0 === 0 && D.m1 >= 1, `the music grows when a pup is found (${D.m0} then ${D.m1} parts)`);
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');

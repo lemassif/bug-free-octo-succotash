@@ -33,25 +33,25 @@ export const LEVELS = [
   { name: 'Hello, Dark', icon: '🦇', theme: 'blue', seed: 11, friend: 'littlebrown', moss: 0, crystals: 1, pools: 1, W: 56, H: 34, len: 34, branches: 0, pups: 1, moths: 5, rad: [2.6, 3.4], twist: 0.5,
     teach: 'It is dark! Tap PING. Your squeak bounces off the rock, and the walls light up.',
     fact: 'Bats are the only mammals that can really fly.' },
-  { name: 'Listen!', icon: '👂', theme: 'blue', seed: 27, friend: 'fruit', moss: 2, crystals: 1, pools: 1, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
+  { name: 'Listen!', icon: '👂', drips: 2,  theme: 'blue', seed: 27, friend: 'fruit', moss: 2, crystals: 1, pools: 1, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
     teach: 'Hear that? A pup is calling eep! Fly toward the sound.',
     fact: 'Most bat squeaks are too high for people to hear. Bats can hear them just fine.' },
-  { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, friend: 'white', moss: 9, crystals: 1, pools: 1, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
+  { name: 'Twisty Tunnel', icon: '🌀', drips: 3, roots: 4,  theme: 'green', seed: 5, friend: 'white', moss: 9, crystals: 1, pools: 1, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
     teach: 'A twisty tunnel! Squeak often so you do not bonk.',
     fact: 'Bats are not blind. Many bats can see, but in the dark they use sound.' },
-  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, door: 3, friend: 'bumblebee', moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
+  { name: 'Crystal Cave', icon: '💎', drips: 4,  theme: 'purple', seed: 42, door: 3, friend: 'bumblebee', moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
     teach: 'Three pups are lost in the crystals. Find them all, then take them home.',
     fact: 'A bat wing is like a hand. Long finger bones hold up thin, stretchy skin.' },
-  { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, friend: 'spotted', moss: 2, crystals: 3, pools: 2, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
+  { name: 'Far Echo', icon: '📣', drips: 3, wind: 2,  theme: 'amber', seed: 77, friend: 'spotted', moss: 2, crystals: 3, pools: 2, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
     teach: 'Listen to the echo. A fast echo means the rock is close. A slow echo means it is far.',
     fact: 'Sound moves through air at about 343 meters every second. Bats time their echoes to know how far away things are.' },
-  { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, friend: 'freetail', moss: 10, crystals: 2, pools: 2, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
+  { name: 'Moth Party', icon: '🦋', drips: 3, roots: 5,  theme: 'green', seed: 9, friend: 'freetail', moss: 10, crystals: 2, pools: 2, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
     teach: 'So many moths! Bats find their dinner by squeaking, too.',
     fact: 'Some bats can catch more than a thousand tiny bugs in one night.' },
-  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, door: 4, friend: 'bulldog', moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
+  { name: 'Deep Down', icon: '⬇️', drips: 5, wind: 2,  theme: 'pink', seed: 123, door: 4, friend: 'bulldog', moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
     teach: 'A deep, big cave. Four pups are calling. Who is the farthest?',
     fact: 'A mother bat can find her own pup in a crowded cave by its voice and its smell.' },
-  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, door: 4, friend: 'longnose', moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
+  { name: 'Big Bat Home', icon: '🏠', drips: 5, roots: 4, wind: 3,  theme: 'amber', seed: 2024, door: 4, friend: 'longnose', moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
     teach: 'The biggest cave of all. Bring all five pups home to Mama!',
     fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' },
   // the Night Forest: open air, tree trunks and leafy crowns. Moths here can hear Dot squeak, and they zip away.
@@ -75,7 +75,7 @@ LEVELS.push(
   { world: 'sea', name: 'Kelp Forest', icon: '🌿', theme: 'sea', seed: 402, friend: 'beluga', speed: 60, range: 34, moss: 14, crystals: 0, pools: 0, W: 80, H: 50, len: 58, branches: 2, pups: 3, moths: 12, rad: [2.4, 3.3], twist: 0.9,
     teach: 'Soft kelp sends back a quiet echo. Listen for the calves whistling.',
     fact: 'Each bottlenose dolphin has its own whistle, like a name. A mother and her calf call each other with them.' },
-  { world: 'sea', name: 'Deep Reef', icon: '🐠', theme: 'sea', seed: 403, friend: 'sperm', speed: 60, range: 34, moss: 6, crystals: 3, pools: 0, W: 100, H: 62, len: 84, branches: 3, pups: 4, moths: 16, rad: [2.2, 3.2], twist: 1.0,
+  { world: 'sea', name: 'Deep Reef', icon: '🐠', wind: 3,  theme: 'sea', seed: 403, friend: 'sperm', speed: 60, range: 34, moss: 6, crystals: 3, pools: 0, W: 100, H: 62, len: 84, branches: 3, pups: 4, moths: 16, rad: [2.2, 3.2], twist: 1.0,
     teach: 'A big, deep reef. Sound goes fast under water, so your clicks reach far!',
     fact: 'Sound moves about four times faster in water than in air.' }
 );
@@ -157,7 +157,44 @@ export function makeCave(lv) {
   }
   dress(cave, lv);
   if (lv.door) placeDoor(cave, lv, main);
+  extras(cave, lv, main);
   return cave;
+}
+
+/* ----------------------------- drips, roots and moving air ----------------------------- */
+// Gentle things to listen and watch for. Nothing here can hurt Dot or block the way:
+//  - drips: water drops form on the ceiling and fall (a drop on Dot just goes plop)
+//  - roots: tree roots that grew down through the rock and dangle into the cave (soft, they swish)
+//  - wind: caves breathe; air flows along the tunnel and gives Dot a gentle push
+// Uses its own random numbers, so the cave and everything in it stay the same.
+export const WIND_PUSH = 2.6;      // cells per second per second, much less than Dot can fly
+function extras(cave, lv, main) {
+  const { W, H, grid, home } = cave, r = rng(lv.seed * 7717 + 3);
+  cave.drips = []; cave.roots = []; cave.wind = [];
+  const ceil = (x, y) => !grid[y * W + x] && grid[(y - 1) * W + x];
+  const fall = (x, y) => { let d = 0; while (y + d + 1 < H && !grid[(y + d + 1) * W + x]) d++; return d; };
+  for (let k = 0, t = 0; k < (lv.drips || 0) && t < 4000; t++) {
+    const x = 2 + Math.floor(r() * (W - 4)), y = 2 + Math.floor(r() * (H - 4));
+    if (!ceil(x, y) || fall(x, y) < 4 || Math.hypot(x - home.x, y - home.y) < 7 || cave.drips.some(d => Math.hypot(d.x - x, d.y - y) < 8)) continue;
+    cave.drips.push({ x: x + 0.5, y: y + 0.1, fall: fall(x, y) + 0.8, every: 2.2 + r() * 2 }); k++;
+  }
+  for (let k = 0, t = 0; k < (lv.roots || 0) && t < 4000; t++) {
+    const x = 2 + Math.floor(r() * (W - 4)), y = 2 + Math.floor(r() * (H - 4));
+    if (!ceil(x, y) || fall(x, y) < 5 || Math.hypot(x - home.x, y - home.y) < 8 || cave.roots.some(d => Math.abs(d.x - x) < 4 && Math.abs(d.y - y) < 4)) continue;
+    const n = 2 + Math.floor(r() * 3), strands = [];
+    for (let s = 0; s < n; s++) strands.push({ dx: (s - (n - 1) / 2) * 0.35 + (r() - 0.5) * 0.15, len: Math.min(fall(x, y) - 1.5, 1.6 + r() * 2) });
+    cave.roots.push({ x: x + 0.5, y, strands }); k++;
+  }
+  for (let k = 0; k < (lv.wind || 0) && main; k++) {
+    const i = Math.floor(main.length * (0.25 + 0.6 * (k + 0.5) / lv.wind)), a = main[Math.max(0, i - 3)], b = main[Math.min(main.length - 1, i + 3)], p = main[i];
+    let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy) || 1, sgn = r() < 0.5 ? 1 : -1; dx = dx / l * sgn; dy = dy / l * sgn;
+    cave.wind.push({ x: p.x, y: p.y, r: 3.8, dx, dy });
+  }
+}
+// the gentle push of moving air at a spot (0 outside the wind)
+export function windAt(c, x, y) {
+  let ax = 0, ay = 0; for (const w of (c.wind || [])) { const d = Math.hypot(x - w.x, y - w.y); if (d < w.r) { const f = WIND_PUSH * (1 - d / w.r * 0.5); ax += w.dx * f; ay += w.dy * f; } }
+  return { ax, ay };
 }
 
 /* ----------------------------- a cave you made ----------------------------- */
