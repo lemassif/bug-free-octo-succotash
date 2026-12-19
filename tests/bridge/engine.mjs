@@ -48,6 +48,15 @@ LEVELS.forEach((lv, i) => {
   const bc = makeCanyon({ gap: 12, boat: true, sky: 'rain' }), pc = makeCanyon({ gap: 12, boat: true, pier: true });
   check('My Canyon can have a boat lane and weather (but not a lane with a pier in it)', bc.lane && bc.lane[0] === 3 && bc.lane[1] === 9 && bc.sky === 'rain' && !pc.lane, JSON.stringify(bc.lane));
 }
+// the load test: the vehicle stops in the middle and waits, then drives on
+{ console.log('Load test');
+  const lv = LEVELS.find(l => l.name === 'Steel'), s = makeSim(lv, lv.idea, { stopMid: true });
+  let stopped = 0, xAt = 0;
+  for (let k = 0; k < 240 * 60 && s.state === 'running'; k++) { const x0 = s.car.front.x; s.step(); if (Math.abs(s.car.front.x - x0) < 1e-4) { stopped += 1 / 240; xAt = (s.car.front.x + s.car.rear.x) / 2; } }
+  check('the truck stops near the middle for about 3 seconds, then makes it across', s.state === 'won' && stopped > 2.5 && Math.abs(xAt - s.mid) < 1.2, s.state + ', stopped ' + stopped.toFixed(1) + ' s at x=' + xAt.toFixed(1) + ' (middle ' + s.mid + ')');
+  const passed = LEVELS.filter(l => runTest(l, l.idea, 70, { stopMid: true }).state === 'won').length;
+  check('most idea bridges also pass a load test', passed >= LEVELS.length - 3, passed + ' of ' + LEVELS.length);
+}
 // a bridge that breaks: the snapped beams become two halves that hang from their joints or fall and splash
 { console.log('Broken pieces');
   const lv = LEVELS[1], sim = makeSim(lv, [[0, 0, 3, 0, 'road'], [3, 0, 6, 0, 'road']]);

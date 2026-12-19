@@ -228,6 +228,28 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok((await page.$$('#albumList .ab')).length === 1, 'a second tap takes it out');
   await page.click('#albumBack');
 
+  // the load test, challenges and badges
+  await page.evaluate(() => { window.BRIDGE.startLevel(3); window.BRIDGE.setDesign(window.BRIDGE.LEVELS[3].idea.map(b => b.slice())); });
+  await page.click('#bLoad'); ok(await page.evaluate(() => window.BRIDGE.game.load), 'the 🛑 Load test button turns it on');
+  await page.click('#bTest');
+  let held = false; for (let k = 0; k < 120 && !held; k++) { await page.waitForTimeout(250); held = await page.evaluate(() => { const s = window.BRIDGE.game.sim; return s.hold > 0.5 && s.hold < 3; }); }
+  ok(held, 'the truck stops and waits in the middle');
+  await page.screenshot({ path: path.join(OUT, '13-load-test.png') });
+  ok((await waitState(page, ['won', 'fell', 'stuck', 'bent'], 60000)) === 'won', 'then it drives on and gets across');
+  await page.waitForSelector('#result:not(.hide)', { timeout: 6000 });
+  const chal = await page.textContent('#report');
+  ok(/Challenges/.test(chal) && /load test/.test(chal), 'the card lists the challenges');
+  ok(await page.evaluate(() => window.BRIDGE.S.best[3] && window.BRIDGE.S.best[3].load === true && !!window.BRIDGE.S.badges.load), 'the load test is saved for the level, and the Load Tester badge is won');
+  await page.screenshot({ path: path.join(OUT, '14-challenges.png') });
+  await page.evaluate(() => window.BRIDGE.home()); await page.waitForTimeout(200);
+  ok(/🛑/.test(await page.textContent('#levels .lv[data-i="3"]')), 'the level button shows the load test mark');
+  ok(/Badges \(\d+\/\d+\)/.test(await page.textContent('#bBadges')), 'the title shows the badge count');
+  await page.click('#bBadges'); await page.waitForTimeout(200);
+  const bg = await page.evaluate(() => ({ got: document.querySelectorAll('#badgeList .bg.got').length, all: document.querySelectorAll('#badgeList .bg').length, ids: Object.keys(window.BRIDGE.S.badges) }));
+  ok(bg.all === bg.got + (bg.all - bg.got) && ['cross', 'snap', 'xray', 'replay', 'hint', 'load', 'train', 'boat', 'canyon', 'world-river'].every(k => bg.ids.includes(k)), 'badges were won along the way ' + JSON.stringify(bg));
+  await page.screenshot({ path: path.join(OUT, '15-badges.png') });
+  await page.click('#badgesBack');
+
   // tall screen (iPad portrait)
   await page.setViewportSize({ width: 820, height: 1180 }); await page.evaluate(() => window.BRIDGE.startLevel(8)); await page.click('#bIdea'); await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(OUT, '09-tall-L9.png') });

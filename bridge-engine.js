@@ -44,6 +44,7 @@ export const VEHICLES = {
   loco:   { name: 'Train',         mass: 12, len: 3.0, r: 0.4,  speed: 2.2, color: 0x2a9a5a, rail: true, part: true },
   wagon:  { name: 'Wagon',         mass: 9,  len: 3.0, r: 0.4,  speed: 2.2, color: 0xc8502a, rail: true, part: true }
 };
+export const LOAD_WAIT = 3;             // seconds the vehicle waits in the middle in a load test
 export const COUPLER = 0.9;              // meters between one train car and the next
 
 /* Levels. ground: flat land spans [x0, x1] at height 0 (cliff tops); the river is below.
@@ -199,7 +200,10 @@ export function canPlace(lv, design, b) {
 }
 
 /* ----------------------------- the test run ----------------------------- */
-export function makeSim(lv, design) {
+/* opts.stopMid: the load test. The vehicle stops with its middle over the
+   middle of the river, waits 3 seconds, then drives on. Engineers really do
+   this: they park heavy trucks on a new bridge and measure how it bends. */
+export function makeSim(lv, design, opts) {
   const nodes = [], key = (x, y) => x.toFixed(3) + ',' + y.toFixed(3), byKey = new Map();
   const node = (x, y, fixed) => { const k = key(x, y); if (byKey.has(k)) { const n = byKey.get(k); if (fixed) n.fixed = true; return n; } const n = { x, y, px: x, py: y, x0: x, y0: y, mass: 0, w: 0, fixed: !!fixed, i: nodes.length }; nodes.push(n); byKey.set(k, n); return n; };
   anchorList(lv).forEach(([x, y]) => node(x, y, true));
@@ -214,7 +218,8 @@ export function makeSim(lv, design) {
   const finishX = lv.ground[lv.ground.length - 1][0] + 4;
   // a railroad must stay almost flat: the joints under the track may only sag this far (meters)
   const roadNodes = lv.maxSag ? [...new Set(beams.filter(b => b.mat.road).flatMap(b => [b.a, b.b]))].filter(n => !n.fixed) : [];
-  const sim = { lv, nodes, beams, stubs: [], events: [], ground, cars, car: cars[0], wheels: cars.flatMap(c => [c.rear, c.front]), roadNodes, sag: 0, finishX, t: 0, endT: 0, state: 'running', broke: 0, maxStress: 0 };
+  const mid = (lv.ground[0][1] + lv.ground[lv.ground.length - 1][0]) / 2;
+  const sim = { lv, opts: opts || {}, mid, hold: 0, held: false, nodes, beams, stubs: [], events: [], ground, cars, car: cars[0], wheels: cars.flatMap(c => [c.rear, c.front]), roadNodes, sag: 0, finishX, t: 0, endT: 0, state: 'running', broke: 0, maxStress: 0 };
   sim.step = () => stepSim(sim);
   return sim;
 }
@@ -294,12 +299,14 @@ function stepSim(s) {
   for (const w of wheels) {
     if (!w.contact) continue;
     const vx = (w.x - w.px) / dt, vy = (w.y - w.py) / dt, vt = vx * w.tx + vy * w.ty;
-    const want = s.state === 'bent' ? 0 : s.cars[0].V.speed;                 // a train on a bendy track stops to be safe
+    const want = s.state === 'bent' || (s.hold > 0 && s.hold < LOAD_WAIT) ? 0 : s.cars[0].V.speed;   // a train on a bendy track stops to be safe
     const dv = Math.max(-12 * dt, Math.min(12 * dt, want - vt));
     w.px -= w.tx * dv * dt; w.py -= w.ty * dv * dt;
     // rolling friction across the road: no sliding sideways along the normal
   }
   for (const w of wheels) w.spin += ((w.x - w.px)) / w.r;
+  // the load test: stop when the middle of the vehicle (or train) is over the middle of the river
+  if (s.opts.stopMid && !s.held) { const a = s.cars[0].front.x, b = s.cars[s.cars.length - 1].rear.x; if ((a + b) / 2 >= s.mid - 0.4 || s.hold > 0) { s.hold += dt; if (s.hold >= LOAD_WAIT + 0.6) s.held = true; } }
   // how far the track has sagged under the train (the deepest any track joint has gone down)
   // (it counts only while the train is out over the river, so the bridge can settle first)
   if (s.roadNodes.length && wheels.some(w => w.x > s.lv.ground[0][1] && w.x < s.lv.ground[s.lv.ground.length - 1][0])) for (const n of s.roadNodes) { const d = n.y0 - n.y; if (d > s.sag) s.sag = d; }
@@ -324,12 +331,12 @@ function stepSim(s) {
   if (s.cars[0].front.x > s.finishX && last.rear.x > s.finishX - last.V.len - 0.5 - (s.cars.length - 1) * 0) s.state = 'won';
   else if (wheels.some(w => w.y < -3)) s.state = 'fell';
   else if (s.lv.maxSag && s.sag > s.lv.maxSag && !s.broke) s.state = 'bent';
-  else if (s.t > 30 + s.cars.length * 4) s.state = 'stuck';
+  else if (s.t > 30 + s.cars.length * 4 + (s.opts.stopMid ? LOAD_WAIT + 2 : 0)) s.state = 'stuck';
   if (s.state !== 'running') s.endT = s.t;
 }
 // run a whole test without graphics (for the tests and the 💡 check)
-export function runTest(lv, design, maxT) {
-  const s = makeSim(lv, design); const n = Math.round((maxT || 50) / STEP);
+export function runTest(lv, design, maxT, opts) {
+  const s = makeSim(lv, design, opts); const n = Math.round((maxT || 50) / STEP);
   for (let i = 0; i < n && s.state === 'running'; i++) s.step();
   return { state: s.state, t: s.t, broke: s.broke, maxStress: s.maxStress, sim: s };
 }

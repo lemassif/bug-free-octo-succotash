@@ -96,6 +96,16 @@
   .ab small { display: block; color: #5a6a80; font-weight: 700; font-size: 12px; }
   .ab .del { position: absolute; top: 4px; right: 4px; background: rgba(255,255,255,.9); border-radius: 10px; padding: 4px 7px; font-size: 14px; font-weight: 800; }
   .ab .del.sure { background: var(--red); color: #fff; }
+  #badgeList { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .bg { background: #fff; border-radius: 16px; padding: 10px 8px; box-shadow: 0 4px 0 #c8d4e8; opacity: .45; filter: grayscale(1); }
+  .bg.got { opacity: 1; filter: none; box-shadow: 0 4px 0 #e8a10a; background: #fff8e0; }
+  .bg b { display: block; font-size: 34px; }
+  .bg strong { display: block; font-size: 15px; margin: 2px 0; }
+  .bg small { display: block; color: #5a6a80; font-weight: 700; font-size: 12px; line-height: 1.25; }
+  #badgePop { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 64px); z-index: 8; display: flex; gap: 10px; align-items: center; background: #fff8e0; border: 3px solid #ffc21a; border-radius: 18px; padding: 8px 16px 8px 10px; font-weight: 900; box-shadow: 0 6px 0 rgba(16,35,58,.2); transform: translateX(130%); transition: transform .35s; pointer-events: none; }
+  #badgePop.show { transform: none; }
+  #badgePop b { font-size: 36px; }
+  .lv .ch { display: block; font-size: 12px; margin-top: 2px; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #7ec8f0; }
 </style>
 </head>
@@ -118,7 +128,7 @@
     <h1>LITTLE<br>ENGINEER</h1>
     <div class="sub">🌉 Build bridges from road, wood, steel and cable.<br>Then test them with real trucks and trains!</div>
     <div class="row"><button class="btn big go" id="bPlay">🔧 BUILD</button></div>
-    <div class="row"><button class="btn" id="bSand">🏜️ My Canyon</button><button class="btn" id="bAlbum">📸 My Bridges</button></div>
+    <div class="row"><button class="btn" id="bSand">🏜️ My Canyon</button><button class="btn" id="bAlbum">📸 My Bridges</button><button class="btn" id="bBadges">🏅 Badges</button></div>
     <div id="levels"></div>
     <div class="row"><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
     <div id="build"></div>
@@ -154,6 +164,16 @@
     <div class="row"><button class="btn alt" id="albumBack">◀ Back</button></div>
   </div>
 </div>
+
+<div id="badges" class="screen hide">
+  <div class="card wide">
+    <h2>🏅 Badges</h2>
+    <div class="sub" id="badgeCount"></div>
+    <div id="badgeList"></div>
+    <div class="row"><button class="btn alt" id="badgesBack">◀ Back</button></div>
+  </div>
+</div>
+<div id="badgePop"></div>
 
 <div id="msg" class="hide"></div>
 <script>setTimeout(function () { if (!window.BRIDGE || !window.BRIDGE.ok) { var m = document.getElementById('msg'); m.textContent = 'Little Engineer needs a browser with 3D graphics (WebGL). Try Safari or Chrome.'; m.classList.remove('hide'); } }, 7000);</script>

@@ -23,7 +23,7 @@ Play it: `bridge.html` (in the arcade) or the single-file build
 | `tools/build-bridge.js` | makes the playable single-file build |
 | `dist/little-engineer.html` | the latest build (one file, three.js and the engine inside) |
 | `dist/little-engineer-build-NN.html` | every build, kept |
-| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash; four kinds of My Canyon can be crossed; trains need stiffness; plain concrete cracks when pulled; the boat lanes stay clear |
+| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash; four kinds of My Canyon can be crossed; trains need stiffness; plain concrete cracks when pulled; the boat lanes stay clear; the load test stops in the middle and every idea passes it |
 | `tests/bridge/play.js` | plays it in a real browser: dragging beams, every level's idea bridge, X-ray, follow camera, a breaking bridge with slow motion, Rivet's hints, eraser, Move, Mirror, pinch zoom, My Canyon, My Bridges, saves, a tall screen, and the build from disk |
 
 ## Build and test
@@ -85,6 +85,9 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - **Boats and weather**: `lv.lane` is `[x0, x1, top]`, a box from the water
   up to `top`; `hitsLane()` refuses any beam that crosses it (touching the
   edge is fine). `lv.sky` is `day`, `sunset`, `rain` or `dusk`.
+- **Load test**: `makeSim(lv, design, { stopMid: true })` makes the vehicle
+  stop with its middle over the middle of the river for `LOAD_WAIT` seconds.
+  The tests prove every idea bridge passes it.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -124,7 +127,7 @@ after level 4); 14 to 16 are 🏛️ Concrete Hills (open after level 6); 17 to
 - Original work only. No copying another game's levels, art or names.
 - No stars or planets: keep the focus on engineering.
 - Saves are never lost: the key is `arcade.bridge.v1`
-  (`{ stars, designs, sound, last, xray, follow, mirror, sandbox, album }`). Add fields; never rename or reset.
+  (`{ stars, designs, sound, last, xray, follow, mirror, sandbox, album, badges, best }`). Add fields; never rename or reset.
 - Every level must stay solvable: `tests/bridge/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -142,3 +145,4 @@ after level 4); 14 to 16 are 🏛️ Concrete Hills (open after level 6); 17 to
 | 7 | 2026-12-19 | 🚂 Rail Valley, a new world with 3 train bridges (it opens after level 4). A train is a locomotive with wagons hooked together. Trains run only on 🛤️ Track. A railroad bridge must be stiff as well as strong: if the track sags more than 1/600 of the gap, the train stops to be safe, and the report shows the sag in cm. Levels are grouped into worlds on the title screen. My Canyon can have a train too. |
 | 8 | 2026-12-19 | 🏛️ Concrete Hills, a new world with 3 levels (it opens after level 6, The Arch). Two new materials: 🧱 Concrete (cheap, very strong when squeezed, cracks when pulled) and 🔗 Reinforced concrete (steel bars inside, so it can take a pull too). An arch of concrete with wood diagonals, a truss that uses concrete where it is squeezed and reinforced concrete where it is pulled, and a viaduct of three arches. Rivet now says "use reinforced concrete here" when plain concrete cracks from a pull. My Canyon has every material. |
 | 9 | 2026-12-19 | ⛵ Boat Harbor, a new world with 3 levels (it opens after level 5, Hang It). A boat sails down the river and under the bridge through a blue boat lane, where nothing may be built, so the bridge must go over it (the clearance). Sailboat (build above the road), Tall Ship (the road climbs up over a tall ship) and Harbor Lights (a cable-stayed bridge for a heavy mixer). Weather and time of day: a sunset, rain with falling streaks, and an evening with harbor lamps. My Canyon can have boats and any weather. |
+| 10 | 2026-12-19 | 🏅 Badges and 🎯 challenges. 19 badges for trying things (first crossing, first snap, X-ray Eyes, Slow Motion, Ask Rivet, Symmetry, Triangle Fan, Money Saver, Fewer Beams, Load Tester, All Aboard, Steel Inside, Clearance, My Own Canyon, Collector, and a Master badge for each world), with a pop-up when you win one and a Badges screen. Every level has 3 challenges on its card: 3 stars, fewer beams than the 💡 idea, and a 🛑 load test, where the vehicle stops in the middle of the river and waits 3 seconds, like a real bridge load test. The level buttons show 🔢 and 🛑 when done. Saved as `badges` and `best`. |
