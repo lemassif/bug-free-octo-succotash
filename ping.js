@@ -1,0 +1,361 @@
+/* ================================================================
+   PING! The bat who sees with sound. The game (2D canvas, touch).
+
+   The cave is dark. Tap PING and Dot squeaks: a ring of sound spreads
+   out, and the rock lights up where the sound hits it, at the moment the
+   sound gets there. Then the echo comes back to Dot's ears: sooner from
+   close rock, later from far rock, and from the left or the right (play
+   it with headphones!). The glow fades, but Dot remembers a little.
+
+   Lost pups call "eep!" now and then. Follow the sound, touch a pup, and
+   it follows you. Bring every pup home to Mama. Moths are snacks.
+
+   Hold a finger on the screen and Dot flies toward it. Arrow keys and the
+   space bar work too. The caves come from ping-engine.js.
+   Progress is saved in this browser only (localStorage).
+   ================================================================ */
+import { LEVELS, THEMES, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
+
+export const BUILD = { n: 1, date: '2026-12-19', note: 'The first build: 8 dark caves, a squeak you can see, echoes you can hear, and lost pups to bring home.' };
+
+const $ = (id) => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+if (!ctx) { $('msg').textContent = 'PING! needs a newer browser. Try Safari or Chrome.'; $('msg').classList.remove('hide'); throw new Error('no canvas'); }
+
+/* ----------------------------- save ----------------------------- */
+const KEY = 'arcade.ping.v1';
+const S = Object.assign({ done: {}, moths: {}, sound: true, last: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ----------------------------- the game state ----------------------------- */
+const game = { state: 'title', li: 0, lv: null, cave: null, theme: THEMES.blue, t: 0, bat: null, steer: null, auto: null, keys: {}, reveal: null, pending: [], rings: [], calls: [], pups: [], moths: [], trail: [], got: 0, bumps: 0, pingCd: 0, winT: 0, words: [], cam: { x: 0, y: 0 }, cs: 32, homeSaid: false };
+const MEM = 0.17;                       // how much of the cave Dot remembers after the glow fades
+const FADE = 3.6;                       // seconds for a glow to fade
+
+function loadLevel(i) {
+  const lv = LEVELS[i], cave = makeCave(lv);
+  game.li = i; game.lv = lv; game.cave = cave; game.theme = THEMES[lv.theme];
+  game.reveal = new Float32Array(cave.W * cave.H).fill(-1e9);
+  // the rock cells that touch air: the cave's walls
+  game.edge = new Uint8Array(cave.W * cave.H);
+  for (let y = 1; y < cave.H - 1; y++) for (let x = 1; x < cave.W - 1; x++) { const i = y * cave.W + x; if (cave.grid[i] && (!cave.grid[i - 1] || !cave.grid[i + 1] || !cave.grid[i - cave.W] || !cave.grid[i + cave.W])) game.edge[i] = 1; }
+  game.pending = []; game.rings = []; game.calls = []; game.trail = []; game.words = [];
+  game.bat = { x: cave.home.x + 1.5, y: cave.home.y, vx: 0, vy: 0, face: 1, flap: 0 };
+  game.pups = cave.pups.map((p, k) => ({ x: p.x, y: p.y, hx: p.x, hy: p.y, state: 'lost', seen: -1e9, callT: 1.5 + k * 1.3, ph: Math.random() * 6 }));
+  game.moths = cave.moths.map(m => ({ x: m.x, y: m.y, hx: m.x, hy: m.y, got: false, seen: -1e9, ph: Math.random() * 6 }));
+  game.got = 0; game.bumps = 0; game.winT = 0; game.homeSaid = false; game.t = 0;
+  game.cam.x = game.bat.x; game.cam.y = game.bat.y;
+}
+
+/* ----------------------------- squeaking ----------------------------- */
+function ping(fromX, fromY, quiet) {
+  const b = game.bat, x = fromX ?? b.x, y = fromY ?? b.y, cave = game.cave, now = game.t;
+  if (!quiet) { if (game.pingCd > 0) return false; game.pingCd = 0.3; }
+  game.rings.push({ x, y, t0: now });
+  const N = 480, sectors = new Array(16).fill(Infinity);
+  for (let k = 0; k < N; k++) {
+    const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), h = raycast(cave, x, y, dx, dy, PING_RANGE);
+    if (h.cell >= 0) { game.pending.push({ t: now + h.d / SOUND_SPEED, cell: h.cell }); const s = Math.floor(k / N * 16); sectors[s] = Math.min(sectors[s], h.d); }
+  }
+  // moths and pups light up too, if the sound can reach them
+  const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > PING_RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SOUND_SPEED); };
+  game.moths.forEach(m => { if (!m.got) see(m); }); game.pups.forEach(p => { if (p.state === 'lost') see(p); });
+  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d); }); }
+  return true;
+}
+// Dot can feel the rock right next to her, and Mama's roost is always a little lit
+function sense(x, y, r, n, age) {
+  const now = game.t;
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + now; const h = raycast(game.cave, x, y, Math.cos(a), Math.sin(a), r); if (h.cell >= 0 && game.reveal[h.cell] < now - age) game.reveal[h.cell] = now - age; }
+}
+
+// light a bit of wall, and the wall cells right beside it, so walls show as lines and not dots
+function lightWall(i, t) {
+  const R = game.reveal, E = game.edge, Wc = game.cave.W;
+  if (R[i] < t) R[i] = t;
+  for (const o of [-1, 1, -Wc, Wc, -Wc - 1, -Wc + 1, Wc - 1, Wc + 1]) { const j = i + o; if (E[j] && R[j] < t - 0.06) R[j] = t - 0.06; }
+}
+/* ----------------------------- each step of play ----------------------------- */
+const STEP = 1 / 120, MAXV = 7;
+function update(dt) {
+  game.t += dt; game.pingCd -= dt;
+  const b = game.bat, cave = game.cave, now = game.t;
+  // reveal rock as the sound reaches it
+  if (game.pending.length) { const keep = []; for (const p of game.pending) { if (p.t <= now) lightWall(p.cell, now); else keep.push(p); } game.pending = keep; }
+  game.rings = game.rings.filter(r => (now - r.t0) * SOUND_SPEED < PING_RANGE + 2);
+  game.calls = game.calls.filter(c => now - c.t0 < 1.6);
+  game.words = game.words.filter(w => now - w.t0 < 1.2);
+  if (game.state === 'title') { if (game.rings.length === 0 && Math.random() < dt * 0.9) ping(b.x, b.y, true); b.flap += dt * 9; sense(cave.home.x, cave.home.y, 5, 24, 1.2); return; }
+  if (game.state !== 'play' && game.state !== 'won') return;
+  // where Dot wants to go
+  let tx = 0, ty = 0, want = false;
+  const target = game.auto || (game.steer && screenToWorld(game.steer.sx, game.steer.sy));
+  if (target) { const dx = target.x - b.x, dy = target.y - b.y, d = Math.hypot(dx, dy); if (d > 0.15) { const sp = Math.min(MAXV, d * 2.4); tx = dx / d * sp; ty = dy / d * sp; want = true; } }
+  const k = game.keys, kx = (k.ArrowRight || k.d ? 1 : 0) - (k.ArrowLeft || k.a ? 1 : 0), ky = (k.ArrowDown || k.s ? 1 : 0) - (k.ArrowUp || k.w ? 1 : 0);
+  if (kx || ky) { const l = Math.hypot(kx, ky); tx = kx / l * MAXV * 0.85; ty = ky / l * MAXV * 0.85; want = true; }
+  if (game.state === 'won') want = false;
+  let bump = 0;
+  for (let s = 0; s < Math.ceil(dt / STEP); s++) {
+    const h = Math.min(STEP, dt);
+    if (want) { const f = Math.min(1, h * 4); b.vx += (tx - b.vx) * f; b.vy += (ty - b.vy) * f; } else { b.vx *= 1 - h * 1.6; b.vy *= 1 - h * 1.6; b.vy += Math.sin(now * 3) * 0.6 * h; }
+    b.x += b.vx * h; b.y += b.vy * h;
+    bump = Math.max(bump, collide(cave, b, BAT_R));
+  }
+  if (bump > 2.2) { game.bumps++; sfx.bonk(); game.words.push({ x: b.x, y: b.y - 0.8, t0: now, text: 'bonk!' }); sense(b.x, b.y, 2.5, 24, 0.2); }
+  if (Math.abs(b.vx) > 0.3) b.face = b.vx > 0 ? 1 : -1;
+  b.flap += dt * (want ? 16 : 9);
+  sense(b.x, b.y, 2.2, 20, 2.3); sense(cave.home.x, cave.home.y, 5, 16, 1.2);
+  // Dot's path, so the pups can follow it
+  const last = game.trail[game.trail.length - 1];
+  if (!last || Math.hypot(last.x - b.x, last.y - b.y) > 0.2) { game.trail.push({ x: b.x, y: b.y }); if (game.trail.length > 600) game.trail.shift(); }
+  // moths
+  game.moths.forEach(m => {
+    if (m.got) return; m.ph += dt * 2;
+    m.x = m.hx + Math.sin(m.ph * 0.7) * 0.6; m.y = m.hy + Math.sin(m.ph * 1.1) * 0.4;
+    if (Math.hypot(m.x - b.x, m.y - b.y) < 0.95) { m.got = true; game.got++; sfx.moth(); game.words.push({ x: m.x, y: m.y - 0.6, t0: now, text: 'yum!' }); hud(); }
+    if (Math.hypot(m.x - b.x, m.y - b.y) < 2.8) m.seen = Math.max(m.seen, now - 2.3);
+  });
+  // pups
+  let following = 0;
+  game.pups.forEach((p, i) => {
+    p.ph += dt * 6;
+    if (p.state === 'lost') {
+      p.y = p.hy + Math.sin(p.ph * 0.5) * 0.15;
+      if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); sfx.eep(clamp(dx / 14, -1, 1), d); }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a pup! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < 2.8) p.seen = Math.max(p.seen, now - 2.3);
+    } else if (p.state === 'follow') {
+      following++;
+      const tr = game.trail, idx = Math.max(0, tr.length - 1 - (following) * 6), q = tr[idx] || b;
+      p.x += (q.x - p.x) * Math.min(1, dt * 7); p.y += (q.y - p.y) * Math.min(1, dt * 7);
+    } else if (p.state === 'home') {
+      const a = (i / game.pups.length) * Math.PI - Math.PI, hx = cave.home.x + Math.cos(a) * 1.8, hy = cave.home.y - 1.2 + Math.sin(a) * 0.5;
+      p.x += (hx - p.x) * Math.min(1, dt * 3); p.y += (hy - p.y) * Math.min(1, dt * 3);
+    }
+  });
+  // home again?
+  const all = game.pups.every(p => p.state !== 'lost');
+  if (all && !game.homeSaid) { game.homeSaid = true; }
+  if (game.state === 'play' && all && Math.hypot(b.x - cave.home.x, b.y - cave.home.y) < 3.2) {
+    game.state = 'won'; game.winT = now; game.pups.forEach(p => { p.state = 'home'; }); sfx.win(); recordWin();
+    game.words.push({ x: cave.home.x, y: cave.home.y - 3, t0: now, text: 'Welcome home!' });
+  }
+  if (game.state === 'won' && now - game.winT > 2.2 && $('result').classList.contains('hide')) showResult();
+}
+function recordWin() { const i = game.li; S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; save(); }
+
+/* ----------------------------- drawing ----------------------------- */
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); game.cs = clamp(Math.min(W, H) / 18, 20, 46); }
+addEventListener('resize', resize); resize();
+const worldToScreen = (x, y) => ({ x: (x - game.cam.x) * game.cs + W / 2, y: (y - game.cam.y) * game.cs + H / 2 });
+function screenToWorld(sx, sy) { return { x: (sx - W / 2) / game.cs + game.cam.x, y: (sy - H / 2) / game.cs + game.cam.y }; }
+// a soft glowing dot, made once per color
+const dots = {};
+function dot(rgb) { const k = rgb.join(); if (dots[k]) return dots[k]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, `rgba(${rgb},1)`); rg.addColorStop(0.35, `rgba(${rgb},.55)`); rg.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); return (dots[k] = c); }
+const glowAlpha = (age, mem) => age < 0 ? 0 : age < 0.12 ? 1 : Math.max(mem, 1 - (age - 0.12) / FADE);
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const th = game.theme, cave = game.cave, cs = game.cs, now = game.t, rgb = th.wall;
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, th.bg1); bg.addColorStop(1, th.bg0); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (!cave) return;
+  // Mama's roost glows warm
+  const hm = worldToScreen(cave.home.x, cave.home.y), hg = ctx.createRadialGradient(hm.x, hm.y, 0, hm.x, hm.y, cs * 6);
+  hg.addColorStop(0, 'rgba(255,190,90,.28)'); hg.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = hg; ctx.fillRect(hm.x - cs * 6, hm.y - cs * 6, cs * 12, cs * 12);
+  // the rock that sound has touched
+  const x0 = Math.max(0, Math.floor(game.cam.x - W / 2 / cs) - 1), x1 = Math.min(cave.W - 1, Math.ceil(game.cam.x + W / 2 / cs) + 1);
+  const y0 = Math.max(0, Math.floor(game.cam.y - H / 2 / cs) - 1), y1 = Math.min(cave.H - 1, Math.ceil(game.cam.y + H / 2 / cs) + 1);
+  const D = dot(rgb), Dw = dot([255, 255, 255]), sz = cs * 1.9;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * cave.W + x, r = game.reveal[i]; if (r < -1e8) continue;
+    const age = now - r, a = glowAlpha(age, MEM); if (a <= 0.01) continue;
+    const sx = (x + 0.5 - game.cam.x) * cs + W / 2, sy = (y + 0.5 - game.cam.y) * cs + H / 2;
+    ctx.globalAlpha = a * 0.75; ctx.drawImage(age < 0.25 ? Dw : D, sx - sz / 2, sy - sz / 2, sz, sz);
+  }
+  // the sound rings
+  ctx.globalAlpha = 1;
+  game.rings.forEach(r => { const rad = (now - r.t0) * SOUND_SPEED, p = worldToScreen(r.x, r.y), f = 1 - rad / PING_RANGE; if (f <= 0) return;
+    for (let k = 0; k < 3; k++) { const rr = (rad - k * 0.7) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(${rgb},${(f * (0.55 - k * 0.15)).toFixed(3)})`; ctx.lineWidth = 3 - k; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
+  // a pup's call: little pink ripples where the sound starts
+  game.calls.forEach(c => { const age = now - c.t0, p = worldToScreen(c.x, c.y); for (let k = 0; k < 3; k++) { const rr = (age * 3 - k * 0.5) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(255,140,200,${Math.max(0, 0.7 - age * 0.45 - k * 0.15).toFixed(3)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
+  ctx.globalCompositeOperation = 'source-over';
+  // moths
+  game.moths.forEach(m => { if (m.got) return; const a = glowAlpha(now - m.seen, 0); if (a <= 0.02) return; const p = worldToScreen(m.x, m.y); ctx.globalAlpha = a; drawMoth(p.x, p.y, cs * 0.5, m.ph); });
+  ctx.globalAlpha = 1;
+  // Mama, hanging upside down at the roost
+  drawBat(hm.x, hm.y - cs * 1.6, cs * 1.25, now * 2, 1, true, '#7a5a9a');
+  // pups
+  game.pups.forEach(p => { const lost = p.state === 'lost', a = lost ? glowAlpha(now - p.seen, 0.0) : 1; if (a <= 0.02) return; const s = worldToScreen(p.x, p.y); ctx.globalAlpha = a; drawBat(s.x, s.y, cs * 0.75, p.ph * 2, p.x < game.bat.x ? 1 : -1, false, '#b08ad0'); });
+  ctx.globalAlpha = 1;
+  // Dot, with a little light of her own
+  const b = game.bat, bp = worldToScreen(b.x, b.y), bg2 = ctx.createRadialGradient(bp.x, bp.y, 0, bp.x, bp.y, cs * 2.2);
+  bg2.addColorStop(0, `rgba(${rgb},.22)`); bg2.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = bg2; ctx.fillRect(bp.x - cs * 2.2, bp.y - cs * 2.2, cs * 4.4, cs * 4.4);
+  drawBat(bp.x, bp.y, cs * 1.1, b.flap, b.face, false, '#8a64b8', b);
+  // words that float up
+  ctx.textAlign = 'center'; ctx.font = `900 ${Math.round(cs * 0.55)}px ui-rounded, system-ui, sans-serif`;
+  game.words.forEach(w => { const age = now - w.t0, p = worldToScreen(w.x, w.y - age * 1.2); ctx.globalAlpha = Math.max(0, 1 - age / 1.2); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.strokeText(w.text, p.x, p.y); ctx.fillText(w.text, p.x, p.y); });
+  ctx.globalAlpha = 1;
+  if (game.state === 'play') edgeArrows();
+}
+// arrows at the edge of the screen: toward a calling pup, or toward home once everyone is found
+function edgeArrows() {
+  const now = game.t, cs = game.cs;
+  const arrow = (wx, wy, color, label) => {
+    const p = worldToScreen(wx, wy), m = 46; if (p.x > m && p.x < W - m && p.y > m + 60 && p.y < H - m) return;
+    const cx = W / 2, cy = H / 2, dx = p.x - cx, dy = p.y - cy, s = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m - 30) / Math.abs(dy || 1e-6)), ax = cx + dx * s, ay = cy + dy * s, ang = Math.atan2(dy, dx);
+    ctx.save(); ctx.translate(ax, ay); ctx.fillStyle = color; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(ang); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(16, -9); ctx.lineTo(16, 9); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.font = '900 20px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, ax, ay + 1); ctx.textBaseline = 'alphabetic';
+  };
+  game.calls.forEach(c => { if (now - c.t0 < 1.4) arrow(c.x, c.y, 'rgba(255,120,190,1)', '🦇'); });
+  if (game.pups.every(p => p.state !== 'lost')) arrow(game.cave.home.x, game.cave.home.y, `rgba(255,${Math.round(170 + 40 * Math.sin(now * 5))},70,1)`, '🏠');
+}
+// a cute bat: round body, big ears, big eyes, scalloped wings
+function drawBat(x, y, s, flap, face, upside, color, me) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(face, upside ? -1 : 1);
+  const w = Math.sin(flap) * 0.55;
+  ctx.fillStyle = shade(color, -0.18);
+  [-1, 1].forEach(side => {
+    ctx.save(); ctx.scale(side, 1); ctx.rotate(-w * 0.9 * (upside ? 0.2 : 1));
+    ctx.beginPath(); ctx.moveTo(s * 0.18, -s * 0.12);
+    ctx.quadraticCurveTo(s * 0.7, -s * 0.62, s * 1.15, -s * 0.28);
+    ctx.quadraticCurveTo(s * 1.0, -s * 0.02, s * 0.9, s * 0.08); ctx.quadraticCurveTo(s * 0.78, -s * 0.06, s * 0.64, s * 0.12);
+    ctx.quadraticCurveTo(s * 0.5, -s * 0.02, s * 0.38, s * 0.14); ctx.quadraticCurveTo(s * 0.28, 0, s * 0.18, s * 0.1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(color, -0.35); ctx.lineWidth = Math.max(1, s * 0.03); ctx.beginPath(); ctx.moveTo(s * 0.2, -s * 0.1); ctx.lineTo(s * 0.9, s * 0.08); ctx.moveTo(s * 0.4, -s * 0.25); ctx.lineTo(s * 0.64, s * 0.12); ctx.stroke();
+    ctx.restore();
+  });
+  // ears
+  [-1, 1].forEach(side => { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(side * s * 0.1, -s * 0.38); ctx.lineTo(side * s * 0.34, -s * 0.74); ctx.lineTo(side * s * 0.36, -s * 0.28); ctx.fill();
+    ctx.fillStyle = '#ff9ccc'; ctx.beginPath(); ctx.moveTo(side * s * 0.18, -s * 0.38); ctx.lineTo(side * s * 0.32, -s * 0.62); ctx.lineTo(side * s * 0.32, -s * 0.34); ctx.fill(); });
+  // body and head
+  ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, s * 0.02, s * 0.3, s * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = shade(color, 0.15); ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.18, s * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, -s * 0.24, s * 0.26, 0, Math.PI * 2); ctx.fill();
+  // eyes look where Dot is going
+  const lx = me ? clamp(me.vx * face / 14, -0.3, 0.6) : 0.2, ly = me ? clamp(me.vy / 14, -0.4, 0.4) : 0;
+  [-1, 1].forEach(side => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(side * s * 0.11, -s * 0.27, s * 0.095, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1a1030'; ctx.beginPath(); ctx.arc(side * s * 0.11 + lx * s * 0.04, -s * 0.27 + ly * s * 0.04, s * 0.055, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(side * s * 0.11 + s * 0.02, -s * 0.29, s * 0.018, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = 'rgba(255,130,180,.55)'; [-1, 1].forEach(side => { ctx.beginPath(); ctx.arc(side * s * 0.19, -s * 0.17, s * 0.045, 0, Math.PI * 2); ctx.fill(); });
+  ctx.strokeStyle = '#2a1840'; ctx.lineWidth = Math.max(1, s * 0.025); ctx.beginPath(); ctx.arc(0, -s * 0.17, s * 0.05, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.restore();
+}
+function drawMoth(x, y, s, ph) {
+  const f = 0.55 + 0.45 * Math.abs(Math.sin(ph * 6));
+  const g = ctx.createRadialGradient(x, y, 0, x, y, s * 1.6); g.addColorStop(0, 'rgba(255,240,170,.45)'); g.addColorStop(1, 'rgba(255,240,170,0)'); ctx.fillStyle = g; ctx.fillRect(x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
+  ctx.fillStyle = '#fff3c4'; [-1, 1].forEach(side => { ctx.beginPath(); ctx.ellipse(x + side * s * 0.42 * f, y - s * 0.12, s * 0.42 * f, s * 0.32, side * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + side * s * 0.3 * f, y + s * 0.22, s * 0.26 * f, s * 0.2, -side * 0.3, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = '#c8a060'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.1, s * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+}
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return `rgb(${r},${g},${b})`; }
+
+/* ----------------------------- sound ----------------------------- */
+const AC = window.AudioContext || window.webkitAudioContext;
+let ac = null, dripT = 2;
+function audio() {
+  if (!AC) return;
+  if (!ac) { ac = new AC(); const m = ac.createGain(); m.gain.value = 0.9; m.connect(ac.destination); ac.master = m;
+    // a soft hum of the cave
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180; const g = ac.createGain(); g.gain.value = 0.035; lp.connect(g); g.connect(m); ac.hum = g;
+    [55, 55.7, 82.4].forEach(f => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(lp); o.start(); }); }
+  if (ac.state === 'suspended') ac.resume();
+  ac.hum.gain.value = S.sound ? 0.035 : 0;
+}
+function tone(f, f2, dur, vol, delay, pan, type) {
+  if (!ac || !S.sound || vol < 0.004) return;
+  const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0003, t + dur);
+  o.connect(g);
+  if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(ac.master); } else g.connect(ac.master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+const sfx = {
+  // the squeak we hear is much lower than a real bat's: most real bat calls are too high for people to hear
+  squeak: () => { tone(3400, 1500, 0.11, 0.16); tone(6800, 3000, 0.08, 0.03, 0, 0, 'triangle'); },
+  echo: (delay, pan, d) => tone(2300, 1500, 0.07, 0.16 * Math.pow(Math.max(0, 1 - d / (PING_RANGE + 2)), 1.3) + 0.01, delay, pan),
+  eep: (pan, d) => { const v = 0.22 * Math.max(0.08, 1 - d / 60); tone(1900, 2700, 0.09, v, 0, pan); tone(2100, 3000, 0.1, v, 0.14, pan); },
+  moth: () => { tone(1320, 0, 0.25, 0.1, 0, 0, 'triangle'); tone(1760, 0, 0.3, 0.08, 0.06, 0, 'triangle'); },
+  bonk: () => { tone(170, 70, 0.16, 0.25); tone(320, 120, 0.08, 0.08, 0, 0, 'square'); },
+  join: () => [880, 1100, 1320, 1760].forEach((f, i) => tone(f, 0, 0.18, 0.1, i * 0.07, 0, 'triangle')),
+  win: () => [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.35, 0.11, i * 0.12, 0, 'triangle')),
+  drip: () => { const pan = rnd(-1, 1); tone(1100, 420, 0.07, 0.05, 0, pan); tone(1000, 400, 0.07, 0.018, 0.35, -pan); }
+};
+
+/* ----------------------------- input ----------------------------- */
+cv.addEventListener('pointerdown', (e) => { audio(); if (game.state !== 'play') return; game.steer = { id: e.pointerId, sx: e.clientX, sy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+cv.addEventListener('pointermove', (e) => { if (game.steer && e.pointerId === game.steer.id) { game.steer.sx = e.clientX; game.steer.sy = e.clientY; } });
+const lift = (e) => { if (game.steer && e.pointerId === game.steer.id) game.steer = null; };
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+$('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (game.state === 'play') { ping(); $('pingBtn').classList.add('hit'); setTimeout(() => $('pingBtn').classList.remove('hit'), 120); } });
+addEventListener('keydown', (e) => { game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); if (game.state === 'play') ping(); } });
+addEventListener('keyup', (e) => { game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+addEventListener('blur', () => { game.keys = {}; game.steer = null; });
+
+/* ----------------------------- screens ----------------------------- */
+function startLevel(i) {
+  audio(); loadLevel(i); game.state = 'play'; S.last = i; save();
+  ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
+  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>Cave ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
+  hud(); say(game.lv.teach, 6500);
+  setTimeout(() => $('hint').classList.add('hide'), 9000);
+}
+function hud() {
+  const found = game.pups.filter(p => p.state !== 'lost').length;
+  $('pups').textContent = '🦇 ' + found + '/' + game.pups.length; $('pups').classList.toggle('got', found === game.pups.length);
+  $('moths').textContent = '🦋 ' + game.got + '/' + game.moths.length; $('moths').classList.toggle('got', game.got === game.moths.length && game.moths.length > 0);
+}
+function showResult() {
+  const i = game.li, last = i === LEVELS.length - 1;
+  $('resT').textContent = last ? 'You did it! Every pup is home!' : 'Everyone is home!';
+  $('resS').textContent = '🦇'.repeat(game.pups.length) + '  🦋 ' + game.got + '/' + game.moths.length;
+  $('resF').innerHTML = '💡 ' + game.lv.fact + (game.got < game.moths.length ? '<br><br>🦋 You ate ' + game.got + ' of ' + game.moths.length + ' moths. Can you find them all?' : '<br><br>🦋 You found every moth! Yum!');
+  const B = $('resB'); B.innerHTML = '';
+  const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
+  btn('↻ Again', 'alt', () => startLevel(i));
+  btn(last ? '🏠 Menu' : 'Next cave ▶', 'big go', () => last ? home() : startLevel(i + 1));
+  $('result').classList.remove('hide'); $('pingBtn').classList.add('hide');
+}
+function home() {
+  game.state = 'title'; game.steer = null; game.auto = null;
+  ['hud', 'pingBtn', 'hint', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
+  loadLevel(0); drawLevels();
+}
+const unlocked = (i) => i === 0 || !!S.done[i - 1] || !!S.done[i];
+function drawLevels() {
+  const box = $('levels'); box.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button'), open = unlocked(i);
+    b.className = 'lv' + (open ? '' : ' locked'); b.dataset.i = i;
+    b.innerHTML = '<b>' + (open ? lv.icon : '🔒') + '</b>' + (i + 1) + '. ' + lv.name + '<span class="st">' + (S.done[i] ? '✔ 🦋 ' + (S.moths[i] || 0) + '/' + lv.moths : open ? 'Ready!' : '') + '</span>';
+    b.addEventListener('click', () => { if (open) startLevel(i); });
+    box.appendChild(b);
+  });
+  let next = 0; while (next < LEVELS.length - 1 && S.done[next]) next++;
+  $('bPlay').textContent = S.done[0] ? '🔊 PLAY Cave ' + (next + 1) : '🔊 PLAY';
+  $('bPlay').onclick = () => startLevel(next);
+}
+let sayT = null;
+function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3000); }
+$('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
+$('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
+$('bSnd').textContent = S.sound ? '🔊' : '🔇';
+
+/* ----------------------------- the loop ----------------------------- */
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 20, (now - lastT) / 1000); lastT = now;
+  update(dt);
+  if (game.cave) { const b = game.bat, f = Math.min(1, dt * (game.state === 'title' ? 1 : 4)); game.cam.x += (b.x - game.cam.x) * f; game.cam.y += (b.y - game.cam.y) * f; }
+  if (game.state === 'play' && ac && S.sound) { dripT -= dt; if (dripT < 0) { dripT = rnd(2.5, 6); sfx.drip(); } }
+  draw();
+}
+{ const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
+loadLevel(0); drawLevels();
+window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, home,
+  path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
+  _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
+requestAnimationFrame((t) => { lastT = t; frame(t); });

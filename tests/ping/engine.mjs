@@ -1,0 +1,24 @@
+// PING! engine test: every cave is the same each time, and Dot can fly from home
+// to every pup and every moth and back. Run: node tests/ping/engine.mjs
+import { LEVELS, makeCave, path, raycast, collide, solid, BAT_R } from '../../ping-engine.js';
+let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
+const t0 = Date.now();
+LEVELS.forEach((lv, i) => {
+  const c = makeCave(lv), c2 = makeCave(lv), tag = `level ${i + 1} ${lv.name}`;
+  ok(c.grid.every((v, k) => v === c2.grid[k]), tag + ': the cave is the same every time');
+  ok(c.pups.length === lv.pups, tag + `: ${lv.pups} pups (${c.pups.length})`);
+  ok(c.moths.length === lv.moths, tag + `: ${lv.moths} moths (${c.moths.length})`);
+  ok(!solid(c, c.home.x, c.home.y), tag + ': home is open air');
+  for (let y = 0; y < c.H; y++) for (const x of [0, c.W - 1]) ok(c.grid[y * c.W + x] === 1, tag + ': the edge is rock');
+  let longest = 0;
+  c.pups.forEach((p, k) => { const pa = path(c, c.home, p); ok(pa, tag + `: Dot can fly to pup ${k + 1}`); if (pa) longest = Math.max(longest, pa.length); ok(Math.hypot(p.x - c.home.x, p.y - c.home.y) > 8, tag + `: pup ${k + 1} is not right at home`); });
+  c.moths.forEach((m, k) => ok(path(c, c.home, m), tag + `: Dot can reach moth ${k + 1}`));
+  // a squeak from home hits rock in every direction
+  for (let a = 0; a < 64; a++) { const h = raycast(c, c.home.x, c.home.y, Math.cos(a / 64 * 6.283), Math.sin(a / 64 * 6.283), 200); ok(h.cell >= 0, tag + ': squeak hits rock'); }
+  // Dot cannot fly through rock: aim hard at a wall many times
+  const p = { x: c.home.x, y: c.home.y, vx: 0, vy: 0 };
+  for (let s = 0; s < 400; s++) { p.vx = -8; p.vy = 0; p.x += p.vx / 60; collide(c, p, BAT_R); }
+  ok(!solid(c, p.x, p.y) && !solid(c, p.x - BAT_R + 0.05, p.y), tag + ': Dot stays out of the rock');
+  console.log(`${tag}: ${c.W}x${c.H}, ${c.pups.length} pups, ${c.moths.length} moths, farthest pup ${longest} cells away`);
+});
+console.log(fails ? fails + ' FAILED' : `all checks passed (${Date.now() - t0} ms)`); process.exit(fails ? 1 : 0);

@@ -1,0 +1,162 @@
+/* ================================================================
+   PING! The cave engine (no graphics, no imports, runs in Node too).
+
+   A cave is a grid of cells: 1 is rock, 0 is air. Each level's cave is
+   carved from its seed, so the same level is the same cave every time:
+   a main tunnel wanders away from home, side tunnels branch off it, and a
+   lost pup waits at the end of each. Moths flutter in the open air.
+
+   raycast() is how a squeak travels: in a straight line until it meets
+   rock. The game sends hundreds of these rays out in a ring when Dot
+   squeaks, and lights up the rock each one hits, at the moment the sound
+   would get there.
+   ================================================================ */
+
+export const SOUND_SPEED = 30;     // cells per second for the ring you see (slowed way down so you can watch it)
+export const PING_RANGE = 26;      // how far a squeak can reach, in cells
+export const BAT_R = 0.6;          // Dot's size, in cells
+
+export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// theme: the colors of the glow. All true facts below were checked.
+export const THEMES = {
+  blue:   { name: 'Blue Cave',    wall: [90, 220, 255],  bg0: '#050a18', bg1: '#0b1630' },
+  purple: { name: 'Crystal Cave', wall: [200, 140, 255], bg0: '#0b0618', bg1: '#1a0e30' },
+  green:  { name: 'Mossy Cave',   wall: [120, 255, 160], bg0: '#04100a', bg1: '#0a2016' },
+  amber:  { name: 'Warm Cave',    wall: [255, 190, 90],  bg0: '#140a04', bg1: '#24140a' },
+  pink:   { name: 'Rose Cave',    wall: [255, 140, 200], bg0: '#14050e', bg1: '#260c1c' }
+};
+
+export const LEVELS = [
+  { name: 'Hello, Dark', icon: '🦇', theme: 'blue', seed: 11, W: 56, H: 34, len: 34, branches: 0, pups: 1, moths: 5, rad: [2.6, 3.4], twist: 0.5,
+    teach: 'It is dark! Tap PING. Your squeak bounces off the rock, and the walls light up.',
+    fact: 'Bats are the only mammals that can really fly.' },
+  { name: 'Listen!', icon: '👂', theme: 'blue', seed: 27, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
+    teach: 'Hear that? A pup is calling eep! Fly toward the sound.',
+    fact: 'Most bat squeaks are too high for people to hear. Bats can hear them just fine.' },
+  { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
+    teach: 'A twisty tunnel! Squeak often so you do not bonk.',
+    fact: 'Bats are not blind. Many bats can see, but in the dark they use sound.' },
+  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
+    teach: 'Three pups are lost in the crystals. Find them all, then take them home.',
+    fact: 'A bat wing is like a hand. Long finger bones hold up thin, stretchy skin.' },
+  { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
+    teach: 'Listen to the echo. A fast echo means the rock is close. A slow echo means it is far.',
+    fact: 'Sound moves through air at about 343 meters every second. Bats time their echoes to know how far away things are.' },
+  { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
+    teach: 'So many moths! Bats find their dinner by squeaking, too.',
+    fact: 'Some bats can catch more than a thousand tiny bugs in one night.' },
+  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
+    teach: 'A deep, big cave. Four pups are calling. Who is the farthest?',
+    fact: 'A mother bat can find her own pup in a crowded cave by its voice and its smell.' },
+  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
+    teach: 'The biggest cave of all. Bring all five pups home to Mama!',
+    fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' }
+];
+
+/* ----------------------------- carving a cave ----------------------------- */
+export function makeCave(lv) {
+  const { W, H } = lv, r = rng(lv.seed * 7919 + 1), grid = new Uint8Array(W * H).fill(1);
+  const carve = (cx, cy, rad) => { for (let y = Math.max(1, Math.floor(cy - rad)); y <= Math.min(H - 2, Math.ceil(cy + rad)); y++) for (let x = Math.max(1, Math.floor(cx - rad)); x <= Math.min(W - 2, Math.ceil(cx + rad)); x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= rad * rad) grid[y * W + x] = 0; };
+  const M = 5, inside = (x, y) => x > M && x < W - M && y > M && y < H - M;
+  // one wandering tunnel: drifts its heading a little each step, and turns away from the cave's edges
+  function walk(x, y, ang, steps, radLo, radHi, bias) {
+    const pts = []; let phase = r() * 6;
+    for (let s = 0; s < steps; s++) {
+      ang += (r() - 0.5) * lv.twist;
+      if (bias != null) ang += Math.atan2(Math.sin(bias - ang), Math.cos(bias - ang)) * 0.08;
+      let nx = x + Math.cos(ang), ny = y + Math.sin(ang);
+      if (!inside(nx, ny)) { ang += Math.PI * (0.5 + r() * 0.5); nx = x + Math.cos(ang); ny = y + Math.sin(ang); if (!inside(nx, ny)) { nx = Math.max(M + 1, Math.min(W - M - 1, nx)); ny = Math.max(M + 1, Math.min(H - M - 1, ny)); } }
+      x = nx; y = ny; phase += 0.15 + r() * 0.1;
+      const rad = radLo + (radHi - radLo) * (0.5 + 0.5 * Math.sin(phase));
+      carve(x, y, rad); pts.push({ x, y });
+    }
+    return pts;
+  }
+  const home = { x: 7.5, y: H / 2 };
+  carve(home.x, home.y, 4.2);                                   // the roost where Mama waits
+  const main = walk(home.x, home.y, (r() - 0.5) * 0.6, lv.len, lv.rad[0], lv.rad[1], 0);
+  const ends = [];
+  const last = main[main.length - 1]; carve(last.x, last.y, lv.rad[1] + 0.6); ends.push(last);
+  for (let b = 0; b < lv.branches; b++) {
+    const from = main[Math.floor(main.length * (0.3 + 0.55 * (b + r() * 0.6) / Math.max(1, lv.branches)))] || main[main.length >> 1];
+    const side = (b % 2 ? 1 : -1) * (Math.PI / 2 + (r() - 0.5) * 0.8);
+    const pts = walk(from.x, from.y, side, Math.floor(lv.len * (0.35 + r() * 0.25)), lv.rad[0] * 0.85, lv.rad[1] * 0.85, side);
+    const e = pts[pts.length - 1]; carve(e.x, e.y, lv.rad[1]); ends.push(e);
+  }
+  // a few dead-end pockets just for exploring
+  for (let k = 0; k < Math.floor(lv.len / 25); k++) { const f = main[Math.floor(r() * main.length)]; walk(f.x, f.y, r() * Math.PI * 2, 8 + Math.floor(r() * 10), lv.rad[0] * 0.8, lv.rad[1] * 0.8); }
+  // round off the corners: rock with lots of air around it crumbles away
+  for (let pass = 0; pass < 2; pass++) {
+    const g2 = grid.slice();
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { if (!grid[y * W + x]) continue; let air = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!grid[(y + j) * W + x + i]) air++; if (air >= 5) g2[y * W + x] = 0; }
+    grid.set(g2);
+  }
+  const cave = { W, H, grid, home, pups: [], moths: [] };
+  // the pups wait at the far ends: farthest from home first
+  ends.sort((a, b) => Math.hypot(b.x - home.x, b.y - home.y) - Math.hypot(a.x - home.x, a.y - home.y));
+  for (let i = 0; i < lv.pups; i++) { const e = ends[i % ends.length]; const off = i >= ends.length ? 1.2 : 0; cave.pups.push(openNear(cave, e.x + off, e.y)); }
+  // moths: in roomy air, not too close to home or to each other
+  let tries = 0;
+  while (cave.moths.length < lv.moths && tries++ < 5000) {
+    const x = 2 + r() * (W - 4), y = 2 + r() * (H - 4);
+    if (!roomy(cave, x, y, 1.3) || Math.hypot(x - home.x, y - home.y) < 7) continue;
+    if (cave.moths.some(m => Math.hypot(m.x - x, m.y - y) < 4)) continue;
+    cave.moths.push({ x, y });
+  }
+  return cave;
+}
+export function solid(c, x, y) { const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= c.W || j >= c.H) return true; return c.grid[j * c.W + i] === 1; }
+export function roomy(c, x, y, rr) { for (let a = 0; a < 8; a++) if (solid(c, x + Math.cos(a * Math.PI / 4) * rr, y + Math.sin(a * Math.PI / 4) * rr)) return false; return !solid(c, x, y); }
+function openNear(c, x, y) { for (let rr = 0; rr < 8; rr += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a * Math.PI / 8) * rr, py = y + Math.sin(a * Math.PI / 8) * rr; if (roomy(c, px, py, 1.0)) return { x: px, y: py }; } return { x, y }; }
+
+/* ----------------------------- a squeak in a straight line ----------------------------- */
+// walks the grid cell by cell from (x, y) in direction (dx, dy) until it meets rock: returns how far, and which rock cell
+export function raycast(c, x, y, dx, dy, maxD) {
+  let i = Math.floor(x), j = Math.floor(y);
+  const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, tdx = Math.abs(1 / (dx || 1e-9)), tdy = Math.abs(1 / (dy || 1e-9));
+  let tx = (dx > 0 ? i + 1 - x : x - i) * tdx, ty = (dy > 0 ? j + 1 - y : y - j) * tdy, d = 0;
+  while (d <= maxD) {
+    if (tx < ty) { d = tx; tx += tdx; i += sx; } else { d = ty; ty += tdy; j += sy; }
+    if (i < 0 || j < 0 || i >= c.W || j >= c.H) return { d, cell: -1 };
+    if (c.grid[j * c.W + i]) return { d, cell: j * c.W + i };
+  }
+  return { d: maxD, cell: -1 };
+}
+
+/* ----------------------------- moving Dot without going through rock ----------------------------- */
+// pushes a circle out of any rock it overlaps; returns how hard it bumped (0 = no bump)
+export function collide(c, p, r) {
+  let bump = 0;
+  for (let k = 0; k < 3; k++) {
+    let moved = false;
+    for (let j = Math.floor(p.y - r) - 1; j <= Math.floor(p.y + r) + 1; j++) for (let i = Math.floor(p.x - r) - 1; i <= Math.floor(p.x + r) + 1; i++) {
+      if (!solid(c, i + 0.5, j + 0.5)) continue;
+      const qx = Math.max(i, Math.min(i + 1, p.x)), qy = Math.max(j, Math.min(j + 1, p.y)), dx = p.x - qx, dy = p.y - qy, d = Math.hypot(dx, dy);
+      if (d < r) {
+        const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1, pen = r - d;
+        p.x += nx * pen; p.y += ny * pen;
+        const vn = p.vx * nx + p.vy * ny; if (vn < 0) { bump = Math.max(bump, -vn); p.vx -= 1.6 * vn * nx; p.vy -= 1.6 * vn * ny; }
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return bump;
+}
+
+/* ----------------------------- can Dot fly there? (for tests and hints) ----------------------------- */
+// a path through cells roomy enough for Dot, from a to b (null if there is none)
+export function path(c, a, b) {
+  const W = c.W, ok = (i) => !c.grid[i] && roomy(c, (i % W) + 0.5, Math.floor(i / W) + 0.5, BAT_R + 0.1);
+  const s = Math.floor(a.y) * W + Math.floor(a.x), t = Math.floor(b.y) * W + Math.floor(b.x);
+  const prev = new Int32Array(W * c.H).fill(-1); prev[s] = s; const q = [s];
+  for (let h = 0; h < q.length; h++) {
+    const u = q[h]; if (u === t) break;
+    const ux = u % W, uy = (u - ux) / W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = (uy + dy) * W + ux + dx; if (prev[v] < 0 && (ok(v) || v === t)) { prev[v] = u; q.push(v); } }
+  }
+  if (prev[t] < 0) return null;
+  const out = []; for (let u = t; u !== s; u = prev[u]) out.push({ x: (u % W) + 0.5, y: Math.floor(u / W) + 0.5 }); out.push({ x: a.x, y: a.y });
+  return out.reverse();
+}

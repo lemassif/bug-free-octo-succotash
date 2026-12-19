@@ -1,0 +1,120 @@
+// PING! a browser test of the real game. Run with the repo served on :8770
+//   python3 -m http.server 8770   then   node tests/ping/play.js [outDir]
+// Checks: the title and caves, a squeak lights up rock as the ring reaches it,
+// Dot really flies (steered along a path) to every pup in cave 1 and home again,
+// moths are eaten, Dot does not fly through rock, saves survive a reload,
+// every cave can be finished, a tall screen, and the single-file build from disk.
+const path = require('path');
+let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node-tools/node_modules/playwright')); }
+const OUT = process.argv[2] || path.join(__dirname, 'shots');
+require('fs').mkdirSync(OUT, { recursive: true });
+const URL = 'http://localhost:8770/ping.html';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+
+// steers Dot along the engine's path to a target, the way a finger would
+const FLY = `(async (tx, ty, ms) => {
+  const P = window.PING, g = P.game, pa = P.path({ x: tx, y: ty }); if (!pa) return 'no path';
+  let k = 0; const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    while (k < pa.length - 1 && Math.hypot(pa[k].x - g.bat.x, pa[k].y - g.bat.y) < 1.2) k++;
+    const look = pa[Math.min(pa.length - 1, k + 2)]; g.auto = { x: look.x, y: look.y };
+    if (Math.hypot(tx - g.bat.x, ty - g.bat.y) < 0.8 || g.state === 'won') { g.auto = null; return 'there'; }
+    if (P.solid(g.bat.x, g.bat.y)) return 'in rock';
+    await new Promise(r => setTimeout(r, 50));
+  }
+  g.auto = null; return 'timeout';
+})`;
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
+  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(URL); await page.evaluate(() => localStorage.removeItem('arcade.ping.v1')); await page.reload();
+  await page.waitForFunction(() => window.PING && window.PING.ok, null, { timeout: 15000 });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: path.join(OUT, '01-title.png') });
+  ok(await page.isVisible('#title'), 'title screen shows');
+  ok((await page.$$('#levels .lv')).length === 8, '8 caves on the title');
+  ok((await page.$$('#levels .lv.locked')).length === 7, 'only cave 1 is open at the start');
+  ok(/Build 1/.test(await page.textContent('#build')), 'build stamp shows');
+
+  await page.click('#bPlay'); await page.waitForTimeout(400);
+  ok(await page.isVisible('#pingBtn'), 'the PING button shows');
+  const lit = () => page.evaluate(() => { const g = window.PING.game; let n = 0; for (const v of g.reveal) if (v > g.t - 0.5) n++; return n; });
+  await page.waitForTimeout(2500); const before = await lit();
+  await page.click('#pingBtn'); await page.waitForTimeout(60);
+  const early = await lit(); await page.waitForTimeout(240);
+  await page.screenshot({ path: path.join(OUT, '02-ring.png') });
+  const later = await lit();
+  ok(later > before + 20 && later > early, `a squeak lights up rock as the ring spreads (${before} then ${early} then ${later})`);
+  await page.waitForTimeout(700); await page.screenshot({ path: path.join(OUT, '03-lit.png') });
+
+  // fly to the pup, then home, squeaking on the way
+  const pups = await page.evaluate(() => window.PING.game.pups.map(p => ({ x: p.x, y: p.y })));
+  for (const p of pups) {
+    const pinger = setInterval(() => page.click('#pingBtn').catch(() => {}), 900);
+    const r = await page.evaluate(`${FLY}(${p.x}, ${p.y}, 40000)`);
+    clearInterval(pinger);
+    ok(r === 'there', 'Dot flies to the pup (' + r + ')');
+  }
+  await page.waitForTimeout(300); await page.screenshot({ path: path.join(OUT, '04-found.png') });
+  ok(await page.evaluate(() => window.PING.game.pups.every(p => p.state === 'follow')), 'the pup follows Dot');
+  const hm = await page.evaluate(() => window.PING.game.cave.home);
+  await page.waitForTimeout(600); await page.screenshot({ path: path.join(OUT, '05-arrow-home.png') });
+  const r2 = await page.evaluate(`${FLY}(${hm.x}, ${hm.y}, 40000)`);
+  ok(r2 === 'there', 'Dot flies home (' + r2 + ')');
+  await page.waitForTimeout(800); await page.screenshot({ path: path.join(OUT, '06-home.png') });
+  await page.waitForSelector('#result:not(.hide)', { timeout: 6000 }).catch(() => {});
+  ok(await page.isVisible('#result'), 'the "everyone is home" card shows');
+  await page.screenshot({ path: path.join(OUT, '07-result.png') });
+
+  // moths get eaten
+  await page.evaluate(() => { const P = window.PING; P.startLevel(1); const m = P.game.moths[0]; P.teleport(m.x - 0.3, m.y); });
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.PING.game.got >= 1), 'touching a moth eats it');
+  // Dot cannot fly through rock: hold the arrow key into a wall
+  await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
+  await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');
+  ok(await page.evaluate(() => !window.PING.solid(window.PING.game.bat.x, window.PING.game.bat.y) && window.PING.game.bumps >= 1), 'Dot bonks off rock and stays out of it');
+
+  // every cave can be finished (teleport to each pup, then fly the last bit home)
+  for (let i = 1; i < 8; i++) {
+    await page.evaluate((i) => window.PING.startLevel(i), i); await page.waitForTimeout(150);
+    const ps = await page.evaluate(() => window.PING.game.pups.map(p => ({ x: p.x, y: p.y })));
+    for (const p of ps) { await page.evaluate(([x, y]) => window.PING.teleport(x, y), [p.x - 0.4, p.y]); await page.waitForTimeout(150); }
+    if (i === 6) { await page.click('#pingBtn'); await page.waitForTimeout(700); await page.screenshot({ path: path.join(OUT, '08-cave7.png') }); }
+    const h = await page.evaluate(() => window.PING.game.cave.home);
+    await page.evaluate(([x, y]) => window.PING.teleport(x + 6, y), [h.x, h.y]); await page.waitForTimeout(100);
+    const r = await page.evaluate(`${FLY}(${h.x}, ${h.y}, 20000)`);
+    await page.waitForTimeout(300);
+    ok(r === 'there' && await page.evaluate(() => window.PING.game.state === 'won'), `cave ${i + 1} can be finished (${r})`);
+  }
+
+  // saves survive a reload
+  await page.reload(); await page.waitForFunction(() => window.PING && window.PING.ok);
+  const saved = await page.evaluate(() => window.PING.S);
+  ok(Object.keys(saved.done).length === 8 && saved.moths[0] >= 0 && saved.sound === true, 'progress survives a reload ' + JSON.stringify(saved.moths));
+  ok((await page.$$('#levels .lv.locked')).length === 0, 'all caves open after finishing them');
+  await page.waitForTimeout(1500); await page.screenshot({ path: path.join(OUT, '09-title-done.png') });
+
+  // a tall screen (iPad portrait)
+  await page.setViewportSize({ width: 820, height: 1180 }); await page.evaluate(() => window.PING.startLevel(3)); await page.waitForTimeout(300);
+  await page.click('#pingBtn'); await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(OUT, '10-tall.png') });
+  const hudFits = await page.evaluate(() => { const r = document.getElementById('hud').scrollWidth; return r <= innerWidth + 1; });
+  ok(hudFits, 'the top bar fits a tall screen');
+  // a phone
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(OUT, '11-phone.png') });
+  ok(await page.evaluate(() => document.getElementById('hud').scrollWidth <= innerWidth + 1), 'the top bar fits a phone');
+  ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
+
+  // the single-file build from disk
+  const file = 'file://' + path.resolve(__dirname, '../../dist/ping.html');
+  const p2 = await browser.newPage({ viewport: { width: 1000, height: 700 } }); const e2 = []; p2.on('pageerror', e => e2.push(e.message));
+  try { await p2.goto(file); await p2.waitForFunction(() => window.PING && window.PING.ok, null, { timeout: 15000 }); await p2.click('#bPlay'); await p2.waitForTimeout(300);
+    const p = await p2.evaluate(() => window.PING.game.pups[0]); const r = await p2.evaluate(`${FLY}(${p.x}, ${p.y}, 40000)`); ok(r === 'there', 'the single-file build plays from disk (' + r + ')'); } catch (e) { ok(false, 'single-file build: ' + e.message); }
+  ok(e2.length === 0, 'no errors in the single-file build ' + e2.join(' | '));
+  await browser.close();
+  console.log(fails ? fails + ' FAILED' : 'all checks passed'); process.exit(fails ? 1 : 0);
+})();

@@ -1,0 +1,91 @@
+# PING! The Bat Who Sees With Sound
+
+A brand new kind of game for the family arcade (made for Chance, age 7).
+Dot is a little bat in a pitch-dark cave. She sees with sound, the way real
+bats do. Tap PING and she squeaks: a ring of sound spreads out, and the
+rock lights up at the moment the sound reaches it. Then the echoes come
+back to her ears, sooner from close rock and later from far rock, and from
+the left or the right (try headphones!). The glow fades, but Dot remembers
+a little of the cave.
+
+Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
+arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
+to finish the cave. Moths are snacks.
+
+Play it: `ping.html` (in the arcade) or the single-file build
+`dist/ping.html`, which runs from a download with no internet.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `ping.html` | the page: title screen, cave grid, HUD, PING button, result card |
+| `ping.js` | the game: drawing (2D canvas), flying, the sound ring, echoes and all the sound, pups, moths, screens |
+| `ping-engine.js` | the caves and the levels, with no graphics (runs in Node too): carving, raycast, collision, paths. Must not import anything. |
+| `tools/build-ping.js` | makes the playable single-file build |
+| `dist/ping.html` | the latest build (one file, the engine inside) |
+| `dist/ping-build-NN.html` | every build, kept |
+| `tests/ping/engine.mjs` | proves every cave: the same every time, solid edges, Dot can reach every pup and moth, she cannot fly through rock |
+| `tests/ping/play.js` | plays it in a real browser: a squeak lights rock as the ring spreads, Dot is steered along a path to the pup and home, moths, bonks, every cave finished, saves, tall and phone screens, the build from disk |
+
+## Build and test
+
+```
+python3 -m http.server 8770          # from the repo root, leave running
+node tests/ping/engine.mjs           # must say: all checks passed
+node tools/build-ping.js             # bump BUILD.n in ping.js first for a new build
+node tests/ping/play.js [shotDir]    # must say: all checks passed (screenshots go to shotDir)
+```
+
+When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`.
+
+## How it works (short)
+
+- **Caves** (`ping-engine.js`): a grid, 1 is rock and 0 is air. From each
+  level's seed, a main tunnel wanders away from home, side tunnels branch
+  off, and a few dead-end pockets are added; then corners are rounded.
+  Pups wait at the far ends, farthest first. Moths go in roomy air.
+- **A squeak**: 480 rays go out in a circle (`raycast`, cell by cell). Each
+  ray lights the rock it hits at time distance / `SOUND_SPEED` (slowed way
+  down so you can watch it), plus the wall cells beside it. The rock's
+  glow fades over `FADE` seconds to `MEM` (what Dot remembers).
+- **Echoes**: the circle is split into 16 parts. The closest rock in each
+  part sends back an echo at time 2 × distance / `SOUND_SPEED`, panned left
+  or right by its direction, quieter when far. That is real echolocation:
+  the time an echo takes tells you how far away the rock is.
+- **Pups** call every 3 to 5 seconds from where they are (panned, quieter
+  when far), with a pink ripple and an arrow at the screen edge. A found
+  pup follows Dot's own path, so it never goes through rock.
+- **Dot** flies toward a held finger (or arrow keys), glides when let go,
+  and bonks gently off rock (`collide`). She can feel rock right next to
+  her, and Mama's roost always glows a little.
+
+## Caves
+
+| # | Name | Pups | Moths | Teaches |
+|---|---|---|---|---|
+| 1 | Hello, Dark | 1 | 5 | a squeak lights up the walls |
+| 2 | Listen! | 2 | 7 | follow a pup's call |
+| 3 | Twisty Tunnel | 2 | 9 | squeak often in tight places |
+| 4 | Crystal Cave | 3 | 10 | find them all, then go home |
+| 5 | Far Echo | 3 | 12 | fast echo is close, slow echo is far |
+| 6 | Moth Party | 3 | 24 | bats find food by sound too |
+| 7 | Deep Down | 4 | 16 | which pup is farthest? |
+| 8 | Big Bat Home | 5 | 20 | the biggest cave |
+
+## Rules for changes
+
+- Kid-safe and true. Every fact is real and checked. Nothing scary: the
+  dark is cozy, Dot is cute, a bump is a gentle "bonk", nobody gets hurt.
+- Original work only. No copying another game's levels, art, names or music.
+- Saves are never lost: the key is `arcade.ping.v1`
+  (`{ done, moths, sound, last }`). Add fields; never rename or reset.
+- Every cave must stay finishable: `tests/ping/engine.mjs` must pass.
+- It must run smoothly on an iPad.
+- No em dashes in anything a child reads or hears.
+
+## Build log
+
+| Build | Date | What changed |
+|---|---|---|
+| 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |

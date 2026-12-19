@@ -1,5 +1,5 @@
 /* Retro Arcade service worker — caches the whole arcade for offline play. */
-const CACHE = 'arcade-v77';
+const CACHE = 'arcade-v78';
 const ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,9 @@ const ASSETS = [
   './fidget.html',
   './comet.html',
   './comet.js',
+  './ping.html',
+  './ping.js',
+  './ping-engine.js',
   './bridge.html',
   './bridge.js',
   './bridge-engine.js',
