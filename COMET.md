@@ -1,0 +1,62 @@
+# Little Comet: Wake the Worlds
+
+A space slingshot game for the family arcade (made for Chance, age 7, and
+anyone who likes space). Pull back on a little comet and let go. It flies
+through real gravity: every world pulls on it by its mass over the
+distance squared. Fly close to a sleeping world and it wakes up: its
+colors come back, it glows, and it adds its note to the song of that
+solar system. Wake every world to finish a level and learn a true fact.
+
+Play it: `comet.html` (in the arcade) or the single-file build
+`dist/little-comet.html`, which runs from a download with no internet.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `comet.html` | the page: title screen, level grid, HUD, win card |
+| `comet.js` | the game: levels, gravity, the comet, worlds, music, input, camera |
+| `tools/build-comet.js` | makes the playable single-file build |
+| `dist/little-comet.html` | the latest build (one file, three.js inside) |
+| `dist/little-comet-build-NN.html` | every build, kept |
+| `tests/comet/play.js` | plays it like a child would, tall and wide screens, plus the build from disk |
+| `tests/comet/solve.js` | proves every level can be finished (searches launches through the real gravity) |
+
+## Build and test
+
+```
+python3 -m http.server 8770          # from the repo root, leave running
+node tools/build-comet.js            # bump BUILD.n in comet.js first for a new build
+node tests/comet/play.js             # must say: all checks passed
+node tests/comet/solve.js            # must say: all levels solvable
+```
+
+## How it works (short)
+
+- Physics: fixed 1/240 s steps; the worlds' clock moves with the steps,
+  and the worlds hold still while a finger is aiming, so the dotted path is
+  exactly where the comet will go.
+- A world is woken when the comet passes inside its faint ring
+  (`wakeR`). Touching a world (or an asteroid, or the black hole) sends the
+  comet back to its nest. Flying off the map or for 22 s does too.
+- Stars: 3 for finishing in `par` launches or fewer, 2 for one more, 1 after that.
+- Tall screens turn the view sideways so the long side of the map runs up
+  the screen and you launch from the bottom.
+- The comet's tail points away from the Sun, like a real comet's.
+- Each world has a note in a five-note scale; awake worlds play together.
+- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level). Never delete or reset it.
+
+## Rules for changes
+
+- Kid-safe, gentle, nothing scary. No sign-in, no data collection, nothing that talks to the internet.
+- Facts stay true. Pretend things are labeled as pretend.
+- No em dashes in anything a child reads or hears.
+- Never lose a player's saved progress; add new save fields with defaults.
+- Every level must stay solvable (`tests/comet/solve.js`).
+- Each new build gets the next `BUILD.n`, a line in the build log below, and a kept copy in `dist/`.
+
+## Build log
+
+| Build | Date | What changed |
+|---|---|---|
+| 1 | 2026-12-18 | The first build: 12 levels (Mercury, Mercury and Venus, Earth and the Moon, Mars, the Asteroid Belt, Jupiter, Saturn, Uranus, Neptune, Pluto and Charon, Dancing Stars, the Black Hole), real gravity, waking worlds, a song per solar system, stardust, stars, true facts, a single-file build. |

@@ -1,0 +1,515 @@
+/* ================================================================
+   LITTLE COMET: WAKE THE WORLDS
+
+   A little comet is flung with a slingshot pull and flies through real
+   gravity (each world pulls on it by mass over distance squared). Fly
+   close to a sleeping world and it wakes up: its colors come back, it
+   glows, and it adds its note to the song of that solar system. Wake
+   every world to finish the level. Twelve levels go out from Mercury to
+   Pluto, then to a pair of dancing stars and a black hole, each with a
+   true fact. The comet's tail points away from the Sun, like a real
+   comet's.
+
+   Pull back on the comet (anywhere on the screen works) and let go.
+   The dotted line shows where it will go. Progress is saved in this
+   browser only (localStorage).
+   ================================================================ */
+import * as THREE from './three.module.min.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { renderer = null; }
+if (!renderer) { $('msg').textContent = 'Little Comet needs a browser with 3D graphics (WebGL). Try Safari or Chrome.'; $('msg').classList.remove('hide'); throw new Error('no webgl'); }
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+/* ----------------------------- save ----------------------------- */
+const KEY = 'arcade.comet.v1';
+const S = Object.assign({ stars: {}, dust: 0, sound: true, last: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+/* ----------------------------- the levels -----------------------------
+   x runs left to right, z runs top (negative) to bottom (positive).
+   mu is how hard a world pulls (its mass times the gravity constant).
+   orbit: { around: index of the body it circles (or a point [x, z]), R, T (seconds per lap, negative goes backward), phase } */
+const LEVELS = [
+  { name: 'Mercury', icon: '☿️', par: 1, sun: [-30, -10], start: [-13, 8],
+    fact: 'Mercury is the planet closest to the Sun. A year there lasts only 88 days.',
+    bodies: [{ name: 'Mercury', x: 2, z: -2, r: 1.2, mu: 55, look: 'rock', color: 0xb9a99a }],
+    dust: [[-8, 4], [-4, 1], [0, -1], [5, 1], [8, 3]] },
+  { name: 'Mercury and Venus', icon: '♀️', par: 1, sun: [-30, -6], start: [-14, 8],
+    fact: 'Venus is the hottest planet. Its thick clouds trap the heat, so it is even hotter than Mercury.',
+    bodies: [{ name: 'Mercury', x: -4, z: -3, r: 1.0, mu: 45, look: 'rock', color: 0xb9a99a }, { name: 'Venus', x: 7, z: 2, r: 1.6, mu: 100, look: 'cloud', color: 0xf0d08a }],
+    dust: [[-9, 3], [-1, -5], [3, -3], [10, -1], [11, 5]] },
+  { name: 'Earth and the Moon', icon: '🌍', par: 1, sun: [-32, 0], start: [-14, 9],
+    fact: 'Earth is the only planet we know of with life on it. The Moon goes around Earth about once a month.',
+    bodies: [{ name: 'Earth', x: 3, z: -1, r: 1.7, mu: 130, look: 'earth', color: 0x3f8ad8 }, { name: 'Moon', r: 0.6, mu: 10, look: 'rock', color: 0xd8d4cc, orbit: { around: 0, R: 5.5, T: 10, phase: 2.2 } }],
+    dust: [[-8, 5], [-3, 2], [8, -6], [10, 2]] },
+  { name: 'Mars', icon: '🔴', par: 2, sun: [-32, 6], start: [-14, 9],
+    fact: 'Mars looks red because its dust has rust in it. It has 2 tiny moons, Phobos and Deimos.',
+    bodies: [{ name: 'Mars', x: 1, z: -1, r: 1.3, mu: 80, look: 'mars', color: 0xd0623a }, { name: 'Phobos', r: 0.38, mu: 4, look: 'rock', color: 0x9a8a7a, orbit: { around: 0, R: 3.8, T: 5, phase: 0 } }, { name: 'Deimos', r: 0.32, mu: 3, look: 'rock', color: 0xb0a090, orbit: { around: 0, R: 7, T: 12, phase: 3 } }],
+    dust: [[-6, 6], [-4, -6], [6, -7], [9, 3], [3, 7]] },
+  { name: 'The Asteroid Belt', icon: '🪨', par: 2, sun: [-34, -14], start: [-15, 9], belt: { z: 0.5, gaps: [[-10, -6], [-0.5, 9]] },
+    fact: 'The asteroid belt is between Mars and Jupiter. Ceres is the biggest thing in it, a little round dwarf planet.',
+    bodies: [{ name: 'Ceres', x: 14, z: -4, r: 0.9, mu: 28, look: 'rock', color: 0xaaa69c }, { name: 'Vesta', x: -4, z: -7, r: 0.6, mu: 16, look: 'rock', color: 0xc8b89c }, { name: 'Pallas', x: 7, z: 6.5, r: 0.55, mu: 14, look: 'rock', color: 0x9c9890 }],
+    dust: [[-7, 0.5], [4, 0.5], [0, -5], [12, -2], [-6, 6]] },
+  { name: 'Jupiter', icon: '🟠', par: 3, sun: [-36, 0], start: [-15, 10],
+    fact: 'Jupiter is the biggest planet. More than 1,000 Earths could fit inside it.',
+    bodies: [{ name: 'Jupiter', x: 1, z: -1, r: 2.8, mu: 330, look: 'jupiter', color: 0xd8a878 }, { name: 'Io', r: 0.45, mu: 6, look: 'io', color: 0xe8d060, orbit: { around: 0, R: 5, T: 6, phase: 0.5 } }, { name: 'Europa', r: 0.42, mu: 5, look: 'ice', color: 0xe8e0d0, orbit: { around: 0, R: 7, T: 9, phase: 2.5 } }, { name: 'Ganymede', r: 0.6, mu: 9, look: 'rock', color: 0xa89a88, orbit: { around: 0, R: 9.5, T: 14, phase: 4 } }, { name: 'Callisto', r: 0.55, mu: 8, look: 'rock', color: 0x7a6e62, orbit: { around: 0, R: 12, T: 20, phase: 1.2 } }],
+    dust: [[-10, 6], [-6, -8], [8, -9], [11, 6], [-1, 9]] },
+  { name: 'Saturn', icon: '🪐', par: 2, sun: [-36, -8], start: [-15, 10],
+    fact: 'Saturn\'s rings are made of chunks of ice and rock. Its biggest moon, Titan, has lakes, but they are not water.',
+    bodies: [{ name: 'Saturn', x: 2, z: -1, r: 2.4, mu: 260, look: 'saturn', color: 0xe8cc90, rings: [3.2, 5.2] }, { name: 'Enceladus', r: 0.35, mu: 4, look: 'ice', color: 0xf4f8ff, orbit: { around: 0, R: 6.2, T: 7, phase: 1 } }, { name: 'Titan', r: 0.8, mu: 16, look: 'cloud', color: 0xe0a050, orbit: { around: 0, R: 10, T: 15, phase: 3.6 } }],
+    dust: [[-9, 5], [-4, -7], [9, -6], [12, 5], [4, 9]] },
+  { name: 'Uranus', icon: '🔵', par: 2, sun: [-36, 4], start: [-15, 9],
+    fact: 'Uranus spins tipped over on its side, so it rolls around the Sun like a ball.',
+    bodies: [{ name: 'Uranus', x: 2, z: -1, r: 2.0, mu: 190, look: 'ice', color: 0x8fe0e8, rings: [2.7, 3.2], ringTilt: 1.45 }, { name: 'Miranda', r: 0.35, mu: 4, look: 'rock', color: 0xb8b0a8, orbit: { around: 0, R: 4.6, T: 6, phase: 2 } }, { name: 'Titania', r: 0.55, mu: 8, look: 'rock', color: 0xa8a098, orbit: { around: 0, R: 8.5, T: 13, phase: 5 } }],
+    dust: [[-8, 2], [-3, -6], [8, -7], [10, 5], [1, 8]] },
+  { name: 'Neptune', icon: '💙', par: 1, sun: [-38, 0], start: [-15, 9],
+    fact: 'Neptune has the fastest winds of any planet. Its big moon Triton goes around it backward.',
+    bodies: [{ name: 'Neptune', x: 2, z: -1, r: 2.0, mu: 200, look: 'neptune', color: 0x3a6ae8 }, { name: 'Triton', r: 0.6, mu: 9, look: 'ice', color: 0xe8d8d0, orbit: { around: 0, R: 6.5, T: -11, phase: 1 } }],
+    dust: [[-9, 4], [-5, -4], [7, -7], [9, 4]] },
+  { name: 'Pluto and Charon', icon: '🤍', par: 1, sun: [-40, -4], start: [-15, 9],
+    fact: 'Pluto and its moon Charon are so close in size that they circle around a point between them, like partners dancing.',
+    bodies: [{ name: 'Pluto', r: 0.9, mu: 40, look: 'pluto', color: 0xe8d0b0, orbit: { around: [2, -1], R: 1.6, T: 9, phase: 0 } }, { name: 'Charon', r: 0.6, mu: 22, look: 'rock', color: 0xa8a0a0, orbit: { around: [2, -1], R: 3.0, T: 9, phase: Math.PI } }],
+    dust: [[-8, 5], [-3, 1], [7, -6], [9, 3]] },
+  { name: 'Dancing Stars', icon: '✨', par: 2, sun: [0, 0], start: [-15, 10], noSun: true,
+    fact: 'Many stars have a partner star. The two stars circle each other, and some have planets going around both.',
+    bodies: [{ name: 'Gold Star', r: 1.3, mu: 170, look: 'star', color: 0xffd060, star: true, orbit: { around: [0, -1], R: 3, T: 9, phase: 0 } }, { name: 'Red Star', r: 1.0, mu: 110, look: 'star', color: 0xff6a4a, star: true, orbit: { around: [0, -1], R: 4.2, T: 9, phase: Math.PI } },
+      { name: 'Blue World', r: 0.8, mu: 14, look: 'ice', color: 0x5ab0ff, orbit: { around: [0, -1], R: 10, T: 26, phase: 1 } }, { name: 'Green World', r: 0.8, mu: 14, look: 'earth', color: 0x4ad08a, orbit: { around: [0, -1], R: 13, T: 38, phase: 4 } }],
+    dust: [[-10, 5], [-7, -8], [7, -9], [11, 6]] },
+  { name: 'The Black Hole', icon: '🕳️', par: 3, sun: [0, 0], start: [-15, 10], noSun: true,
+    fact: 'A black hole\'s gravity is so strong that nothing can get out, not even light. Stay away from the middle!',
+    bodies: [{ name: 'Black Hole', x: 1, z: -1, r: 0.9, mu: 380, look: 'hole', color: 0x000000, hole: true }, { name: 'Ember', r: 0.6, mu: 8, look: 'mars', color: 0xe07a4a, orbit: { around: 0, R: 6, T: 9, phase: 0 } }, { name: 'Frost', r: 0.6, mu: 8, look: 'ice', color: 0xbfe8ff, orbit: { around: 0, R: 9, T: 15, phase: 2.2 } }, { name: 'Moss', r: 0.7, mu: 10, look: 'earth', color: 0x6ad070, orbit: { around: 0, R: 12.5, T: 24, phase: 4.4 } }],
+    dust: [[-9, 6], [-4, -9], [9, -8], [12, 4], [3, 10]] }
+];
+
+/* ----------------------------- scene ----------------------------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070418);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 900);
+scene.add(new THREE.AmbientLight(0x6a5aa8, 0.55));
+const sunLight = new THREE.DirectionalLight(0xfff0d8, 2.6); scene.add(sunLight, sunLight.target);
+const rimLight = new THREE.DirectionalLight(0x6ab0ff, 0.7); rimLight.position.set(10, 8, 20); scene.add(rimLight);
+// the sky: a deep nebula, and thousands of stars
+(function sky() {
+  const neb = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 p;
+      float h(vec3 q){ return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float n(vec3 q){ vec3 i = floor(q), f = fract(q); f = f*f*(3.0-2.0*f);
+        return mix(mix(mix(h(i), h(i+vec3(1,0,0)), f.x), mix(h(i+vec3(0,1,0)), h(i+vec3(1,1,0)), f.x), f.y), mix(mix(h(i+vec3(0,0,1)), h(i+vec3(1,0,1)), f.x), mix(h(i+vec3(0,1,1)), h(i+vec3(1,1,1)), f.x), f.y), f.z); }
+      void main(){ vec3 q = p * 3.0; float a = n(q) * 0.5 + n(q * 2.1) * 0.25 + n(q * 4.3) * 0.125;
+        vec3 c = mix(vec3(0.02, 0.01, 0.07), vec3(0.22, 0.07, 0.32), smoothstep(0.35, 0.8, a));
+        c += vec3(0.04, 0.16, 0.26) * smoothstep(0.55, 0.9, n(q * 1.3 + 7.0));
+        gl_FragColor = vec4(c, 1.0); }`
+  }));
+  scene.add(neb);
+  const N = 4000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(150, 380));
+    pos.set([v.x, v.y, v.z], i * 3); c.setHSL(rnd(0.55, 0.7), rnd(0, 0.5), rnd(0.55, 0.95)); col.set([c.r, c.g, c.b], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.1, vertexColors: true, sizeAttenuation: true, transparent: true, depthWrite: false })));
+})();
+const glowTex = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+const glow = (color, size, op) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: op == null ? 1 : op, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size); return s; };
+// the Sun, off to the side of most levels: it lights the worlds and pushes the comet's tail away
+const sunGroup = new THREE.Group(); scene.add(sunGroup);
+sunGroup.add(new THREE.Mesh(new THREE.SphereGeometry(5, 32, 24), new THREE.MeshBasicMaterial({ color: 0xfff2c0 })));
+sunGroup.add(glow(0xffd070, 34, 0.9)); sunGroup.add(glow(0xff8a30, 60, 0.45));
+
+/* ----------------------------- world looks ----------------------------- */
+function surface(look, color) {
+  const base = new THREE.Color(color);
+  const hex = (c) => '#' + c.getHexString();
+  return canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = hex(base); g.fillRect(0, 0, w, h);
+    const shade = (k) => hex(base.clone().multiplyScalar(k));
+    if (look === 'jupiter' || look === 'saturn' || look === 'neptune') {
+      for (let y = 0; y < h; y += 4) { g.fillStyle = shade(0.75 + 0.45 * Math.abs(Math.sin(y * 0.19) * Math.cos(y * 0.07))); g.fillRect(0, y, w, 4 + Math.random() * 3); }
+      if (look === 'jupiter') { g.fillStyle = '#c0583a'; g.beginPath(); g.ellipse(w * 0.62, h * 0.64, 18, 9, 0, 0, 7); g.fill(); }
+      if (look === 'neptune') { g.fillStyle = '#1a3aa0'; g.beginPath(); g.ellipse(w * 0.4, h * 0.45, 14, 7, 0, 0, 7); g.fill(); }
+    } else if (look === 'earth') {
+      g.fillStyle = shade(1); g.fillRect(0, 0, w, h);
+      for (let k = 0; k < 9; k++) { g.fillStyle = k % 3 ? '#4aa04a' : '#c8a868'; g.beginPath(); g.ellipse(rnd(0, w), rnd(20, h - 20), rnd(14, 40), rnd(10, 24), rnd(0, 3), 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 0, w, 9); g.fillRect(0, h - 9, w, 9);
+      for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(rnd(0, w), rnd(0, h), rnd(10, 30), rnd(2, 5), 0, 0, 7); g.fill(); }
+    } else if (look === 'mars' || look === 'rock' || look === 'pluto' || look === 'io') {
+      for (let k = 0; k < 40; k++) { const r = rnd(2, 10); g.fillStyle = shade(rnd(0.7, 1.15)); g.beginPath(); g.arc(rnd(0, w), rnd(0, h), r, 0, 7); g.fill(); g.strokeStyle = shade(0.6); g.lineWidth = 1; g.stroke(); }
+      if (look === 'pluto') { g.fillStyle = '#fff4e8'; g.beginPath(); g.ellipse(w * 0.5, h * 0.6, 26, 18, 0, 0, 7); g.fill(); }
+      if (look === 'io') for (let k = 0; k < 16; k++) { g.fillStyle = k % 2 ? '#e07a2a' : '#5a3a1a'; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(2, 5), 0, 7); g.fill(); }
+      if (look === 'mars') { g.fillStyle = '#fff'; g.fillRect(0, 0, w, 6); }
+    } else if (look === 'ice' || look === 'cloud') {
+      for (let k = 0; k < 30; k++) { g.strokeStyle = shade(rnd(0.8, 1.2)); g.lineWidth = rnd(1, 4); g.beginPath(); const y = rnd(0, h); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + rnd(-14, 14), w * 0.6, y + rnd(-14, 14), w, y + rnd(-6, 6)); g.stroke(); }
+    }
+  });
+}
+const sleepCol = new THREE.Color(0x5c5c72);
+
+/* ----------------------------- bodies, comet, dust ----------------------------- */
+let L = null, bodies = [], dusts = [], rocks = [];
+const level = new THREE.Group(); scene.add(level);
+function bodyPos(b, t, out) {
+  if (!b.orbit) return out.set(b.x, 0, b.z);
+  const o = b.orbit, c = Array.isArray(o.around) ? { x: o.around[0], z: o.around[1] } : bodyPos(bodies[o.around] || L.bodies[o.around], t, new THREE.Vector3());
+  const a = o.phase + (t / o.T) * Math.PI * 2;
+  return out.set(c.x + Math.cos(a) * o.R, 0, c.z + Math.sin(a) * o.R);
+}
+function buildLevel(i) {
+  L = LEVELS[i];
+  while (level.children.length) level.remove(level.children[0]);
+  bodies = L.bodies.map((d, k) => {
+    const b = Object.assign({}, d, { i: k, awake: !!d.star, wake: d.star ? 1 : 0, g: new THREE.Group() });
+    b.x = d.x || 0; b.z = d.z || 0;
+    if (d.hole) {
+      b.mesh = new THREE.Mesh(new THREE.SphereGeometry(d.r, 32, 24), new THREE.MeshBasicMaterial({ color: 0x000000 })); b.g.add(b.mesh);
+      const disk = new THREE.Mesh(new THREE.RingGeometry(d.r * 1.3, d.r * 3.4, 64), new THREE.MeshBasicMaterial({ map: canvasTex(256, 16, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(0.3, '#ffa040'); gr.addColorStop(0.7, '#a02a60'); gr.addColorStop(1, 'rgba(60,0,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      disk.rotation.x = -Math.PI / 2 + 0.25; b.g.add(disk); b.disk = disk;
+      disk.geometry.attributes.uv.array.forEach((v, j, arr) => { if (j % 2 === 0) { const vx = disk.geometry.attributes.position.array[(j / 2) * 3], vy = disk.geometry.attributes.position.array[(j / 2) * 3 + 1]; arr[j] = (Math.hypot(vx, vy) - d.r * 1.3) / (d.r * 2.1); } });
+      b.g.add(glow(0x9a5aff, d.r * 6, 0.35));
+    } else {
+      const mat = d.star ? new THREE.MeshBasicMaterial({ color: d.color }) : new THREE.MeshStandardMaterial({ map: surface(d.look, d.color), roughness: 0.85, metalness: 0, color: sleepCol.clone(), emissive: new THREE.Color(d.color), emissiveIntensity: 0 });
+      b.mesh = new THREE.Mesh(new THREE.SphereGeometry(d.r, 40, 28), mat); b.mesh.rotation.z = 0.3; b.g.add(b.mesh);
+      if (d.rings) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(d.rings[0], d.rings[1], 96), new THREE.MeshStandardMaterial({ map: canvasTex(256, 8, (g, w, h) => { for (let x = 0; x < w; x++) { g.fillStyle = 'rgba(230,210,170,' + (0.3 + 0.6 * Math.abs(Math.sin(x * 0.21) * Math.sin(x * 0.05))) + ')'; g.fillRect(x, 0, 1, h); } }), transparent: true, side: THREE.DoubleSide, color: sleepCol.clone(), roughness: 0.8 }));
+        ring.geometry.attributes.uv.array.forEach((v, j, arr) => { if (j % 2 === 0) { const p = ring.geometry.attributes.position.array; const vx = p[(j / 2) * 3], vy = p[(j / 2) * 3 + 1]; arr[j] = (Math.hypot(vx, vy) - d.rings[0]) / (d.rings[1] - d.rings[0]); } });
+        ring.rotation.x = -Math.PI / 2 + 0.35; if (d.ringTilt) ring.rotation.y = d.ringTilt; b.g.add(ring); b.ring = ring;
+      }
+      b.halo = glow(d.color, d.r * (d.star ? 7 : 4.2), d.star ? 0.8 : 0); b.g.add(b.halo);
+      // the wake-up ring: a faint circle showing how close to fly
+      if (!d.star) { const wr = new THREE.Mesh(new THREE.RingGeometry(wakeR(b) - 0.06, wakeR(b), 72), new THREE.MeshBasicMaterial({ color: 0x8ff0ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })); wr.rotation.x = -Math.PI / 2; b.g.add(wr); b.wr = wr; }
+    }
+    b.label = nameSprite(d.name); b.label.position.set(0, 0, d.r + 0.75); b.g.add(b.label);
+    if (!d.star && !d.hole) { b.zzz = [0, 1, 2].map(k => { const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, opacity: 0, depthWrite: false })); z.scale.setScalar(0.7 + k * 0.25); b.g.add(z); return z; }); }
+    level.add(b.g);
+    return b;
+  });
+  // the asteroid belt: lots of little rocks to dodge
+  rocks = [];
+  if (L.belt) {
+    const rg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.95, flatShading: true });
+    let seed = 7; const sr = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };     // the same rocks every time
+    for (let k = 0; k < 40; k++) {
+      const x = -17 + (k / 39) * 34 + sr(-0.4, 0.4), z = L.belt.z + sr(-1.6, 1.6), r = sr(0.25, 0.55);
+      if (L.belt.gaps.some(([a, b2]) => x > a && x < b2)) continue;              // gaps to fly through
+      if (bodies.some(b => Math.hypot(b.x - x, b.z - z) < b.r + 2)) continue;
+      const m = new THREE.Mesh(rg, rm); m.position.set(x, 0, z); m.scale.set(r, r * sr(0.7, 1.2), r); m.rotation.set(sr(0, 6), sr(0, 6), 0); level.add(m);
+      rocks.push({ x, z, r, m, spin: rnd(-1, 1) });
+    }
+  }
+  // stardust to pick up
+  dusts = L.dust.map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 0, z); const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: 0xfff2a0 })); g.add(core); g.add(glow(0xffe070, 1.8, 0.8)); level.add(g); return { x, z, g, core, got: false }; });
+  // the launch nest
+  const nest = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.08, 10, 48), new THREE.MeshBasicMaterial({ color: 0x8ff0ff, transparent: true, opacity: 0.6 })); nest.rotation.x = Math.PI / 2; nest.position.set(L.start[0], 0, L.start[1]); level.add(nest);
+  sunGroup.visible = !L.noSun;
+  sunGroup.position.set(L.sun[0], -2, L.sun[1]);
+  sunLight.position.set(L.noSun ? 0 : L.sun[0], 14, L.noSun ? 0 : L.sun[1]); sunLight.target.position.set(0, 0, 0);
+  sunLight.intensity = L.noSun ? 1.2 : 2.6;
+  fitCamera();
+}
+const zTex = canvasTex(64, 64, (g) => { g.font = '900 52px -apple-system, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d8e8ff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.fillText('z', 32, 34); });
+const wakeR = (b) => b.r + Math.max(1.3, b.r * 0.7);
+function nameSprite(text) {
+  const t = canvasTex(256, 64, (g, w, h) => { g.font = '800 34px -apple-system, "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 6; g.fillText(text, w / 2, h / 2); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0.45, depthWrite: false })); s.scale.set(5.2, 1.3, 1); return s;
+}
+
+// the comet
+const comet = new THREE.Group(); comet.scale.setScalar(1.5); scene.add(comet);
+const cometCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 2), new THREE.MeshBasicMaterial({ color: 0xe8fcff })); comet.add(cometCore);
+comet.add(glow(0x8ff0ff, 2.6, 0.9)); comet.add(glow(0xffffff, 1.0, 1));
+// its tail: glowing bits that drift away from the Sun
+const NT = 700, tPos = new Float32Array(NT * 3), tCol = new Float32Array(NT * 3), tVel = [], tLife = new Float32Array(NT), tMax = new Float32Array(NT);
+for (let i = 0; i < NT; i++) { tVel.push(new THREE.Vector3()); tPos[i * 3 + 1] = -999; }
+const tGeo = new THREE.BufferGeometry(); tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3)); tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 3));
+const tail = new THREE.Points(tGeo, new THREE.PointsMaterial({ size: 0.8, map: glowTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+tail.frustumCulled = false; scene.add(tail);
+let tNext = 0;
+function emitTail(p, v, n, spread, life, col) {
+  for (let k = 0; k < n; k++) {
+    const i = tNext; tNext = (tNext + 1) % NT;
+    tPos[i * 3] = p.x + rnd(-0.1, 0.1); tPos[i * 3 + 1] = rnd(-0.1, 0.1); tPos[i * 3 + 2] = p.z + rnd(-0.1, 0.1);
+    tVel[i].copy(v).add(new THREE.Vector3(rnd(-spread, spread), rnd(-spread, spread) * 0.3, rnd(-spread, spread)));
+    tLife[i] = tMax[i] = life * rnd(0.6, 1.2); tCol[i * 3] = col[0]; tCol[i * 3 + 1] = col[1]; tCol[i * 3 + 2] = col[2];
+  }
+}
+// the aiming line (dots) and the pull band
+const NAIM = 70, aimPos = new Float32Array(NAIM * 3);
+const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.BufferAttribute(aimPos, 3));
+const aimDots = new THREE.Points(aimGeo, new THREE.PointsMaterial({ size: 1.0, map: glowTex, color: 0xbff8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+aimDots.frustumCulled = false; scene.add(aimDots);
+const band = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x8ff0ff, transparent: true, opacity: 0.8 }));
+scene.add(band);
+
+/* ----------------------------- physics -----------------------------
+   Real gravity: each world pulls the comet toward it, more strongly the
+   closer it is (mu divided by the distance squared). A little softening
+   keeps it gentle right next to a world. */
+const STEP = 1 / 240, SOFT = 0.25, BOUND = 34, MAXFLY = 22;
+const _bp = new THREE.Vector3();
+function accel(px, pz, t, out) {
+  let ax = 0, az = 0;
+  for (let k = 0; k < bodies.length; k++) {
+    const b = bodies[k]; bodyPos(b, t, _bp);
+    const dx = _bp.x - px, dz = _bp.z - pz, d2 = dx * dx + dz * dz + SOFT, inv = b.mu / (d2 * Math.sqrt(d2));
+    ax += dx * inv; az += dz * inv;
+  }
+  out.x = ax; out.z = az; return out;
+}
+// what is the comet touching at this moment? ('crash', 'gone', or a list of worlds it is close enough to wake)
+function touch(px, pz, t, flyT) {
+  for (const b of bodies) { bodyPos(b, t, _bp); const d = Math.hypot(_bp.x - px, _bp.z - pz); if (d < b.r * (b.hole ? 1.2 : 0.92) + 0.2) return { crash: b }; }
+  for (const r of rocks) if (Math.hypot(r.x - px, r.z - pz) < r.r + 0.25) return { crash: r };
+  if (Math.abs(px) > BOUND * 1.25 || Math.abs(pz) > BOUND || flyT > MAXFLY) return { gone: true };
+  return null;
+}
+// fly forward from a launch, for the aiming dots (and for the tests)
+function simulate(sx, sz, vx, vz, t0, secs, onWake) {
+  const out = []; let px = sx, pz = sz, t = t0; const a = { x: 0, z: 0 };
+  const n = Math.round(secs / STEP);
+  for (let i = 0; i < n; i++) {
+    accel(px, pz, t, a); vx += a.x * STEP; vz += a.z * STEP; px += vx * STEP; pz += vz * STEP; t += STEP;
+    if (i % 14 === 0) out.push([px, pz]);
+    if (onWake) for (const b of bodies) if (!b.star && !b.hole) { bodyPos(b, t, _bp); if (Math.hypot(_bp.x - px, _bp.z - pz) < wakeR(b)) onWake(b); }
+    const hit = touch(px, pz, t, (i + 1) * STEP); if (hit) { out.hit = hit; break; }
+  }
+  return out;
+}
+
+/* ----------------------------- sound: each world has a note ----------------------------- */
+const AC = window.AudioContext || window.webkitAudioContext;
+let ac = null;
+const SCALE = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];       // a happy five-note (pentatonic) scale over two octaves
+function audio() {
+  if (!AC) return;
+  if (!ac) { ac = new AC(); const m = ac.createGain(); m.gain.value = 0.8; m.connect(ac.destination); ac.master = m; const len = ac.sampleRate, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; ac.noise = buf; }
+  if (ac.state === 'suspended') ac.resume();
+}
+function tone(f, dur, vol, type, delay, f2) {
+  if (!ac || !S.sound) return;
+  const t = ac.currentTime + (delay || 0);
+  let o;
+  if (type === 'noise') { o = ac.createBufferSource(); o.buffer = ac.noise; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(f, t); bp.frequency.exponentialRampToValueAtTime(f2 || f, t + dur); bp.Q.value = 1.5; o.connect(bp); o.out = bp; }
+  else { o = ac.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); o.out = o; }
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  o.out.connect(g); g.connect(ac.master); o.start(t); o.stop(t + dur + 0.05);
+}
+const noteOf = (b) => SCALE[(b.i * 2 + LEVELS.indexOf(L)) % SCALE.length];
+const sfx = {
+  launch: (k) => tone(300 + k * 25, 0.5, 0.2, 'noise', 0, 1800 + k * 120),
+  wake: (b) => { const f = noteOf(b); tone(f, 1.6, 0.18, 'sine'); tone(f * 2, 1.0, 0.07, 'triangle', 0.04); tone(f * 1.5, 1.2, 0.05, 'sine', 0.1); },
+  dust: () => { tone(1568, 0.25, 0.06, 'triangle'); tone(2093, 0.3, 0.05, 'triangle', 0.06); },
+  crash: () => { tone(160, 0.4, 0.3, 'sine', 0, 60); tone(900, 0.3, 0.15, 'noise', 0, 200); },
+  win: () => [0, 2, 4, 5, 7].forEach((k, i) => tone(SCALE[k], 1.2, 0.12, 'triangle', i * 0.12))
+};
+// the song: every awake world plays its note in turn, softly, over and over
+let songT = 0, songI = 0;
+function song(dt) {
+  if (game.state === 'title') return;
+  songT -= dt; if (songT > 0) return; songT = 0.42;
+  const awake = bodies.filter(b => b.awake && !b.star && !b.hole); if (!awake.length) return;
+  const b = awake[songI++ % awake.length]; tone(noteOf(b), 0.9, 0.045, 'sine'); if (songI % 4 === 0) tone(noteOf(awake[0]) / 2, 1.6, 0.035, 'triangle');
+}
+
+/* ----------------------------- the game ----------------------------- */
+const game = { state: 'title', li: 0, t: 0, shots: 0, dust: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), flyT: 0, aim: null, resetT: 0 };
+let winT = null;
+function startLevel(i) {
+  audio(); clearTimeout(winT);
+  game.li = i; S.last = i; save();
+  buildLevel(i);
+  Object.assign(game, { state: 'aim', t: 0, shots: 0, dust: 0, flyT: 0, aim: null });
+  game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
+  $('title').classList.add('hide'); $('win').classList.add('hide'); $('hud').classList.remove('hide');
+  $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>Level ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
+  $('hint').textContent = i === 0 ? 'Pull back on the comet and let go!' : 'Fly close to every world to wake it up!';
+  $('hint').classList.remove('hide'); $('hint').style.opacity = 1;
+  hud();
+}
+function hud() {
+  const n = bodies.filter(b => !b.star && !b.hole), a = n.filter(b => b.awake).length;
+  $('awake').textContent = a + '/' + n.length; $('shots').textContent = game.shots; $('dust').textContent = game.dust;
+}
+function launch(vx, vz) {
+  if (game.state !== 'aim') return false;
+  game.v.set(vx, 0, vz); game.state = 'fly'; game.flyT = 0; game.acc = 0; game.shots++;
+  sfx.launch(Math.min(8, Math.hypot(vx, vz) / 3)); hud();
+  $('hint').style.opacity = 0;
+  return true;
+}
+function wakeUp(b) {
+  if (b.awake || b.star || b.hole) return;
+  b.awake = true; sfx.wake(b); toast((b.name) + ' is awake!');
+  for (let k = 0; k < 40; k++) { bodyPos(b, game.t, _bp); emitTail(_bp, new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 6)), 1, 0.4, 1.2, new THREE.Color(b.color).toArray()); }
+  hud();
+  if (bodies.every(x => x.awake || x.star || x.hole)) { clearTimeout(winT); const li = game.li; winT = setTimeout(() => { if (game.li === li && game.state !== 'title') win(); }, 900); }
+}
+function backToNest(crashed) {
+  game.state = 'reset'; game.resetT = crashed ? 0.9 : 0.4;
+}
+function win() {
+  if (game.state === 'won' || !bodies.every(x => x.awake || x.star || x.hole)) return;
+  game.state = 'won'; sfx.win();
+  const n = game.shots <= L.par ? 3 : game.shots <= L.par + 1 ? 2 : 1;
+  const prev = S.stars[game.li] || 0; if (n > prev) S.stars[game.li] = n;
+  S.dust += game.dust; save();
+  $('winT').textContent = game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
+  $('winS').textContent = '⭐'.repeat(n) + '☆'.repeat(3 - n);
+  $('winF').innerHTML = '💡 ' + L.fact + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust.' : '');
+  $('bNext').textContent = game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
+  const li = game.li; setTimeout(() => { if (game.li === li && game.state === 'won') $('win').classList.remove('hide'); }, 600);
+}
+let toastT = null;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
+function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('hint').classList.add('hide'); $('win').classList.add('hide'); $('title').classList.remove('hide'); drawLevels(); }
+function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
+function drawLevels() {
+  const box = $('levels'); box.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button'), st = S.stars[i] || 0, open = unlocked(i);
+    b.className = 'lv' + (open ? '' : ' locked'); b.dataset.i = i;
+    b.innerHTML = '<b>' + (open ? lv.icon : '🔒') + '</b>' + (i + 1) + '. ' + lv.name + '<span class="st">' + (st ? '⭐'.repeat(st) + '☆'.repeat(3 - st) : open ? 'Ready!' : '') + '</span>';
+    b.addEventListener('click', () => { if (open) startLevel(i); });
+    box.appendChild(b);
+  });
+  let next = 0; while (next < LEVELS.length - 1 && S.stars[next]) next++;
+  $('bPlay').textContent = S.stars[0] ? '☄️ PLAY Level ' + (next + 1) : '☄️ PLAY';
+  $('bPlay').onclick = () => startLevel(next);
+}
+$('bRetry').addEventListener('click', (e) => { e.stopPropagation(); startLevel(game.li); });
+$('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
+$('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
+$('bSnd').textContent = S.sound ? '🔊' : '🔇';
+$('bAgain').addEventListener('click', () => startLevel(game.li));
+$('bNext').addEventListener('click', () => { if (game.li < LEVELS.length - 1) startLevel(game.li + 1); else home(); });
+
+/* ----------------------------- aiming: pull back and let go ----------------------------- */
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
+function toWorld(cx, cy, out) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, out); }
+const PULL = 2.4, VMAX = 24;
+function aimVel(from, to) { const dx = from.x - to.x, dz = from.z - to.z, d = Math.hypot(dx, dz), sp = Math.min(VMAX, d * PULL); return d < 0.01 ? [0, 0] : [dx / d * sp, dz / d * sp]; }
+canvas.addEventListener('pointerdown', (e) => {
+  audio();
+  if (game.state !== 'aim') return;
+  const w = toWorld(e.clientX, e.clientY, new THREE.Vector3()); if (!w) return;
+  game.aim = { id: e.pointerId, from: w.clone(), to: w.clone() };
+  try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!game.aim || e.pointerId !== game.aim.id) return;
+  const w = toWorld(e.clientX, e.clientY, new THREE.Vector3()); if (w) game.aim.to.copy(w);
+});
+function release(e) {
+  if (!game.aim || e.pointerId !== game.aim.id) return;
+  const [vx, vz] = aimVel(game.aim.from, game.aim.to); game.aim = null;
+  if (Math.hypot(vx, vz) > 2.5) launch(vx, vz);
+}
+canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+
+/* ----------------------------- camera ----------------------------- */
+function fitCamera() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  // fit the play area (about 36 x 26) to the screen, looking down at an angle
+  // on a tall screen the view turns sideways, so the long side of the play area runs up the screen (and you launch from the bottom)
+  const tall = camera.aspect < 1, halfW = tall ? 14 : 19, halfH = tall ? 18.5 : 14, fov = camera.fov * Math.PI / 180;
+  const needH = Math.max(halfH, halfW / camera.aspect) * 1.08;
+  const dist = needH / Math.tan(fov / 2) * 1.02;
+  const tilt = 0.95;                                 // about 54 degrees down
+  if (tall) { camera.position.set(-Math.cos(tilt) * dist * 0.92 - 1, Math.sin(tilt) * dist, 0); camera.lookAt(-1.2, 0, 0); }
+  else { camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist * 0.92 + 1); camera.lookAt(0, 0, 1.2); }
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', fitCamera);
+
+/* ----------------------------- each frame ----------------------------- */
+let last = performance.now();
+const _a = { x: 0, z: 0 }, _v = new THREE.Vector3(), awayFromSun = new THREE.Vector3();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
+  const playing = game.state !== 'title';
+  if (playing && L) {
+    // fly: fixed little steps, with the worlds' clock moving exactly with them, so a launch always flies the same
+    // path (the one the dotted line showed)
+    if (game.state === 'fly') {
+      game.acc += dt;
+      while (game.acc >= STEP && game.state === 'fly') {
+        game.acc -= STEP;
+        accel(game.p.x, game.p.z, game.t, _a); game.v.x += _a.x * STEP; game.v.z += _a.z * STEP; game.p.x += game.v.x * STEP; game.p.z += game.v.z * STEP; game.flyT += STEP; game.t += STEP;
+        for (const b of bodies) if (!b.awake && !b.star && !b.hole) { bodyPos(b, game.t, _bp); if (Math.hypot(_bp.x - game.p.x, _bp.z - game.p.z) < wakeR(b)) wakeUp(b); }
+        for (const d of dusts) if (!d.got && Math.hypot(d.x - game.p.x, d.z - game.p.z) < 0.9) { d.got = true; game.dust++; d.g.visible = false; sfx.dust(); hud(); }
+        const hit = touch(game.p.x, game.p.z, game.t, game.flyT);
+        if (hit) { if (hit.crash) { sfx.crash(); for (let k = 0; k < 50; k++) emitTail(game.p, new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 7)), 1, 0.5, 1, [1, 0.8, 0.5]); toast(hit.crash.hole ? 'Gulp! Too close!' : 'Bonk! Try again!'); } backToNest(!!hit.crash); }
+      }
+    } else if (game.state === 'reset') {
+      game.t += dt; game.resetT -= dt;
+      if (game.resetT <= 0) { game.state = 'aim'; game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0); }
+    } else if (game.state === 'aim') {
+      if (!game.aim) game.t += dt;      // the worlds hold still while you aim, so the dotted path is exact
+      game.p.set(L.start[0], 0, L.start[1]);
+    }
+    // the worlds move along their orbits and wake up slowly
+    for (const b of bodies) {
+      bodyPos(b, game.t, _bp); b.g.position.copy(_bp);
+      if (b.mesh) b.mesh.rotation.y += dt * (b.star ? 0.3 : 0.4);
+      if (camera.aspect < 1) b.label.position.set(-(b.r + 0.95), 0, 0); else b.label.position.set(0, 0, b.r + 0.8);     // the name sits under each world
+      if (b.disk) b.disk.rotation.z += dt * 0.9;
+      b.wake = clamp(b.wake + (b.awake ? dt / 1.2 : -dt), 0, 1);
+      if (!b.star && !b.hole) {
+        const k = b.wake; b.mesh.material.color.copy(sleepCol).lerp(new THREE.Color(0xffffff), k); b.mesh.material.emissiveIntensity = 0.06 + k * 0.12;
+        b.halo.material.opacity = k * 0.55; b.label.material.opacity = 0.45 + k * 0.5;
+        if (b.ring) b.ring.material.color.copy(sleepCol).lerp(new THREE.Color(0xffffff), k);
+        if (b.wr) b.wr.material.opacity = (1 - k) * (0.18 + 0.1 * Math.sin(now * 0.004 + b.i));
+        // sleepy z z z floating up from sleeping worlds
+        b.zzz.forEach((z, j) => { const ph = ((now * 0.00045 + j / 3 + b.i * 0.37) % 1); z.position.set(b.r * 0.6 + ph * 1.2, b.r + ph * 2.2, -b.r * 0.4 - ph * 0.8); z.material.opacity = (1 - k) * Math.sin(ph * Math.PI) * 0.9; });
+      }
+    }
+    for (const r of rocks) r.m.rotation.y += dt * r.spin;
+    for (const d of dusts) if (!d.got) { d.core.rotation.y += dt * 2; d.g.position.y = Math.sin(now * 0.003 + d.x) * 0.15; }
+    song(dt);
+  }
+  // the comet and its tail (which points away from the Sun)
+  comet.visible = playing && game.state !== 'reset';
+  comet.position.copy(game.p);
+  if (L) { if (L.noSun) awayFromSun.copy(game.v).negate().normalize(); else awayFromSun.set(game.p.x - L.sun[0], 0, game.p.z - L.sun[1]).normalize(); }
+  if (playing && (game.state === 'fly' || game.state === 'aim')) {
+    const sp = game.v.length();
+    emitTail(game.p, _v.copy(awayFromSun).multiplyScalar(game.state === 'fly' ? 3 + sp * 0.1 : 1.2).addScaledVector(game.v, 0.25), game.state === 'fly' ? 6 : 2, 0.35, game.state === 'fly' ? 1.1 : 0.6, [0.55, 0.95, 1]);
+    if (game.state === 'fly') emitTail(game.p, _v.copy(game.v).multiplyScalar(-0.15), 2, 0.25, 0.7, [1, 0.85, 0.55]);    // a dusty, golden tail along its path
+  }
+  for (let i = 0; i < NT; i++) {
+    if (tLife[i] <= 0) continue;
+    tLife[i] -= dt; tPos[i * 3] += tVel[i].x * dt; tPos[i * 3 + 1] += tVel[i].y * dt; tPos[i * 3 + 2] += tVel[i].z * dt;
+    const f = Math.max(0, tLife[i] / tMax[i]); tCol[i * 3] *= 0.985 + 0.015 * f; tCol[i * 3 + 1] *= 0.985 + 0.015 * f; tCol[i * 3 + 2] *= 0.985 + 0.015 * f;
+    if (tLife[i] <= 0) tPos[i * 3 + 1] = -999;
+  }
+  tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true;
+  // aiming: the pull band and the dotted path
+  const aiming = game.state === 'aim' && game.aim;
+  aimDots.visible = band.visible = !!aiming;
+  if (aiming) {
+    const [vx, vz] = aimVel(game.aim.from, game.aim.to);
+    const pts = simulate(game.p.x, game.p.z, vx, vz, game.t, 2.6);
+    for (let i = 0; i < NAIM; i++) { const q = pts[Math.min(i, pts.length - 1)] || [game.p.x, game.p.z]; aimPos[i * 3] = q[0]; aimPos[i * 3 + 1] = i < pts.length ? 0.05 : -999; aimPos[i * 3 + 2] = q[1]; }
+    aimGeo.attributes.position.needsUpdate = true;
+    const bp = band.geometry.attributes.position; bp.setXYZ(0, game.p.x, 0.05, game.p.z); bp.setXYZ(1, game.p.x - vx / PULL, 0.05, game.p.z - vz / PULL); bp.needsUpdate = true;
+    cometCore.scale.setScalar(1 + Math.hypot(vx, vz) / VMAX * 0.4);
+  } else cometCore.scale.setScalar(1);
+  renderer.render(scene, camera);
+}
+
+fitCamera();
+buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
+drawLevels();
+export const BUILD = { n: 1, date: '2026-12-18', note: 'The first build: 12 levels from Mercury to a black hole.' };
+{ const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, get bodies() { return bodies; }, wakeR, bodyPos, home };
+requestAnimationFrame((t) => { last = t; frame(t); });
