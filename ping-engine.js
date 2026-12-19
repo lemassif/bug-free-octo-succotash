@@ -24,7 +24,8 @@ export const THEMES = {
   purple: { name: 'Crystal Cave', wall: [200, 140, 255], bg0: '#0b0618', bg1: '#1a0e30' },
   green:  { name: 'Mossy Cave',   wall: [120, 255, 160], bg0: '#04100a', bg1: '#0a2016' },
   amber:  { name: 'Warm Cave',    wall: [255, 190, 90],  bg0: '#140a04', bg1: '#24140a' },
-  pink:   { name: 'Rose Cave',    wall: [255, 140, 200], bg0: '#14050e', bg1: '#260c1c' }
+  pink:   { name: 'Rose Cave',    wall: [255, 140, 200], bg0: '#14050e', bg1: '#260c1c' },
+  forest: { name: 'Night Forest', wall: [230, 190, 140], bg0: '#03070e', bg1: '#0a1830' }
 };
 
 export const LEVELS = [
@@ -51,8 +52,19 @@ export const LEVELS = [
     fact: 'A mother bat can find her own pup in a crowded cave by its voice and its smell.' },
   { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, door: 4, friend: 'longnose', moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
     teach: 'The biggest cave of all. Bring all five pups home to Mama!',
-    fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' }
+    fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' },
+  // the Night Forest: open air, tree trunks and leafy crowns. Moths here can hear Dot squeak, and they zip away.
+  { world: 'forest', name: 'Night Forest', icon: '🌲', theme: 'forest', seed: 301, friend: 'redbat', unlockAfter: 2, dodge: true, moss: 0, crystals: 0, pools: 1, W: 90, H: 40, trees: [9, 14], pups: 2, moths: 10,
+    teach: 'A forest at night! Moths can hear you squeak. Sneak up close, then catch them.',
+    fact: 'Some moths have ears that can hear bat squeaks. When they hear one, they zigzag or dive to get away.' },
+  { world: 'forest', name: 'Tall Trees', icon: '🌳', theme: 'forest', seed: 302, friend: 'hoary', dodge: true, moss: 0, crystals: 0, pools: 1, W: 110, H: 46, trees: [8, 13], pups: 3, moths: 12,
+    teach: 'Many bats sleep in trees. The pups are hiding by the tree trunks.',
+    fact: 'Many bats sleep in hollow trees or under loose bark. Some even hang in the leaves.' },
+  { world: 'forest', name: 'Moth Meadow', icon: '🌼', theme: 'forest', seed: 303, friend: 'longeared', dodge: true, moss: 0, crystals: 0, pools: 2, W: 130, H: 48, trees: [9, 15], pups: 4, moths: 18,
+    teach: 'So many moths! Fly close and quiet. If they hear you, they zip away.',
+    fact: 'Some tiger moths make clicks of their own. The clicks tell a bat: I taste bad!' }
 ];
+export const WORLDS = { cave: { name: 'Caves', icon: '🦇' }, forest: { name: 'Night Forest', icon: '🌲' } };
 
 // The Bat Album: real bats from around the world, with true facts (checked).
 // Each cave hides one, asleep in a quiet corner. Two more are earned.
@@ -65,12 +77,16 @@ export const BATS = [
   { id: 'freetail', name: 'Mexican Free-tailed Bat', where: 'North and South America', color: '#6a5a50', ear: 1, fact: 'It flies very, very fast. Millions of them live together in Bracken Cave in Texas.' },
   { id: 'bulldog', name: 'Fishing Bat', where: 'Central and South America', color: '#c88a50', ear: 1, fact: 'The greater bulldog bat listens for ripples on the water. Then it grabs a fish with its big feet!' },
   { id: 'longnose', name: 'Long-nosed Bat', where: 'Mexico and the southwest United States', color: '#a08870', ear: 0.8, nose: '#d0a080', fact: 'It drinks sweet nectar from cactus flowers and carries pollen from flower to flower.' },
+  { id: 'redbat', name: 'Eastern Red Bat', where: 'North America', color: '#c8602e', ear: 0.8, fact: 'It sleeps hanging in the leaves of a tree. With its red fur, it looks just like a dead leaf!' },
+  { id: 'hoary', name: 'Hoary Bat', where: 'North and South America', color: '#a89888', ear: 0.8, frost: true, fact: 'It sleeps in trees and wraps its furry tail around itself like a warm blanket.' },
+  { id: 'longeared', name: 'Brown Long-eared Bat', where: 'Europe and Asia', color: '#9a7a5a', ear: 2.1, fact: 'Its ears are almost as long as its body! It can hear a bug walking on a leaf.' },
   { id: 'pallid', name: 'Pallid Bat', where: 'North America', color: '#e2c898', ear: 1.6, bonus: 'Eat every moth in a cave.', fact: 'It can hear a bug walking on the ground. Then it lands and catches it!' },
   { id: 'flyingfox', name: 'Flying Fox', where: 'Asia and Australia', color: '#5a3a2a', ear: 0.7, big: true, bonus: 'Bring every pup home in all 8 caves.', fact: 'One of the biggest bats. It eats fruit and flowers and finds them with its big eyes and good nose.' }
 ];
 
 /* ----------------------------- carving a cave ----------------------------- */
 export function makeCave(lv) {
+  if (lv.world === 'forest') return makeForest(lv);
   const { W, H } = lv, r = rng(lv.seed * 7919 + 1), grid = new Uint8Array(W * H).fill(1);
   const carve = (cx, cy, rad) => { for (let y = Math.max(1, Math.floor(cy - rad)); y <= Math.min(H - 2, Math.ceil(cy + rad)); y++) for (let x = Math.max(1, Math.floor(cx - rad)); x <= Math.min(W - 2, Math.ceil(cx + rad)); x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= rad * rad) grid[y * W + x] = 0; };
   const M = 5, inside = (x, y) => x > M && x < W - M && y > M && y < H - M;
@@ -125,6 +141,46 @@ export function makeCave(lv) {
   return cave;
 }
 
+/* ----------------------------- the Night Forest ----------------------------- */
+// Open air between the ground and the leafy roof. Trees stand on the ground, each
+// a trunk (hard wood, a strong echo) with a round crown of leaves (soft, a quiet
+// echo), and a branch or two. Crowns stop well below the roof, so Dot can always
+// fly over them. The pups wait beside the trunks, the farthest ones first.
+function makeForest(lv) {
+  const { W, H } = lv, r = rng(lv.seed * 7919 + 1), grid = new Uint8Array(W * H), leaf = new Uint8Array(W * H);
+  const set = (x, y, v, isLeaf) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; grid[y * W + x] = v; if (isLeaf) leaf[y * W + x] = 1; };
+  const p1 = r() * 6, p2 = r() * 6;
+  const ground = (x) => H - 3 - Math.round(1.4 + 1.4 * Math.sin(x * 0.11 + p1) + 0.6 * Math.sin(x * 0.37 + p2));
+  const roof = (x) => 1 + Math.round(1.2 + Math.sin(x * 0.19 + p2) * 1.2);
+  for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) if (x === 0 || x === W - 1 || y >= ground(x) || y <= roof(x)) set(x, y, 1, y <= roof(x) && y > 0 && x > 0 && x < W - 1); }
+  const home = { x: 7.5, y: Math.round(H / 2) + 0.5 };
+  const trees = [];
+  for (let tx = 16 + Math.floor(r() * 4); tx < W - 7; tx += lv.trees[0] + Math.floor(r() * (lv.trees[1] - lv.trees[0]))) {
+    const g = Math.min(ground(tx), ground(tx + 1)), cr = 2.2 + r() * 1.4, top = 8 + Math.ceil(cr) + Math.floor(r() * (H * 0.25));
+    for (let y = top; y < g; y++) { set(tx, y, 1); set(tx + 1, y, 1); }
+    for (let y = Math.floor(top - cr); y <= Math.ceil(top + cr); y++) for (let x = Math.floor(tx + 0.5 - cr * 1.25); x <= Math.ceil(tx + 0.5 + cr * 1.25); x++) if (((x - tx - 0.5) / 1.25) ** 2 + (y - top) ** 2 <= cr * cr && y > roof(x) + 4) set(x, y, 1, true);
+    if (r() < 0.7) { const by = Math.floor(top + cr + 2 + r() * Math.max(1, g - top - cr - 6)), side = r() < 0.5 ? -1 : 1, len = 2 + Math.floor(r() * 3); if (by < g - 4) for (let k = 1; k <= len; k++) set(side < 0 ? tx - k : tx + 1 + k, by - (k > 2 ? 1 : 0), 1); }
+    trees.push({ tx, top, cr, g });
+  }
+  const cave = { W, H, grid, home, pups: [], moths: [], pockets: [], leaf };
+  // where Dot can fly from home (crowns can close off little nooks; nothing goes there)
+  const reach = reachMap(cave), can = (x, y) => reach[Math.floor(y) * W + Math.floor(x)] === 1;
+  // pups: beside a trunk, below its crown; the farthest trees first, and not two by one tree
+  const spots = [];
+  trees.forEach(t => { for (const sx of [t.tx - 1.3, t.tx + 3.3]) { const y = t.top + t.cr + 2 + r() * Math.max(1, t.g - t.top - t.cr - 4); if (roomy(cave, sx, y, 1.0) && can(sx, y)) spots.push({ x: sx, y, t }); } });
+  spots.sort((a, b) => b.x - a.x);
+  for (const s of spots) { if (cave.pups.length >= lv.pups) break; if (s.x < 20 || cave.pups.some(p => Math.abs(p.x - s.x) < 10)) continue; cave.pups.push({ x: s.x, y: s.y }); }
+  let tries = 0;
+  while (cave.moths.length < lv.moths && tries++ < 5000) {
+    const x = 2 + r() * (W - 4), y = 2 + r() * (H - 4);
+    if (!roomy(cave, x, y, 1.3) || !can(x, y) || Math.hypot(x - home.x, y - home.y) < 7) continue;
+    if (cave.moths.some(m => Math.hypot(m.x - x, m.y - y) < 4)) continue;
+    cave.moths.push({ x, y });
+  }
+  dress(cave, lv);
+  return cave;
+}
+
 /* ----------------------------- what the walls are made of ----------------------------- */
 // Not all rock sounds the same. Hard rock gives a strong echo, soft moss soaks
 // up sound (a quiet echo), smooth crystal gives a bright, clear one, and calm
@@ -142,6 +198,7 @@ export function dress(cave, lv) {
     for (let y = Math.max(1, cy - rad); y <= Math.min(H - 2, cy + rad); y++) for (let x = Math.max(1, cx - rad); x <= Math.min(W - 2, cx + rad); x++) { const i = y * W + x; if (edge[i] && !mat[i] && Math.hypot(x - cx, y - cy) <= rad + 0.3) { mat[i] = kind; if (id != null) cid[i] = id; } }
     return { x: cx + 0.5, y: cy + 0.5 };
   };
+  if (cave.leaf) edges.forEach(i => { if (cave.leaf[i]) mat[i] = MAT.MOSS; });   // leaves are soft, like moss
   for (let k = 0; k < (lv.moss || 0); k++) patch(MAT.MOSS, 3 + Math.floor(r() * 3));
   const crystals = [];
   for (let k = 0; k < (lv.crystals || 0); k++) { const c = patch(MAT.CRYSTAL, 1 + Math.floor(r() * 2), crystals.length); if (c) crystals.push(Object.assign(c, { note: crystals.length % 6 })); }
@@ -238,6 +295,13 @@ export function collide(c, p, r) {
 }
 
 /* ----------------------------- can Dot fly there? (for tests and hints) ----------------------------- */
+// every cell Dot can reach from home (1), the same rule as path()
+export function reachMap(c) {
+  const W = c.W, out = new Uint8Array(W * c.H), ok = (i) => !c.grid[i] && roomy(c, (i % W) + 0.5, Math.floor(i / W) + 0.5, BAT_R + 0.1);
+  const s = Math.floor(c.home.y) * W + Math.floor(c.home.x), q = [s]; out[s] = 1;
+  for (let h = 0; h < q.length; h++) { const u = q[h]; for (const v of [u + 1, u - 1, u + W, u - W]) if (v >= 0 && v < out.length && !out[v] && ok(v)) { out[v] = 1; q.push(v); } }
+  return out;
+}
 // a path through cells roomy enough for Dot, from a to b (null if there is none)
 export function path(c, a, b) {
   const W = c.W, ok = (i) => !c.grid[i] && roomy(c, (i % W) + 0.5, Math.floor(i / W) + 0.5, BAT_R + 0.1);

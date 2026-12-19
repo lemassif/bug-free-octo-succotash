@@ -48,4 +48,6 @@ LEVELS.forEach((lv, i) => {
 // every album bat: a cave hides it or a bonus earns it, and every fact is short and has no em dash
 BATS.forEach(b => { ok(LEVELS.some(l => l.friend === b.id) || b.bonus, `album: ${b.name} can be found`); ok(!/\u2014/.test(b.fact + b.name + (b.bonus || '')), `album: ${b.name} has no em dash`); ok(b.fact.split(' ').length <= 26, `album: ${b.name} fact is short`); });
 ok(new Set(LEVELS.map(l => l.friend)).size === LEVELS.length, 'every cave hides a different friend');
+// the Night Forest: moths dodge there, and a forest unlocks from a cave
+LEVELS.forEach((lv, i) => { if (lv.world === 'forest') { ok(lv.dodge, lv.name + ': moths can hear Dot'); const c = makeCave(lv); ok(c.leaf && c.mat.some(v => v === MAT.MOSS), lv.name + ': soft leaves'); } if (lv.unlockAfter != null) ok(lv.unlockAfter < i, lv.name + ': unlocks after an earlier level'); });
 console.log(fails ? fails + ' FAILED' : `all checks passed (${Date.now() - t0} ms)`); process.exit(fails ? 1 : 0);

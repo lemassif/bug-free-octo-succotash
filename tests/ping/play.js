@@ -34,8 +34,10 @@ const FLY = `(async (tx, ty, ms) => {
   await page.waitForTimeout(2500);
   await page.screenshot({ path: path.join(OUT, '01-title.png') });
   ok(await page.isVisible('#title'), 'title screen shows');
-  ok((await page.$$('#levels .lv')).length === 8, '8 caves on the title');
-  ok((await page.$$('#levels .lv.locked')).length === 7, 'only cave 1 is open at the start');
+  const NL = await page.evaluate(() => window.PING.LEVELS.length);
+  ok((await page.$$('#levels .lv')).length === NL, NL + ' levels on the title');
+  ok((await page.$$('#levels .whead')).length === 2, 'the title shows the Caves and the Night Forest');
+  ok((await page.$$('#levels .lv.locked')).length === NL - 1, 'only cave 1 is open at the start');
   const bn = await page.evaluate(() => window.PING.BUILD.n);
   ok(new RegExp('Build ' + bn + ' ').test(await page.textContent('#build')), 'build stamp shows build ' + bn);
 
@@ -149,13 +151,28 @@ const FLY = `(async (tx, ty, ms) => {
     ok(await page.isHidden('#songPad'), 'the pads go away');
     await page.screenshot({ path: path.join(OUT, '07h-door-open.png') });
   }
+  // build 6: the Night Forest: a moth that hears the squeak zips away, to a spot Dot can still reach
+  {
+    const M = await page.evaluate(async () => {
+      const P = window.PING, g = P.game; P.startLevel(8); await new Promise(r => setTimeout(r, 200));
+      const m = g.moths.reduce((a, b) => Math.hypot(a.x - g.bat.x, a.y - g.bat.y) < Math.hypot(b.x - g.bat.x, b.y - g.bat.y) ? a : b);
+      let spot = null; for (let a = 0; a < 16 && !spot; a++) { const q = { x: m.hx + Math.cos(a / 8 * Math.PI) * 4, y: m.hy + Math.sin(a / 8 * Math.PI) * 4 }; if (!P.solid(q.x, q.y) && P.path(q)) spot = q; }
+      P.teleport(spot.x, spot.y); const hx = m.hx, hy = m.hy; await new Promise(r => setTimeout(r, 200)); P.ping(); await new Promise(r => setTimeout(r, 1300));
+      return { moved: Math.hypot(m.hx - hx, m.hy - hy), reach: !!P.path({ x: m.hx, y: m.hy }), said: !!P.S.seen.dodge };
+    });
+    await page.screenshot({ path: path.join(OUT, '07i-forest.png') });
+    ok(M.moved > 1.5 && M.said, 'a forest moth hears the squeak and zips away (' + M.moved.toFixed(1) + ' cells)');
+    ok(M.reach, 'the moth zips to a spot Dot can still reach');
+    const q = await page.evaluate(async () => { const P = window.PING, g = P.game, m = g.moths.find(k => !k.got); P.teleport(m.hx - 0.3, m.hy); await new Promise(r => setTimeout(r, 300)); return g.got; });
+    ok(q >= 1, 'sneaking up quietly catches a forest moth');
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');
   ok(await page.evaluate(() => !window.PING.solid(window.PING.game.bat.x, window.PING.game.bat.y) && window.PING.game.bumps >= 1), 'Dot bonks off rock and stays out of it');
 
   // every cave can be finished (teleport to each pup, then fly the last bit home)
-  for (let i = 1; i < 8; i++) {
+  for (let i = 1; i < NL; i++) {
     await page.evaluate((i) => window.PING.startLevel(i), i); await page.waitForTimeout(150);
     await page.evaluate(() => window.PING.openDoor()); await page.waitForTimeout(500);
     const ps = await page.evaluate(() => window.PING.game.pups.map(p => ({ x: p.x, y: p.y })));
@@ -171,11 +188,12 @@ const FLY = `(async (tx, ty, ms) => {
   // saves survive a reload
   await page.reload(); await page.waitForFunction(() => window.PING && window.PING.ok);
   const saved = await page.evaluate(() => window.PING.S);
-  ok(Object.keys(saved.done).length === 8 && saved.moths[0] >= 0 && saved.sound === true, 'progress survives a reload ' + JSON.stringify(saved.moths));
+  ok(Object.keys(saved.done).length === NL && saved.moths[0] >= 0 && saved.sound === true, 'progress survives a reload ' + JSON.stringify(saved.moths));
   ok((await page.$$('#levels .lv.locked')).length === 0, 'all caves open after finishing them');
   ok(await page.evaluate(() => window.PING.S.album.flyingfox === true), 'finishing every cave earns the Flying Fox card');
   await page.click('#bAlbum'); await page.waitForTimeout(300);
-  ok((await page.$$('#albG .acard')).length === 10 && (await page.$$('#albG .acard.none')).length <= 8, 'the Bat Album shows 10 cards');
+  const NB = await page.evaluate(() => window.PING.BATS.length);
+  ok((await page.$$('#albG .acard')).length === NB, 'the Bat Album shows ' + NB + ' cards');
   await page.screenshot({ path: path.join(OUT, '09b-album.png') });
   await page.click('#albBack'); await page.waitForTimeout(200);
   await page.waitForTimeout(1500); await page.screenshot({ path: path.join(OUT, '09-title-done.png') });

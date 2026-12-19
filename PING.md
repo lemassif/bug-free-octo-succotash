@@ -32,6 +32,12 @@ pup. Fly close and it sings a little tune (3 or 4 notes) while its crystals
 light up. Copy the tune on the four crystal pads and the door opens. A wrong
 note is fine: the door just sings again (🔁 also sings it again).
 
+After cave 3, the **Night Forest** opens: 3 levels of open night air between
+the ground and the leafy roof, with tree trunks (hard wood, a strong echo)
+and round leafy crowns (soft, a quiet echo). The moths here have ears, the way
+many real moths do: a moth that hears Dot's squeak zips away. Sneak up close
+first, then squeak, or just catch them quietly.
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -98,6 +104,15 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   game fills those cells when the level starts and clears them, from the
   middle out, when the song is copied. `closedGrid()` gives the shut grid
   for the tests. The song comes from the level's seed.
+- **The Night Forest** (`makeForest`): a ground line and a leafy roof from
+  two gentle waves, then trees every 8 to 15 cells: a 2-cell trunk, a round
+  crown that always stays 4 rows below the roof (so Dot can fly over), and
+  sometimes a branch. `reachMap()` floods from home, and pups (beside trunks,
+  farthest first) and moths only go where Dot can fly. Leaves are soft (moss
+  in `cave.mat`). Levels with `dodge` have moths that hear: a moth within 9
+  cells that the ring reaches zips up to 4 cells away from Dot, only to a
+  roomy spot she can still reach (`flee()`). `unlockAfter` lets the forest
+  open after cave 3.
 - **Bat friends** (`BATS` in `ping-engine.js`): ten real species with facts
   checked against good sources. Each level names its `friend`; the engine
   puts it in a dead-end pocket away from home and the pups, only where Dot
@@ -122,6 +137,9 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 6 | Moth Party | 3 | 24 | bats find food by sound too |
 | 7 | Deep Down | 4 | 16 | which pup is farthest? |
 | 8 | Big Bat Home | 5 | 20 | the biggest cave |
+| 9 | 🌲 Night Forest | 2 | 10 | moths can hear bats and dodge |
+| 10 | 🌳 Tall Trees | 3 | 12 | many bats sleep in trees |
+| 11 | 🌼 Moth Meadow | 4 | 18 | tiger moths click back |
 
 ## Rules for changes
 
@@ -139,6 +157,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 6 | 2026-12-19 | The Night Forest: 3 new levels among the trees (opens after cave 3), with trunks that echo strong and leafy crowns that echo soft; moths that hear Dot's squeak zip away (true: many moths have ears), so you sneak up close; 3 new album bats (Eastern Red, Hoary, Brown Long-eared); the title groups levels by world. |
 | 5 | 2026-12-19 | Song Doors: in caves 4, 7 and 8 a crystal door blocks the way to a pup; it sings a tune and opens when you copy it on four crystal pads (a listening memory game, wrong notes just replay the song); the tests prove each shut door really blocks a pup and its front is reachable; a fix for a rare bump that could push Dot into rock when she sat exactly on a rock's edge. |
 | 4 | 2026-12-19 | The Bat Album: a real bat sleeps hidden in each cave (Little Brown, Egyptian Fruit, Honduran White, Bumblebee, Spotted, Mexican Free-tailed, Fishing and Long-nosed bats); squeak to see it, touch it to keep its card and true fact; Pallid Bat and Flying Fox cards are earned; bats drawn with their own colors, ears, spots and noses. |
 | 3 | 2026-12-19 | New ways to listen: a LISTEN button (Dot holds still, every lost pup calls in turn and sound waves point to each; Mama answers when all are found), the Echo Picture (each echo pops up as a bar when it comes back, close rock fast and far rock slow), L key, a headphones tip on the title. |

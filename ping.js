@@ -14,9 +14,9 @@
    space bar work too. The caves come from ping-engine.js.
    Progress is saved in this browser only (localStorage).
    ================================================================ */
-import { LEVELS, THEMES, MAT, BATS, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
+import { LEVELS, THEMES, MAT, BATS, WORLDS, reachMap, roomy, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
 
-export const BUILD = { n: 5, date: '2026-12-19', note: 'Song Doors: a crystal door sings a little tune. Listen, copy it, and it opens.' };
+export const BUILD = { n: 6, date: '2026-12-19', note: 'The Night Forest: 3 new levels among the trees, where moths hear Dot squeak and zip away.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'); let ctx = cv.getContext('2d');
@@ -50,6 +50,7 @@ function loadLevel(i) {
   game.moths = cave.moths.map(m => ({ x: m.x, y: m.y, hx: m.x, hy: m.y, got: false, seen: -1e9, ph: Math.random() * 6 }));
   game.friend = cave.friend ? { x: cave.friend.x, y: cave.friend.y, id: cave.friend.id, bat: BATS.find(b => b.id === cave.friend.id), seen: -1e9, met: false, ph: Math.random() * 6, zT: 2 } : null;
   game.newFriend = null; game.bonus = [];
+  game.reach = lv.dodge ? reachMap(cave) : null;
   game.got = 0; game.bumps = 0; game.winT = 0; game.homeSaid = false; game.t = 0;
   game.cam.x = game.bat.x; game.cam.y = game.bat.y;
 }
@@ -69,6 +70,8 @@ function ping(fromX, fromY, quiet) {
   // moths and pups light up too, if the sound can reach them
   const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > PING_RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SOUND_SPEED); };
   game.moths.forEach(m => { if (!m.got) see(m); }); game.pups.forEach(p => { if (p.state === 'lost') see(p); }); if (game.friend) see(game.friend);
+  // some moths have ears: in the forest, a moth that hears the squeak zips away
+  if (game.lv.dodge && !quiet) game.moths.forEach(m => { if (m.got) return; const dx = m.x - x, dy = m.y - y, d = Math.hypot(dx, dy); if (d > 9 || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) m.hearT = now + d / SOUND_SPEED; });
   if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); });
     // the Echo Picture: every echo, placed by when it comes back
     game.echoT0 = now; game.echoes = sectors.map((d, s) => d < Infinity ? { t: now + 2 * d / SOUND_SPEED, d, m: smat[s] } : null).filter(Boolean); }
@@ -159,7 +162,10 @@ function update(dt) {
   // moths
   game.moths.forEach(m => {
     if (m.got) return; m.ph += dt * 2;
-    m.x = m.hx + Math.sin(m.ph * 0.7) * 0.6; m.y = m.hy + Math.sin(m.ph * 1.1) * 0.4;
+    if (m.hearT && now >= m.hearT) { m.hearT = 0; flee(m); }
+    if (m.fx != null) { const f = Math.min(1, dt * 4); m.hx += (m.fx - m.hx) * f; m.hy += (m.fy - m.hy) * f; if (Math.hypot(m.fx - m.hx, m.fy - m.hy) < 0.05) m.fx = null; }
+    const zz = m.fx != null ? 1.6 : 1;
+    m.x = m.hx + Math.sin(m.ph * 0.7 * zz * zz) * 0.6 * zz; m.y = m.hy + Math.sin(m.ph * 1.1) * 0.4;
     if (Math.hypot(m.x - b.x, m.y - b.y) < 0.95) { m.got = true; game.got++; sfx.moth(); game.words.push({ x: m.x, y: m.y - 0.6, t0: now, text: 'yum!' }); hud(); }
     if (Math.hypot(m.x - b.x, m.y - b.y) < 2.8) m.seen = Math.max(m.seen, now - 2.3);
   });
@@ -229,12 +235,24 @@ function openDoor() {
   sfx.doorOpen(); game.words.push({ x: d.x, y: d.y - 1.5, t0: game.t, text: 'You did it!' });
   say('The door opens! Bats learn sounds by listening, too. Young bats learn their calls from the bats around them.', 6000);
 }
+// a moth heard the squeak: it zips away from Dot, to open air she can still reach
+function flee(m) {
+  const b = game.bat, cave = game.cave, away = Math.atan2(m.hy - b.y, m.hx - b.x);
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) for (const dist of [4, 3, 2]) {
+    const a = away + turn + (Math.random() - 0.5) * 0.4, fx = m.hx + Math.cos(a) * dist, fy = m.hy + Math.sin(a) * dist;
+    if (!roomy(cave, fx, fy, 1.1) || !game.reach[Math.floor(fy) * cave.W + Math.floor(fx)]) continue;
+    const h = raycast(cave, m.hx, m.hy, Math.cos(a), Math.sin(a), dist); if (h.d < dist - 0.2) continue;
+    m.fx = fx; m.fy = fy; m.seen = Math.max(m.seen, game.t); sfx.zip(); game.words.push({ x: m.hx, y: m.hy - 0.6, t0: game.t, text: 'zip!' });
+    if (!S.seen.dodge) { S.seen.dodge = true; save(); tell('That moth heard your squeak and zipped away! Some moths have ears. Sneak up close, then squeak.', 5500); }
+    return;
+  }
+}
 function recordWin() { const i = game.li; S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; game.bonus = bonuses(); save(); }
 // the two album bats you earn: every moth in a cave, and every cave done (works for old saves too)
 function bonuses() {
   const got = [];
   if (!S.album.pallid && LEVELS.some((lv, i) => S.done[i] && (S.moths[i] || 0) >= lv.moths)) { S.album.pallid = true; got.push(BATS.find(b => b.id === 'pallid')); }
-  if (!S.album.flyingfox && LEVELS.every((lv, i) => S.done[i])) { S.album.flyingfox = true; got.push(BATS.find(b => b.id === 'flyingfox')); }
+  if (!S.album.flyingfox && LEVELS.every((lv, i) => lv.world || S.done[i])) { S.album.flyingfox = true; got.push(BATS.find(b => b.id === 'flyingfox')); }
   return got;
 }
 
@@ -253,6 +271,7 @@ function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const th = game.theme, cave = game.cave, cs = game.cs, now = game.t, rgb = th.wall;
   const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, th.bg1); bg.addColorStop(1, th.bg0); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (game.lv && game.lv.world === 'forest') forestBack();
   if (!cave) return;
   // Mama's roost glows warm
   const hm = worldToScreen(cave.home.x, cave.home.y), hg = ctx.createRadialGradient(hm.x, hm.y, 0, hm.x, hm.y, cs * 6);
@@ -364,6 +383,14 @@ function echoPicture() {
   if (since < T) { const cx = ax + since / T * aw; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, top - 4); ctx.lineTo(cx, base); ctx.stroke(); }
   if (!game.echoes.length && since > T) { ctx.fillStyle = 'rgba(232,246,255,.55)'; ctx.fillText('Tap PING!', ax + 8, base - 14); }
 }
+// far-away trees in the night forest, moving slower than the near ones
+function forestBack() {
+  [[0.25, 160, 'rgba(40,70,110,.07)', 0.62], [0.45, 110, 'rgba(30,60,90,.11)', 0.72]].forEach(([par, gap, col, base]) => {
+    const off = -((game.cam.x * game.cs * par) % gap); ctx.fillStyle = col;
+    for (let x = off - gap; x < W + gap; x += gap) { const k = Math.round((x - off) / gap + game.cam.x * game.cs * par / gap), h = H * (0.18 + ((k * 37) % 7) * 0.025), y = H * base;
+      ctx.fillRect(x - 5, y - h * 0.4, 10, H); ctx.beginPath(); ctx.ellipse(x, y - h * 0.55, gap * 0.32, h * 0.38, 0, 0, Math.PI * 2); ctx.fill(); }
+  });
+}
 // arrows at the edge of the screen: toward a calling pup, or toward home once everyone is found
 function edgeArrows() {
   const now = game.t, cs = game.cs;
@@ -456,6 +483,7 @@ const sfx = {
   plip: (pan) => { tone(900, 1700, 0.06, 0.08, 0, pan); tone(700, 1300, 0.08, 0.04, 0.07, pan); },
   eep: (pan, d) => { const v = 0.22 * Math.max(0.08, 1 - d / 60); tone(1900, 2700, 0.09, v, 0, pan); tone(2100, 3000, 0.1, v, 0.14, pan); },
   moth: () => { tone(1320, 0, 0.25, 0.1, 0, 0, 'triangle'); tone(1760, 0, 0.3, 0.08, 0.06, 0, 'triangle'); },
+  zip: () => { tone(2400, 3600, 0.06, 0.04); tone(3000, 4200, 0.05, 0.03, 0.07); },
   friend: () => [660, 880, 990, 1320].forEach((f, i) => tone(f, 0, 0.3, 0.08, i * 0.1, 0, 'sine')),
   pad: (n) => { const f = PAD_NOTES[n]; tone(f, 0, 0.5, 0.12, 0, 0, 'triangle'); tone(f * 2, 0, 0.3, 0.03, 0.01); },
   oops: () => tone(330, 260, 0.3, 0.07, 0, 0, 'triangle'),
@@ -483,7 +511,8 @@ addEventListener('blur', () => { game.keys = {}; game.steer = null; });
 function startLevel(i) {
   audio(); $('songPad').classList.add('hide'); loadLevel(i); game.state = 'play'; S.last = i; save();
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'listenBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
-  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>Cave ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
+  const wl = LEVELS.filter(l => (l.world || 'cave') === (game.lv.world || 'cave')), wn = wl.indexOf(game.lv) + 1;
+  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>' + (game.lv.world === 'forest' ? 'Forest ' : 'Cave ') + wn + ' of ' + wl.length + '</small>';
   hud(); say(game.lv.teach, 6500);
   setTimeout(() => $('hint').classList.add('hide'), 9000);
 }
@@ -503,7 +532,7 @@ function showResult() {
   const B = $('resB'); B.innerHTML = '';
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
   btn('↻ Again', 'alt', () => startLevel(i));
-  btn(last ? '🏠 Menu' : 'Next cave ▶', 'big go', () => last ? home() : startLevel(i + 1));
+  btn(last ? '🏠 Menu' : 'Next ▶', 'big go', () => last ? home() : startLevel(i + 1));
   $('result').classList.remove('hide'); ['pingBtn', 'listenBtn', 'songPad'].forEach(id => $(id).classList.add('hide'));
 }
 function home() {
@@ -529,18 +558,19 @@ function showAlbum() {
 }
 $('albBack').addEventListener('click', () => { $('album').classList.add('hide'); $('title').classList.remove('hide'); drawLevels(); });
 $('bAlbum').addEventListener('click', () => { audio(); showAlbum(); });
-const unlocked = (i) => i === 0 || !!S.done[i - 1] || !!S.done[i];
+const unlocked = (i) => i === 0 || !!S.done[i] || (LEVELS[i].unlockAfter != null ? !!S.done[LEVELS[i].unlockAfter] : !!S.done[i - 1]);
 function drawLevels() {
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((lv, i) => {
+    if (i === 0 || (LEVELS[i - 1].world || 'cave') !== (lv.world || 'cave')) { const w = WORLDS[lv.world || 'cave'], hd = document.createElement('div'); hd.className = 'whead'; hd.textContent = w.icon + ' ' + w.name; box.appendChild(hd); }
     const b = document.createElement('button'), open = unlocked(i);
     b.className = 'lv' + (open ? '' : ' locked'); b.dataset.i = i;
     b.innerHTML = '<b>' + (open ? lv.icon : '🔒') + '</b>' + (i + 1) + '. ' + lv.name + '<span class="st">' + (S.done[i] ? '✔ 🦋 ' + (S.moths[i] || 0) + '/' + lv.moths : open ? 'Ready!' : '') + '</span>';
     b.addEventListener('click', () => { if (open) startLevel(i); });
     box.appendChild(b);
   });
-  let next = 0; while (next < LEVELS.length - 1 && S.done[next]) next++;
-  $('bPlay').textContent = S.done[0] ? '🔊 PLAY Cave ' + (next + 1) : '🔊 PLAY';
+  let next = 0; while (next < LEVELS.length - 1 && (S.done[next] || !unlocked(next))) next++;
+  $('bPlay').textContent = S.done[0] ? '🔊 PLAY ' + LEVELS[next].name : '🔊 PLAY';
   $('bPlay').onclick = () => startLevel(next);
   $('bAlbum').textContent = '📖 Bat Album ' + BATS.filter(b => S.album[b.id]).length + '/' + BATS.length;
 }
@@ -567,7 +597,7 @@ function frame(now) {
 { const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 if (bonuses().length) save();
 loadLevel(0); drawLevels();
-window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, listen, home, openDoor, padTap,
+window.PING = { flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
   path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
   _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
 requestAnimationFrame((t) => { lastT = t; frame(t); });
