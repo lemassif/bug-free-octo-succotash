@@ -15,7 +15,7 @@
 import * as THREE from './three.module.min.js';
 import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, WATER, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 4, date: '2026-12-19', note: 'Snapped beams really fall and splash, a camera that follows the vehicle, and a slow-motion replay.' };
+export const BUILD = { n: 5, date: '2026-12-19', note: 'Pinch to zoom, two fingers to slide, a Mirror tool for symmetry, and a Move tool for joints.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -28,7 +28,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.bridge.v1';
-const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false, follow: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false, follow: false, mirror: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } t.anisotropy = 4; return t; }
@@ -272,15 +272,16 @@ function placeVehicle(rear, front) {
 }
 
 /* ----------------------------- building ----------------------------- */
-const game = { rec: [], evI: 0, shown: false, replay: null, state: 'title', hl: null, report: null, xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
+const game = { tool: 'build', mirror: false, moving: null, rec: [], evI: 0, shown: false, replay: null, state: 'title', hl: null, report: null, xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
 const ghosts = {}; Object.keys(MATERIALS).forEach(m => { const g = makeBeamMesh(m); g.visible = false; g.renderOrder = 5; scene.add(g); ghosts[m] = g; });
+const mirrorLine = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 11), new THREE.MeshBasicMaterial({ color: 0xff6ad0, transparent: true, opacity: 0.6, depthWrite: false })); mirrorLine.position.set(0, 1.5, 0); mirrorLine.visible = false; scene.add(mirrorLine);
 const lenTag = document.createElement('div'); lenTag.id = 'lenTag';
 lenTag.style.cssText = 'position:fixed;z-index:3;pointer-events:none;display:none;transform:translate(-50%,-100%);color:#fff;font-weight:900;font-size:15px;padding:4px 10px;border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap';
 document.body.appendChild(lenTag);
 const ghostOk = new THREE.MeshBasicMaterial({ color: 0x2fb04a, transparent: true, opacity: 0.55, depthWrite: false }), ghostBad = new THREE.MeshBasicMaterial({ color: 0xe0402a, transparent: true, opacity: 0.55, depthWrite: false });
 // joints you can start a beam from: the bolts, and the ends of beams already placed
 function joints() { const out = anchorList(L).map(([x, y]) => [x, y]); game.design.forEach(b => { out.push([b[0], b[1]], [b[2], b[3]]); }); return out; }
-function nearestJoint(x, y, within) { let best = null, bd = within; joints().forEach(([jx, jy]) => { const d = Math.hypot(jx - x, jy - y); if (d < bd) { bd = d; best = [jx, jy]; } }); return best; }
+function nearestJoint(x, y, within, movable) { let best = null, bd = within; const fixed = movable ? anchorList(L) : []; joints().forEach(([jx, jy]) => { const d = Math.hypot(jx - x, jy - y); if (d < bd && !fixed.some(a => sameXY(a, [jx, jy]))) { bd = d; best = [jx, jy]; } }); return best; }
 function nearestBeam(x, y) { let best = -1, bd = 0.6; game.design.forEach((b, i) => { const dx = b[2] - b[0], dy = b[3] - b[1], t = Math.max(0, Math.min(1, ((x - b[0]) * dx + (y - b[1]) * dy) / (dx * dx + dy * dy))), d = Math.hypot(b[0] + dx * t - x, b[1] + dy * t - y); if (d < bd) { bd = d; best = i; } }); return best; }
 // where a beam dragged from (x0, y0) toward (x, y) ends: on a nearby joint, or on the grid, never longer than the material allows
 function endPoint(x0, y0, x, y) {
@@ -292,40 +293,94 @@ function endPoint(x0, y0, x, y) {
   return [ex, ey];
 }
 function setDesign(d, keepUndo) { game.hl = null; if (!keepUndo) game.undo.push(game.design.slice()); game.design = d; S.designs[LI] = d; save(); drawDesign(d); hud(); }
-function addBeam(b) { const why = canPlace(L, game.design, b); if (why) { say(why); sfx.no(); return false; } setDesign(game.design.concat([b])); sfx.place(b[4]); return true; }
+function addBeam(b) {
+  const why = canPlace(L, game.design, b); if (why) { say(why); sfx.no(); return false; }
+  const add = [b]; if (game.mirror) { const m = mirrorBeam(b); if (!sameBeam(m, b) && !canPlace(L, game.design.concat([b]), m)) add.push(m); }
+  setDesign(game.design.concat(add)); sfx.place(b[4]); return true;
+}
 
 /* ----------------------------- input ----------------------------- */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), ndc = new THREE.Vector2();
 function toWorld(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const p = new THREE.Vector3(); return ray.ray.intersectPlane(plane, p) ? [p.x, p.y] : null; }
+// one finger builds; two fingers pinch to zoom and slide to look around (on a computer, the mouse wheel zooms)
+const touches = new Map(); let pinch = null;
+const VIEW = { zoom: 1, px: 0, py: 0 };
+function pinchInfo() { const p = [...touches.values()]; return { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, mx: (p[0].x + p[1].x) / 2, my: (p[0].y + p[1].y) / 2 }; }
+function worldPerPixel() { return 2 * camNow.pos.distanceTo(camNow.look) * Math.tan(camera.fov * Math.PI / 360) / innerHeight; }
+function setView(z, px, py) {
+  const span = L ? (L.ground[L.ground.length - 1][0] - L.ground[0][1]) / 2 + 6 : 10;
+  VIEW.zoom = Math.max(0.3, Math.min(1.5, z)); VIEW.px = Math.max(-span, Math.min(span, px)); VIEW.py = Math.max(-6, Math.min(8, py));
+  $('bFit').classList.toggle('hide', Math.abs(VIEW.zoom - 1) < 0.02 && Math.abs(VIEW.px) < 0.05 && Math.abs(VIEW.py) < 0.05);
+}
+// erasing happens when the finger lifts, so the first finger of a pinch never erases anything
+function eraseAt(w) { const i = nearestBeam(w[0], w[1]); if (i < 0) return; const d = game.design.slice(), gone = d.splice(i, 1)[0]; if (game.mirror) { const m = mirrorBeam(gone), k = d.findIndex(b => sameBeam(b, m)); if (k >= 0) d.splice(k, 1); } setDesign(d); sfx.erase(); }
+function cancelOneFinger() { game.eraseTap = null; if (game.drag) game.drag = null; if (game.moving) { game.moving = null; drawDesign(game.design); } }
 canvas.addEventListener('pointerdown', (e) => {
   audio();
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+  if (touches.size >= 2) { cancelOneFinger(); if (game.state !== 'title') { const p = pinchInfo(); pinch = { d0: p.d, mx: p.mx, my: p.my, z0: VIEW.zoom, px0: VIEW.px, py0: VIEW.py, wpp: worldPerPixel() / VIEW.zoom }; } return; }
   if (game.state !== 'build') return;
   const w = toWorld(e.clientX, e.clientY); if (!w) return;
-  if (game.erase) { const i = nearestBeam(w[0], w[1]); if (i >= 0) { const d = game.design.slice(); d.splice(i, 1); setDesign(d); sfx.erase(); } return; }
+  if (game.tool === 'erase') { game.eraseTap = { id: e.pointerId, w }; return; }
+  if (game.tool === 'move') { 
+    const j = nearestJoint(w[0], w[1], 0.7, true);
+    if (!j) { say('Touch the end of a beam to move it. Red bolts stay put.'); return; }
+    game.moving = { id: e.pointerId, from: j, to: j.slice() }; return;
+  }
   const j = nearestJoint(w[0], w[1], 0.7);
   if (!j) { say('Start at a red bolt or at the end of a beam.'); return; }
   game.drag = { id: e.pointerId, from: j, to: j.slice() };
-  try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size >= 2) { const p = pinchInfo(), z = pinch.z0 * pinch.d0 / p.d, wpp = pinch.wpp * z; setView(z, pinch.px0 - (p.mx - pinch.mx) * wpp, pinch.py0 + (p.my - pinch.my) * wpp); return; }
+  if (game.moving && e.pointerId === game.moving.id) { const w = toWorld(e.clientX, e.clientY); if (w) { const j = nearestJoint(w[0], w[1], 0.35); const to = j && (j[0] !== game.moving.from[0] || j[1] !== game.moving.from[1]) ? j : [snap(w[0]), snap(w[1])]; if (to[0] !== game.moving.to[0] || to[1] !== game.moving.to[1]) { game.moving.to = to; drawDesign(movedDesign(game.moving.from, to)); } } return; }
   if (!game.drag || e.pointerId !== game.drag.id) return;
   const w = toWorld(e.clientX, e.clientY); if (w) game.drag.to = endPoint(game.drag.from[0], game.drag.from[1], w[0], w[1]);
 });
 function release(e) {
+  touches.delete(e.pointerId);
+  if (pinch) { if (touches.size < 2) pinch = null; return; }
+  if (game.eraseTap && e.pointerId === game.eraseTap.id) { const w = game.eraseTap.w; game.eraseTap = null; if (game.state === 'build' && game.tool === 'erase') eraseAt(w); return; }
+  if (game.moving && e.pointerId === game.moving.id) { const { from, to } = game.moving; game.moving = null; finishMove(from, to); return; }
   if (!game.drag || e.pointerId !== game.drag.id) return;
   const { from, to } = game.drag; game.drag = null;
   if (Math.hypot(to[0] - from[0], to[1] - from[1]) < GRID * 0.9) return;
   addBeam([from[0], from[1], to[0], to[1], game.mat]);
 }
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (game.state === 'title') return; setView(VIEW.zoom * Math.exp(e.deltaY * 0.0012), VIEW.px, VIEW.py); }, { passive: false });
+
+/* ----------------------------- the Mirror and Move tools -----------------------------
+   Most bridges are the same on both sides. That is called symmetry. With the
+   Mirror on, every beam you build or erase on one side happens on the other
+   side too. The Move tool slides a joint, and every beam on it follows. */
+const mirrorX = () => (L.ground[0][1] + L.ground[L.ground.length - 1][0]) / 2;
+const mirrorBeam = (b) => { const c = mirrorX(); return [2 * c - b[0], b[1], 2 * c - b[2], b[3], b[4]]; };
+const sameXY = (p, q) => Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
+const sameBeam = (a, b) => (sameXY([a[0], a[1]], [b[0], b[1]]) && sameXY([a[2], a[3]], [b[2], b[3]])) || (sameXY([a[0], a[1]], [b[2], b[3]]) && sameXY([a[2], a[3]], [b[0], b[1]]));
+function movedDesign(from, to) {
+  const moves = [[from, to]];
+  if (game.mirror) { const c = mirrorX(), mf = [2 * c - from[0], from[1]]; if (!sameXY(mf, from)) moves.push([mf, [2 * c - to[0], to[1]]]); }
+  return game.design.map(b => { let p = [b[0], b[1]], q = [b[2], b[3]]; moves.forEach(([f, t]) => { if (sameXY(p, f)) p = t; else if (sameXY(q, f)) q = t; }); return [p[0], p[1], q[0], q[1], b[4]]; });
+}
+function finishMove(from, to) {
+  if (sameXY(from, to)) { drawDesign(game.design); return; }
+  const d = movedDesign(from, to);
+  for (let k = 0; k < d.length; k++) { if (sameBeam(d[k], game.design[k])) continue; const why = canPlace(L, d.filter((_, i) => i !== k), d[k]); if (why) { say(why); sfx.no(); drawDesign(game.design); return; } }
+  setDesign(d); sfx.place('steel');
+}
 
 /* ----------------------------- the tool bar ----------------------------- */
 function drawTools() {
   const t = $('tools'); t.innerHTML = '';
   const add = (id, html, fn, cls) => { const b = document.createElement('button'); b.className = 'tool' + (cls ? ' ' + cls : ''); b.id = id; b.innerHTML = html; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); fn(); }); t.appendChild(b); return b; };
   if (game.state === 'build') {
-    L.mats.forEach(m => add('m-' + m, '<b>' + MATERIALS[m].icon + '</b>' + MATERIALS[m].name, () => { game.mat = m; game.erase = false; drawTools(); say(MATERIALS[m].name + ': up to ' + MATERIALS[m].maxLen + ' m, ' + MATERIALS[m].cost + ' coins a meter.' + (m === 'cable' ? ' Cables can only pull.' : m === 'road' ? ' Cars drive on road.' : '')); }, game.mat === m && !game.erase ? 'on' : ''));
-    add('bErase', '<b>🧽</b>Erase', () => { game.erase = !game.erase; drawTools(); if (game.erase) say('Tap a beam to take it away.'); }, game.erase ? 'on' : '');
+    L.mats.forEach(m => add('m-' + m, '<b>' + MATERIALS[m].icon + '</b>' + MATERIALS[m].name, () => { game.mat = m; game.tool = 'build'; drawTools(); say(MATERIALS[m].name + ': up to ' + MATERIALS[m].maxLen + ' m, ' + MATERIALS[m].cost + ' coins a meter.' + (m === 'cable' ? ' Cables can only pull.' : m === 'road' ? ' Cars drive on road.' : '')); }, game.mat === m && game.tool === 'build' ? 'on' : ''));
+    add('bErase', '<b>🧽</b>Erase', () => { game.tool = game.tool === 'erase' ? 'build' : 'erase'; drawTools(); if (game.tool === 'erase') say('Tap a beam to take it away.'); }, game.tool === 'erase' ? 'on' : '');
+    add('bMove', '<b>✋</b>Move', () => { game.tool = game.tool === 'move' ? 'build' : 'move'; drawTools(); if (game.tool === 'move') say('Drag the end of a beam to move it. All its beams come along.'); }, game.tool === 'move' ? 'on' : '');
+    add('bMirror', '<b>🦋</b>Mirror', () => { game.mirror = !game.mirror; S.mirror = game.mirror; save(); drawTools(); say(game.mirror ? 'Mirror on! What you build on one side appears on the other side too. That is called symmetry.' : 'Mirror off.', 5000); }, game.mirror ? 'on' : '');
     add('bUndo', '<b>↩️</b>Undo', () => { if (game.undo.length) { const d = game.undo.pop(); setDesign(d, true); sfx.erase(); } });
     add('bClear', '<b>🗑️</b>Clear', () => { if (game.design.length) { setDesign([]); sfx.erase(); } });
     add('bHint', '<b>🦫</b>Hint', hint);
@@ -344,7 +399,7 @@ function drawTools() {
 function startLevel(i) {
   audio(); LI = i; L = LEVELS[i]; S.last = i; save();
   buildLand(); buildVehicle(L.vehicle);
-  game.state = 'build'; game.hl = null; game.undo = []; game.erase = false; game.mat = L.mats[0]; game.sim = null;
+  game.state = 'build'; game.hl = null; game.undo = []; game.tool = 'build'; game.mirror = !!S.mirror; game.moving = null; setView(1, 0, 0); game.mat = L.mats[0]; game.sim = null;
   game.design = (S.designs[i] || []).filter(b => !canPlace(L, [], b));
   drawDesign(game.design); resetVehicle();
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'tools'].forEach(id => $(id).classList.remove('hide')); $('legend').classList.add('hide');
@@ -458,6 +513,7 @@ let sayT = null;
 function say(t, ms) { const el = $('say'); $('sayT').textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3200); }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1400); }
+$('bFit').addEventListener('click', (e) => { e.stopPropagation(); setView(1, 0, 0); });
 $('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
@@ -505,13 +561,15 @@ function confetti() { for (let k = 0; k < 6; k++) burst(game.sim ? game.sim.fini
 
 /* ----------------------------- camera ----------------------------- */
 const camBase = { pos: new THREE.Vector3(4, 4, 30), look: new THREE.Vector3(4, 0, 0) }, camNow = { pos: new THREE.Vector3(4, 4, 30), look: new THREE.Vector3(4, 0, 0) }, camT = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
-function snapCamera() { camNow.pos.copy(camBase.pos); camNow.look.copy(camBase.look); camera.position.copy(camNow.pos); camera.lookAt(camNow.look); }
+function snapCamera() { const T = camGoal(); camNow.pos.copy(T.pos); camNow.look.copy(T.look); camera.position.copy(camNow.pos); camera.lookAt(camNow.look); }
 // where the camera wants to be: riding along with the vehicle, close to the break in a replay, or showing the whole bridge
 function camGoal() {
   const s = game.sim;
   if (game.state === 'replay' && game.replay) { const f = game.replay.focus; camT.pos.set(f[0] + 1.5, f[1] + 1.3, 12); camT.look.set(f[0], f[1] - 0.5, 0); return camT; }
   if (game.state === 'test' && s && S.follow) { const c = s.car, x = (c.rear.x + c.front.x) / 2, y = Math.max(-2.5, (c.rear.y + c.front.y) / 2); camT.pos.set(x - 2.5, y + 3.6, 14); camT.look.set(x + 1.2, y + 0.2, 0); return camT; }
-  return camBase;
+  camT.look.set(camBase.look.x + VIEW.px, camBase.look.y + VIEW.py, camBase.look.z);
+  camT.pos.copy(camBase.pos).sub(camBase.look).multiplyScalar(VIEW.zoom).add(camT.look);
+  return camT;
 }
 function fitCamera() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -547,6 +605,7 @@ function frame(now) {
   } else { Object.values(ghosts).forEach(g => { g.visible = false; }); lenTag.style.display = 'none'; }
   // gently pulse the joints you can build from
   if (game.state === 'build') boltMeshes.forEach(b => b.scale.setScalar(1 + 0.08 * Math.sin(now * 0.006)));
+  mirrorLine.visible = game.state === 'build' && game.mirror; if (mirrorLine.visible) mirrorLine.position.x = mirrorX();
   if (hlMesh) { hlMesh.visible = game.state === 'build'; hlMat.opacity = 0.25 + 0.2 * Math.sin(now * 0.008); }
   // testing: step the physics, record a snapshot (for the replay), and draw it
   if (game.state === 'test' && game.sim) {
@@ -571,7 +630,7 @@ function frame(now) {
     if (R.t >= R.end || R.k >= game.rec.length - 1) endReplay();
   }
   // the camera glides to where the action is
-  { const T = camGoal(); const k = 1 - Math.exp(-dt * (game.state === 'replay' ? 2.5 : 3)); camNow.pos.lerp(T.pos, k); camNow.look.lerp(T.look, k); camera.position.copy(camNow.pos); camera.lookAt(camNow.look); }
+  { const T = camGoal(); const k = game.state === 'build' || game.state === 'title' ? 1 : 1 - Math.exp(-dt * (game.state === 'replay' ? 2.5 : 3)); camNow.pos.lerp(T.pos, k); camNow.look.lerp(T.look, k); camera.position.copy(camNow.pos); camera.lookAt(camNow.look); }
   for (let i = 0; i < NP; i++) { if (pLife[i] <= 0) continue; pLife[i] -= dt; pVel[i].y -= 9 * dt; pPos[i * 3] += pVel[i].x * dt; pPos[i * 3 + 1] += pVel[i].y * dt; pPos[i * 3 + 2] += pVel[i].z * dt; if (pLife[i] <= 0) pPos[i * 3 + 1] = -999; }
   rings.forEach(r => { if (r.life <= 0) return; r.life -= dt * 0.8; const k = 1 - r.life; r.m.scale.setScalar(0.5 + k * 3); r.m.material.opacity = Math.max(0, r.life) * 0.7; if (r.life <= 0) r.m.position.y = -999; });
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
@@ -581,7 +640,7 @@ function frame(now) {
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 L = LEVELS[Math.min(S.last || 0, LEVELS.length - 1)]; LI = S.last || 0;
 buildLand(); buildVehicle(L.vehicle); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
-window.BRIDGE = { ok: true, BUILD, game, S, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
+window.BRIDGE = { ok: true, BUILD, game, S, VIEW, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
   _cam() { return { x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2) }; },
   _project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };
 requestAnimationFrame((t) => { last = t; frame(t); });

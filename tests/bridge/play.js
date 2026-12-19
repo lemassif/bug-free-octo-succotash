@@ -109,6 +109,38 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   await page.click('#bErase'); const m = await scr(1.5, 0); await page.mouse.click(m.x, m.y); await page.waitForTimeout(100);
   ok(await page.evaluate(() => window.BRIDGE.game.design.length === 1), 'eraser removes a tapped beam');
   await page.click('#bUndo'); ok(await page.evaluate(() => window.BRIDGE.game.design.length === 2), 'undo brings it back');
+  // the Mirror: build on one side, it appears on the other
+  await page.evaluate(() => window.BRIDGE.setDesign([]));
+  await page.click('#bMirror'); await page.click('#m-wood');
+  let j1 = await scr(0, 0), j2 = await scr(1.5, 1.5);
+  await page.mouse.move(j1.x, j1.y); await page.mouse.down(); await page.mouse.move(j2.x, j2.y, { steps: 5 }); await page.mouse.up();
+  d = await page.evaluate(() => window.BRIDGE.game.design);
+  ok(d.length === 2 && d.some(b => b[0] === 6 && b[2] === 4.5 && b[3] === 1.5), 'the Mirror builds the same beam on the other side ' + JSON.stringify(d));
+  await page.screenshot({ path: path.join(OUT, '07c-mirror.png') });
+  // the Move tool: drag a joint and its beams follow (the mirror joint too)
+  await page.click('#bMove'); j1 = await scr(1.5, 1.5); j2 = await scr(1.5, 2);
+  await page.mouse.move(j1.x, j1.y); await page.mouse.down(); await page.mouse.move(j2.x, j2.y, { steps: 5 }); await page.mouse.up();
+  d = await page.evaluate(() => window.BRIDGE.game.design);
+  ok(JSON.stringify(d) === JSON.stringify([[0, 0, 1.5, 2, 'wood'], [6, 0, 4.5, 2, 'wood']]), 'Move slides a joint and its mirror ' + JSON.stringify(d));
+  j1 = await scr(0, 0); await page.mouse.click(j1.x, j1.y);
+  ok(await page.evaluate(() => window.BRIDGE.game.design.length === 2 && /bolts stay/.test(document.getElementById('sayT').textContent)), 'red bolts cannot be moved');
+  await page.click('#bErase'); j1 = await scr(0.75, 1); await page.mouse.click(j1.x, j1.y);
+  ok(await page.evaluate(() => window.BRIDGE.game.design.length === 0), 'with the Mirror on, erasing takes away both sides');
+  await page.click('#bMirror'); await page.click('#bUndo'); ok(await page.evaluate(() => window.BRIDGE.game.design.length === 2), 'undo brings both sides back');
+  await page.evaluate(() => window.BRIDGE.setDesign([[0, 0, 3, 0, 'road'], [3, 0, 6, 0, 'road']]));
+  // two fingers: pinch to zoom out, then the 🔍 button shows it all again; nothing gets built by a pinch
+  const before = await page.evaluate(() => window.BRIDGE.game.design.length);
+  await page.evaluate(() => { const c = document.getElementById('c'), ev = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
+    ev('pointerdown', 11, 500, 400); ev('pointerdown', 12, 700, 400); ev('pointermove', 12, 640, 400); ev('pointermove', 11, 560, 380); ev('pointerup', 11, 560, 380); ev('pointerup', 12, 640, 400); });
+  const v1 = await page.evaluate(() => ({ ...window.BRIDGE.VIEW, n: window.BRIDGE.game.design.length, drag: !!window.BRIDGE.game.drag }));
+  ok(v1.zoom > 1.3 && v1.n === before && !v1.drag, 'a pinch zooms out and builds nothing ' + JSON.stringify(v1));
+  ok(await page.isVisible('#bFit'), 'the 🔍 button appears when zoomed');
+  await page.screenshot({ path: path.join(OUT, '07d-pinched.png') });
+  await page.click('#bFit');
+  ok(await page.evaluate(() => window.BRIDGE.VIEW.zoom === 1 && window.BRIDGE.VIEW.px === 0) && !(await page.isVisible('#bFit')), '🔍 shows the whole bridge again');
+  await page.mouse.move(600, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(100);
+  ok(await page.evaluate(() => window.BRIDGE.VIEW.zoom < 0.9), 'the mouse wheel zooms in');
+  await page.click('#bFit');
 
   // saves survive a reload
   await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);

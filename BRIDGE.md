@@ -66,6 +66,11 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   anything that falls in and `RIVERBED` stops it. `sim.events` lists every
   snap and splash with its time. The game keeps a snapshot of every drawn
   frame (`game.rec`) so the replay can play it back.
+- **Touch**: one finger builds; two fingers pinch and pan (`VIEW` zoom and
+  pan on top of the camera that frames the level). A pinch cancels any beam
+  being dragged, so it never builds by accident.
+- **Mirror**: beams are reflected about the middle of the river
+  (`mirrorX()`), which is a half-meter grid line on every level.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -91,7 +96,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - Original work only. No copying another game's levels, art or names.
 - No stars or planets: keep the focus on engineering.
 - Saves are never lost: the key is `arcade.bridge.v1`
-  (`{ stars, designs, sound, last, xray, follow }`). Add fields; never rename or reset.
+  (`{ stars, designs, sound, last, xray, follow, mirror }`). Add fields; never rename or reset.
 - Every level must stay solvable: `tests/bridge/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -104,3 +109,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 2 | 2026-12-19 | The Force X-ray (🩻 during a test): the world goes dim and every beam glows blue when it is pulled (tension) or orange when it is pushed (compression). Pulled beams get thinner with arrows pointing out; pushed beams get fatter with arrows pointing in (made much bigger than real so you can see it). The choice is saved (`xray`). The engine now keeps the hardest pull and push of every beam (`pullMax`, `pushMax`). |
 | 3 | 2026-12-19 | Rivet the beaver, an engineer helper (an original character in a yellow hard hat), now speaks every tip. The 🦫 Hint button runs a quiet test and points a glowing marker at the beam that snaps first (or works hardest), with true advice. Every test ends with an engineer's report: the hardest pulled beam, the hardest pushed beam, the bridge's weight compared to the vehicle, the cost, and the safety factor explained simply. 👀 Show me goes back to building with that beam marked. |
 | 4 | 2026-12-19 | Broken beams really fall: a beam that snaps splits into two halves that stay pinned to their joints, so they swing and dangle, and they fall when their joint falls. Anything that drops in the river splashes, with rings on the water and a plop. The world keeps moving for 5 seconds after the end. 🎬 Slow motion replays the moment the first beam snapped, at 3/10 speed, with the camera close to the break. 🎥 Follow rides the camera along with the vehicle (saved as `follow`). |
+| 5 | 2026-12-19 | iPad touch polish and two new tools. Pinch with two fingers to zoom, slide two fingers to look around (the mouse wheel zooms on a computer), and 🔍 shows the whole bridge again. 🦋 Mirror builds and erases on both sides at once and teaches symmetry (saved as `mirror`). ✋ Move drags a joint, and all its beams follow (with the Mirror on, its twin moves too); red bolts stay put. |

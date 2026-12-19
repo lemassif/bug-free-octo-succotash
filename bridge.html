@@ -31,7 +31,7 @@
   .ib { width: 48px; height: 48px; border-radius: 14px; background: var(--glass); font-size: 22px; box-shadow: 0 3px 0 rgba(16,35,58,.15); }
 
   #tools { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 98vw; }
-  .tool { min-width: 64px; height: 64px; border-radius: 16px; background: var(--glass); font-weight: 800; font-size: 12px; line-height: 1.1; padding: 4px 8px; box-shadow: 0 4px 0 rgba(16,35,58,.18); border: 3px solid transparent; }
+  .tool { min-width: 60px; height: 62px; border-radius: 16px; background: var(--glass); font-weight: 800; font-size: 12px; line-height: 1.1; padding: 4px 8px; box-shadow: 0 4px 0 rgba(16,35,58,.18); border: 3px solid transparent; }
   .tool b { display: block; font-size: 24px; }
   .tool.on { border-color: var(--blue); background: #e6f0ff; }
   #bTest { background: linear-gradient(180deg, #4ad66a, #23963a); color: #fff; min-width: 104px; height: 74px; font-size: 18px; box-shadow: 0 5px 0 #146a28; }
@@ -86,7 +86,7 @@
 <div id="hud" class="hide">
   <div class="pill" id="lvlName">First Bridge<small>Level 1</small></div>
   <div class="pill" id="money">🪙 0 / 400<small>coins spent</small></div>
-  <div id="btns"><button class="ib" id="bSnd" aria-label="Sound">🔊</button><button class="ib" id="bHome" aria-label="Menu">🏠</button></div>
+  <div id="btns"><button class="ib hide" id="bFit" aria-label="See it all">🔍</button><button class="ib" id="bSnd" aria-label="Sound">🔊</button><button class="ib" id="bHome" aria-label="Menu">🏠</button></div>
 </div>
 <div id="say" class="hide"><span class="rivet" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="14" cy="22" r="6" fill="#7a4a24"/><circle cx="50" cy="22" r="6" fill="#7a4a24"/><circle cx="32" cy="36" r="22" fill="#9a6232"/><ellipse cx="32" cy="45" rx="13" ry="10" fill="#d9a878"/><circle cx="24" cy="32" r="3.2" fill="#10233a"/><circle cx="40" cy="32" r="3.2" fill="#10233a"/><circle cx="25" cy="31" r="1" fill="#fff"/><circle cx="41" cy="31" r="1" fill="#fff"/><ellipse cx="32" cy="40" rx="4" ry="2.8" fill="#3a2414"/><rect x="28.5" y="45" width="3.3" height="6" rx="1" fill="#fff"/><rect x="32.2" y="45" width="3.3" height="6" rx="1" fill="#fff"/><path d="M27 43 q5 3 10 0" stroke="#3a2414" stroke-width="1.5" fill="none"/><path d="M11 21 q21 -22 42 0 z" fill="#ffc21a"/><rect x="8" y="19" width="48" height="4.5" rx="2.2" fill="#e8a10a"/><rect x="29" y="5" width="6" height="12" rx="2" fill="#ffd25a"/></svg></span><span id="sayT"></span></div>
 <div id="legend" class="hide">How hard each beam works:<br><i style="background:#2fb04a"></i>easy<i style="background:#ffc21a"></i>hard<i style="background:#e0402a"></i>about to snap</div>
