@@ -86,7 +86,56 @@ const LEVELS = [
   { name: 'The Black Hole', icon: '🕳️', par: 3, sun: [0, 0], start: [-15, 10], noSun: true,
     fact: 'A black hole\'s gravity is so strong that nothing can get out, not even light. Stay away from the middle!',
     bodies: [{ name: 'Black Hole', x: 1, z: -1, r: 0.9, mu: 380, look: 'hole', color: 0x000000, hole: true }, { name: 'Ember', r: 0.6, mu: 8, look: 'mars', color: 0xe07a4a, orbit: { around: 0, R: 6, T: 9, phase: 0 } }, { name: 'Frost', r: 0.6, mu: 8, look: 'ice', color: 0xbfe8ff, orbit: { around: 0, R: 9, T: 15, phase: 2.2 } }, { name: 'Moss', r: 0.7, mu: 10, look: 'earth', color: 0x6ad070, orbit: { around: 0, R: 12.5, T: 24, phase: 4.4 } }],
-    dust: [[-9, 6], [-4, -9], [9, -8], [12, 4], [3, 10]] }
+    dust: [[-9, 6], [-4, -9], [9, -8], [12, 4], [3, 10]] },
+  // ---- real planets around other stars (all of these are real, found by astronomers) ----
+  { name: 'Proxima Centauri', icon: '🔴', par: 2, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 2,
+    fact: 'Proxima Centauri is the closest star to our Sun. It is a small red star, and its planet Proxima b goes around it in only 11 days.',
+    bodies: [{ name: 'Proxima Centauri', x: 3, z: -1, r: 1.2, mu: 150, look: 'star', color: 0xff6a3a, star: true },
+      { name: 'Proxima d', r: 0.4, mu: 4, look: 'rock', color: 0xc89a80, orbit: { around: 0, R: 3.6, T: 6, phase: 1.5 } },
+      { name: 'Proxima b', r: 0.6, mu: 9, look: 'mars', color: 0xd88a60, orbit: { around: 0, R: 6.5, T: 13, phase: 3.6 } }],
+    dust: [[-8, 5], [-3, 0], [9, -8], [10, 5]] },
+  { name: 'TRAPPIST-1', icon: '7️⃣', par: 3, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 2,
+    fact: 'TRAPPIST-1 is a small red star with 7 planets about the size of Earth. All 7 are closer to their star than Mercury is to our Sun.',
+    bodies: [{ name: 'TRAPPIST-1', x: 2, z: -1, r: 1.0, mu: 130, look: 'star', color: 0xff5a3a, star: true },
+      { name: 'b', say: 'TRAPPIST-1 b', r: 0.42, mu: 4, look: 'rock', color: 0xd0a080, orbit: { around: 0, R: 2.7, T: 4, phase: 0 } },
+      { name: 'c', say: 'TRAPPIST-1 c', r: 0.42, mu: 4, look: 'rock', color: 0xc0a890, orbit: { around: 0, R: 3.8, T: 6.4, phase: 2.2 } },
+      { name: 'd', say: 'TRAPPIST-1 d', r: 0.36, mu: 3, look: 'cloud', color: 0xd8c0a0, orbit: { around: 0, R: 5.0, T: 10.7, phase: 4.4 } },
+      { name: 'e', say: 'TRAPPIST-1 e', r: 0.4, mu: 4, look: 'earth', color: 0x4a90c8, orbit: { around: 0, R: 6.3, T: 16, phase: 1.1 } },
+      { name: 'f', say: 'TRAPPIST-1 f', r: 0.44, mu: 4, look: 'ice', color: 0xa8d0e8, orbit: { around: 0, R: 7.7, T: 24, phase: 3.3 } },
+      { name: 'g', say: 'TRAPPIST-1 g', r: 0.46, mu: 5, look: 'ice', color: 0xc8e0f0, orbit: { around: 0, R: 9.2, T: 33, phase: 5.5 } },
+      { name: 'h', say: 'TRAPPIST-1 h', r: 0.34, mu: 3, look: 'ice', color: 0xe0e8f0, orbit: { around: 0, R: 11, T: 50, phase: 0.6 } }],
+    dust: [[-9, 6], [-6, -8], [12, -8], [13, 6], [2, 11]] },
+  { name: 'Kepler-16', icon: '🌅', par: 1, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 2,
+    fact: 'Kepler-16b goes around two stars at once. From there you would see two suns in the sky, and two sunsets every day!',
+    bodies: [{ name: 'Kepler-16 A', r: 1.2, mu: 130, look: 'star', color: 0xffa040, star: true, orbit: { around: [1, -1], R: 1.2, T: 8, phase: 0 } },
+      { name: 'Kepler-16 B', r: 0.7, mu: 40, look: 'star', color: 0xff5a3a, star: true, orbit: { around: [1, -1], R: 3.9, T: 8, phase: Math.PI } },
+      { name: 'Kepler-16b', r: 0.9, mu: 14, look: 'saturn', color: 0xc8b890, orbit: { around: [1, -1], R: 9.5, T: 36, phase: 2.4 } }],
+    dust: [[-9, 5], [-4, -6], [8, -9], [11, 6], [1, 9]] },
+  { name: '51 Pegasi', icon: '🔥', par: 1, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 2,
+    fact: '51 Pegasi b was the first planet ever found going around a star like our Sun. It is a giant planet so close to its star that a year there lasts only about 4 days.',
+    bodies: [{ name: '51 Pegasi', x: 2, z: -1, r: 1.5, mu: 190, look: 'star', color: 0xffe08a, star: true },
+      { name: '51 Pegasi b', r: 1.0, mu: 20, look: 'jupiter', color: 0xd08a60, orbit: { around: 0, R: 4.6, T: 5, phase: 2.6 } }],
+    dust: [[-8, 6], [-4, 0], [-2, -7], [10, -7], [9, 6]] },
+  { name: 'HR 8799', icon: '📸', par: 3, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 2,
+    fact: 'HR 8799 has four giant planets. Astronomers took real pictures of them and watched them move around their star over many years.',
+    bodies: [{ name: 'HR 8799', x: 2, z: -1, r: 1.5, mu: 210, look: 'star', color: 0xdfe8ff, star: true },
+      { name: 'e', say: 'HR 8799 e', r: 0.8, mu: 14, look: 'jupiter', color: 0xc87a5a, orbit: { around: 0, R: 4.2, T: 8, phase: 0.4 } },
+      { name: 'd', say: 'HR 8799 d', r: 0.85, mu: 15, look: 'cloud', color: 0xd89a6a, orbit: { around: 0, R: 6.6, T: 14, phase: 2.5 } },
+      { name: 'c', say: 'HR 8799 c', r: 0.85, mu: 15, look: 'jupiter', color: 0xb86a50, orbit: { around: 0, R: 9, T: 24, phase: 4.6 } },
+      { name: 'b', say: 'HR 8799 b', r: 0.8, mu: 13, look: 'cloud', color: 0xe0a070, orbit: { around: 0, R: 12, T: 40, phase: 1.3 } }],
+    dust: [[-9, 6], [-5, -9], [12, -9], [14, 7], [-1, 10]] },
+  { name: 'Kepler-90', icon: '🎱', par: 4, sun: [0, 0], start: [-15, 10], noSun: true, chapter: 2,
+    fact: 'Kepler-90 has 8 known planets, the same number as our solar system. Its two biggest planets are giants, like Jupiter and Saturn.',
+    bodies: [{ name: 'Kepler-90', x: 2, z: -1, r: 1.4, mu: 170, look: 'star', color: 0xfff0b0, star: true },
+      { name: 'b', say: 'Kepler-90 b', r: 0.34, mu: 3, look: 'rock', color: 0xb8a898, orbit: { around: 0, R: 2.9, T: 4, phase: 0.3 } },
+      { name: 'c', say: 'Kepler-90 c', r: 0.34, mu: 3, look: 'rock', color: 0xa89888, orbit: { around: 0, R: 3.8, T: 5.5, phase: 2.1 } },
+      { name: 'i', say: 'Kepler-90 i', r: 0.38, mu: 3, look: 'mars', color: 0xc8805a, orbit: { around: 0, R: 4.8, T: 7.5, phase: 4.0 } },
+      { name: 'd', say: 'Kepler-90 d', r: 0.5, mu: 5, look: 'ice', color: 0x9ac8e0, orbit: { around: 0, R: 6.0, T: 10.5, phase: 5.6 } },
+      { name: 'e', say: 'Kepler-90 e', r: 0.48, mu: 5, look: 'ice', color: 0x8ab8d8, orbit: { around: 0, R: 7.2, T: 14, phase: 1.2 } },
+      { name: 'f', say: 'Kepler-90 f', r: 0.5, mu: 5, look: 'neptune', color: 0x6a9ae0, orbit: { around: 0, R: 8.5, T: 18, phase: 3.1 } },
+      { name: 'g', say: 'Kepler-90 g', r: 0.85, mu: 14, look: 'saturn', color: 0xe0c890, orbit: { around: 0, R: 10.4, T: 26, phase: 4.9 } },
+      { name: 'h', say: 'Kepler-90 h', r: 0.95, mu: 18, look: 'jupiter', color: 0xd8a878, orbit: { around: 0, R: 12.8, T: 38, phase: 0.9 } }],
+    dust: [[-9, 7], [-7, -9], [14, -8], [15, 6], [2, 12]] }
 ];
 
 // what Pip (a pretend star friend) says at the start of each level
@@ -102,7 +151,13 @@ const PIP_LINES = [
   'Triton goes around Neptune backward. Catch them both!',
   'Pluto and Charon dance around each other. Fly close to them!',
   'Two stars! Their gravity can fling you far. Wake the two little worlds.',
-  'Do not fall into the black hole! Fly around it to wake the worlds.'
+  'Do not fall into the black hole! Fly around it to wake the worlds.',
+  'Now we visit other stars! This red star is the closest one to our Sun.',
+  'Seven planets around one little red star! Wake them all, a few at a time.',
+  'This is a real planet with two suns! The two stars dance in the middle.',
+  'This giant planet zooms around its star really fast. Time your launch!',
+  'Astronomers took real pictures of these four giant planets!',
+  'Eight planets, just like our solar system! This is the biggest one yet.'
 ];
 LEVELS.forEach((lv, i) => { lv.pip = PIP_LINES[i]; });
 
@@ -112,6 +167,7 @@ scene.background = new THREE.Color(0x070418);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 900);
 scene.add(new THREE.AmbientLight(0x6a5aa8, 0.55));
 const sunLight = new THREE.DirectionalLight(0xfff0d8, 2.6); scene.add(sunLight, sunLight.target);
+const starLight = new THREE.PointLight(0xffffff, 0, 0, 0); scene.add(starLight);      // the light of a star in the middle of a level
 const rimLight = new THREE.DirectionalLight(0x6ab0ff, 0.7); rimLight.position.set(10, 8, 20); scene.add(rimLight);
 // the sky: a deep nebula, and thousands of stars
 (function sky() {
@@ -229,7 +285,9 @@ function buildLevel(i) {
   sunGroup.visible = !L.noSun;
   sunGroup.position.set(L.sun[0], -2, L.sun[1]);
   sunLight.position.set(L.noSun ? 0 : L.sun[0], 14, L.noSun ? 0 : L.sun[1]); sunLight.target.position.set(0, 0, 0);
-  sunLight.intensity = L.noSun ? 1.2 : 2.6;
+  const mid = bodies.find(b => b.star);
+  starLight.intensity = mid ? 3.2 : 0; if (mid) starLight.color.set(mid.color).lerp(new THREE.Color(0xffffff), 0.5);
+  sunLight.intensity = L.noSun ? (mid ? 0.35 : 1.2) : 2.6;
   fitCamera();
 }
 const zTex = canvasTex(64, 64, (g) => { g.font = '900 52px -apple-system, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d8e8ff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.fillText('z', 32, 34); });
@@ -427,7 +485,7 @@ function startLevel(i) {
   audio(); clearTimeout(winT);
   game.li = i; S.last = i; save();
   level.visible = true; $('shop').classList.add('hide');
-  buildLevel(i);
+  buildLevel(i); sunGroup.visible = !L.noSun;
   Object.assign(game, { state: 'aim', t: 0, shots: 0, dust: 0, flyT: 0, aim: null });
   game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
   $('title').classList.add('hide'); $('win').classList.add('hide'); $('hud').classList.remove('hide');
@@ -451,7 +509,7 @@ function launch(vx, vz) {
 }
 function wakeUp(b) {
   if (b.awake || b.star || b.hole) return;
-  b.awake = true; game.shotWoke = (game.shotWoke || 0) + 1; sfx.wake(b); toast((b.name) + ' is awake!'); happyT = 1.6;
+  b.awake = true; game.shotWoke = (game.shotWoke || 0) + 1; sfx.wake(b); toast((b.say || b.name) + ' is awake!'); happyT = 1.6;
   for (let k = 0; k < 40; k++) { bodyPos(b, game.t, _bp); emitTail(_bp, new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 6)), 1, 0.4, 1.2, new THREE.Color(b.color).toArray()); }
   hud();
   if (bodies.every(x => x.awake || x.star || x.hole)) { clearTimeout(winT); const li = game.li; winT = setTimeout(() => { if (game.li === li && game.state !== 'title') win(); }, 900); }
@@ -478,12 +536,15 @@ function win() {
 }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
-function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = true; if (L) sunGroup.visible = !L.noSun; $('title').classList.remove('hide'); drawLevels(); }
+function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
+const CHAPTERS = ['☀️ Our Solar System', '✨ Stars and a Black Hole', '🔭 Real Planets of Other Stars'];
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   $('dustAll').textContent = S.dust;
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((lv, i) => {
+    const ch = lv.chapter || (i >= 10 ? 1 : 0);
+    if (i === 0 || ch !== (LEVELS[i - 1].chapter || (i - 1 >= 10 ? 1 : 0))) { const h = document.createElement('div'); h.className = 'chap'; h.textContent = CHAPTERS[ch]; box.appendChild(h); }
     const b = document.createElement('button'), st = S.stars[i] || 0, open = unlocked(i);
     b.className = 'lv' + (open ? '' : ' locked'); b.dataset.i = i;
     b.innerHTML = '<b>' + (open ? lv.icon : '🔒') + '</b>' + (i + 1) + '. ' + lv.name + '<span class="st">' + (st ? '⭐'.repeat(st) + '☆'.repeat(3 - st) : open ? 'Ready!' : '') + '</span>';
@@ -554,7 +615,7 @@ function openShop() {
   $('title').classList.add('hide'); $('shop').classList.remove('hide');
   drawShop();
 }
-function closeShop() { level.visible = true; $('shop').classList.add('hide'); if (L) sunGroup.visible = !L.noSun; home(); }
+function closeShop() { $('shop').classList.add('hide'); home(); }
 function swatch(it, kind) {
   if (kind === 'sparks') return '<span class="sw" style="background:rgba(255,255,255,.08);color:#' + new THREE.Color(it.col || 0xffffff).getHexString() + '">' + it.icon + '</span>';
   const c = (a) => 'rgb(' + a.map(v => Math.round(v * 255)).join(',') + ')';
@@ -809,6 +870,7 @@ function frame(now) {
         b.zzz.forEach((z, j) => { const ph = ((now * 0.00045 + j / 3 + b.i * 0.37) % 1); z.position.set(b.r * 0.6 + ph * 1.2, b.r + ph * 2.2, -b.r * 0.4 - ph * 0.8); z.material.opacity = (1 - k) * Math.sin(ph * Math.PI) * 0.9; });
       }
     }
+    { const mid = bodies.find(b => b.star); if (mid) starLight.position.set(mid.g.position.x, 0.5, mid.g.position.z); }
     for (const r of rocks) r.m.rotation.y += dt * r.spin;
     for (const d of dusts) if (!d.got) { d.core.rotation.y += dt * 2; d.g.position.y = Math.sin(now * 0.003 + d.x) * 0.15; }
     song(dt);
@@ -818,7 +880,8 @@ function frame(now) {
   comet.position.copy(game.p);
   if (L) { if (L.noSun) awayFromSun.copy(game.v).negate().normalize(); else awayFromSun.set(game.p.x - L.sun[0], 0, game.p.z - L.sun[1]).normalize(); }
   // in the shop, Little Comet flies loops so you can see the tail you picked
-  if (game.state === 'shop') {
+  const loop = game.state === 'shop' || game.state === 'title';
+  if (loop) {
     const a = now * 0.0011, tall = camera.aspect < 1, R = tall ? 7 : 8.5;
     const cx = tall ? 8 : 0, cz = tall ? 0 : -6.5;
     game.p.set(cx + Math.cos(a) * R, 0, cz + Math.sin(a) * R * 0.55);
@@ -828,8 +891,8 @@ function frame(now) {
   } else comet.scale.setScalar(game.state === 'song' ? 1.8 : 1.5);
   if (game.state === 'song') awayFromSun.copy(game.v).negate().normalize();
   const tc = tailCols(now);
-  const flying = game.state === 'fly' || game.state === 'shop' || game.state === 'song';
-  if ((playing && (game.state === 'fly' || game.state === 'aim')) || game.state === 'shop' || game.state === 'song') {
+  const flying = game.state === 'fly' || loop || game.state === 'song';
+  if ((playing && (game.state === 'fly' || game.state === 'aim')) || loop || game.state === 'song') {
     const sp = game.v.length();
     emitTail(game.p, _v.copy(awayFromSun).multiplyScalar(flying ? 3 + sp * 0.1 : 1.2).addScaledVector(game.v, 0.25), flying ? 6 : 2, 0.35, flying ? 1.1 : 0.6, tc.main);
     if (flying) emitTail(game.p, _v.copy(game.v).multiplyScalar(-0.15), 2, 0.25, 0.7, tc.dust);    // a dusty tail along its path
@@ -868,8 +931,8 @@ function frame(now) {
 
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
-drawLevels(); wearLook();
-export const BUILD = { n: 4, date: '2026-12-18', note: 'Sky Song: the worlds you wake become an instrument you can play, record and play back.' };
+drawLevels(); wearLook(); level.visible = false; sunGroup.visible = false;
+export const BUILD = { n: 5, date: '2026-12-18', note: 'Real planets of other stars: Proxima Centauri, TRAPPIST-1, Kepler-16, 51 Pegasi, HR 8799 and Kepler-90.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });

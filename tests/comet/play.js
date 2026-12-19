@@ -15,7 +15,7 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.goto(URL, { waitUntil: 'networkidle' });
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: 'networkidle' });
     check('the game loads', await until(() => window.COMET && COMET.ok, 8000));
-    check('the title shows 12 levels, only the first open', await page.evaluate(() => document.querySelectorAll('.lv').length === 12 && document.querySelectorAll('.lv.locked').length === 11));
+    check('the title shows every level, only the first open', await page.evaluate(() => document.querySelectorAll('.lv').length === COMET.LEVELS.length && COMET.LEVELS.length >= 18 && document.querySelectorAll('.lv.locked').length === COMET.LEVELS.length - 1));
     await page.click('#bPlay');
     check('PLAY starts level 1, ready to aim', await page.evaluate(() => COMET.game.state === 'aim' && COMET.game.li === 0));
     // pull back and let go with a finger
@@ -35,6 +35,8 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bSnd');
     check('🔊 turns the sound off (and it is saved)', await page.evaluate(() => COMET.S.sound === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).sound === false));
     await page.click('#bSnd');
+    // real planets of other stars
+    check('TRAPPIST-1 has 7 sleeping planets around a lit red star', await page.evaluate(() => { COMET.startLevel(13); return COMET.bodies.filter(b => !b.star).length === 7 && COMET.bodies[0].star; }));
     // Pip, the pretend star friend
     await page.evaluate(() => COMET.startLevel(5));
     check('Pip says hello at the start of a level', await page.evaluate(() => !document.getElementById('pip').classList.contains('hide') && /Jupiter/.test(document.getElementById('pipSay').textContent)));

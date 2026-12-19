@@ -49,7 +49,7 @@
 
   .screen { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;
     background: radial-gradient(ellipse at 50% 30%, rgba(60,30,120,.35), rgba(5,3,16,.86) 70%); }
-  .card { width: min(560px, 94vw); text-align: center; }
+  .card { width: min(560px, 94vw); text-align: center; margin: auto; }      /* margin auto keeps a tall card scrollable from its top */
   h1 { margin: 0; font-size: clamp(46px, 12vw, 80px); line-height: .95; letter-spacing: 1px;
     background: linear-gradient(180deg, #ffffff, #bff7ff 40%, #7ab8ff); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 0 22px rgba(120,220,255,.5)); }
@@ -64,12 +64,13 @@
   .lv b { display: block; font-size: 28px; margin-bottom: 2px; }
   .lv .st { display: block; color: var(--gold); letter-spacing: 2px; margin-top: 4px; font-size: 13px; }
   .lv.locked { opacity: .35; }
+  .chap { grid-column: 1 / -1; text-align: left; font-weight: 900; font-size: 18px; color: #bff7ff; margin: 8px 4px -2px; }
   .fact { background: rgba(255,255,255,.08); border-radius: 18px; padding: 14px 16px; font-weight: 700; font-size: 18px; line-height: 1.4; margin: 14px 0; }
   .stars { font-size: 46px; letter-spacing: 6px; margin: 6px 0; }
   h2 { margin: 0; font-size: clamp(30px, 7vw, 42px); color: #e8fcff; text-shadow: 0 0 18px rgba(120,220,255,.5); }
   .dustpill { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
   .screen.low { align-items: flex-end; background: none; }
-  .screen.low .card { background: rgba(10,6,32,.82); border-radius: 26px; padding: 16px 14px 6px; box-shadow: 0 0 40px rgba(0,0,0,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .screen.low .card { margin: auto auto 0; background: rgba(10,6,32,.82); border-radius: 26px; padding: 16px 14px 6px; box-shadow: 0 0 40px rgba(0,0,0,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; }
   .tab { padding: 9px 20px; border-radius: 14px; background: rgba(255,255,255,.1); font-weight: 900; font-size: 17px; }
   .tab.on { background: #8ff0ff; color: #061032; }
