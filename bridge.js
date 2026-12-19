@@ -15,7 +15,7 @@
 import * as THREE from './three.module.min.js';
 import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, makeSim, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 1, date: '2026-12-19', note: 'The first build: 10 bridge levels from a single plank to a cement mixer.' };
+export const BUILD = { n: 2, date: '2026-12-19', note: 'The Force X-ray: see which beams are pulled and which are pushed.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -28,7 +28,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.bridge.v1';
-const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } t.anisotropy = 4; return t; }
@@ -38,14 +38,14 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 600);
 scene.background = new THREE.Color(0x8fd0f2);
 scene.fog = new THREE.Fog(0x9fd6f2, 60, 170);
-scene.add(new THREE.HemisphereLight(0xdff2ff, 0x6a7a4a, 1.0));
+const hemi = new THREE.HemisphereLight(0xdff2ff, 0x6a7a4a, 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(-12, 22, 18); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 20, bottom: -20, near: 1, far: 80 }); sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 // the sky: a soft gradient dome and puffy clouds
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { dim: { value: 1 } },
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'varying vec3 p; void main(){ float h = clamp(p.y, -0.2, 1.0); gl_FragColor = vec4(mix(vec3(0.72, 0.88, 0.96), vec3(0.3, 0.6, 0.92), smoothstep(0.0, 0.6, h)), 1.0); }' })));
+  fragmentShader: 'uniform float dim; varying vec3 p; void main(){ float h = clamp(p.y, -0.2, 1.0); gl_FragColor = vec4(mix(vec3(0.72, 0.88, 0.96), vec3(0.3, 0.6, 0.92), smoothstep(0.0, 0.6, h)) * dim, 1.0); }' })); scene.add(sky);
 const cloudTex = canvasTex(256, 128, (g, w, h) => { for (let k = 0; k < 9; k++) { const x = 40 + Math.random() * 176, y = 64 + Math.random() * 24 - 12, r = 26 + Math.random() * 26; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); } });
 const clouds = [];
 for (let k = 0; k < 9; k++) { const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false })); c.position.set(rnd(-70, 90), rnd(14, 30), rnd(-90, -50)); c.scale.set(rnd(22, 40), rnd(9, 14), 1); scene.add(c); clouds.push(c); }
@@ -73,9 +73,9 @@ const MAT = {
 
 /* ----------------------------- the river ----------------------------- */
 const water = new THREE.Mesh(new THREE.PlaneGeometry(260, 80, 120, 40), new THREE.ShaderMaterial({ transparent: true, fog: true,
-  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 } }]),
+  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, dim: { value: 1 } }]),
   vertexShader: 'uniform float t; varying vec2 vUv; varying float h;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vec3 p = position; h = sin(p.x * 0.6 + t * 1.6) * 0.08 + sin(p.y * 0.9 - t * 1.2) * 0.06; p.z += h; vec4 mvPosition = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-  fragmentShader: 'uniform float t; varying vec2 vUv; varying float h;\n#include <fog_pars_fragment>\nvoid main(){ float s = sin(vUv.x * 160.0 + t * 1.3 + sin(vUv.y * 40.0 + t * 0.7) * 1.5) * sin(vUv.y * 70.0 - t * 0.9 + sin(vUv.x * 55.0) * 2.0); vec3 c = mix(vec3(0.13, 0.43, 0.6), vec3(0.28, 0.62, 0.78), h * 4.0 + 0.45); c += vec3(0.7) * smoothstep(0.82, 1.0, s) * 0.35; gl_FragColor = vec4(c, 0.92);\n#include <fog_fragment>\n}' }));
+  fragmentShader: 'uniform float t; uniform float dim; varying vec2 vUv; varying float h;\n#include <fog_pars_fragment>\nvoid main(){ float s = sin(vUv.x * 160.0 + t * 1.3 + sin(vUv.y * 40.0 + t * 0.7) * 1.5) * sin(vUv.y * 70.0 - t * 0.9 + sin(vUv.x * 55.0) * 2.0); vec3 c = mix(vec3(0.13, 0.43, 0.6), vec3(0.28, 0.62, 0.78), h * 4.0 + 0.45); c += vec3(0.7) * smoothstep(0.82, 1.0, s) * 0.35; gl_FragColor = vec4(c * dim, 0.92);\n#include <fog_fragment>\n}' }));
 water.rotation.x = -Math.PI / 2; water.position.set(0, -3.6, -10); scene.add(water);
 
 /* ----------------------------- the level's land, bolts, piers and towers ----------------------------- */
@@ -110,6 +110,8 @@ function tree() {
 const bridgeG = new THREE.Group(); scene.add(bridgeG);
 const unitBox = new THREE.BoxGeometry(1, 1, 1), unitCyl = new THREE.CylinderGeometry(1, 1, 1, 10).rotateZ(Math.PI / 2), boltGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.3, 14).rotateX(Math.PI / 2);
 const SIDE_Z = 1.15;
+const arrowGeo = new THREE.ConeGeometry(0.16, 0.38, 12);
+const arrowPull = new THREE.MeshBasicMaterial({ color: 0x2a8cff }), arrowPush = new THREE.MeshBasicMaterial({ color: 0xff8a1a });
 // one beam is drawn as two side members (front and back), or for road a deck slab across
 function makeBeamMesh(m) {
   const g = new THREE.Group();
@@ -119,6 +121,8 @@ function makeBeamMesh(m) {
   } else {
     [-1, 1].forEach(s => { const mm = new THREE.Mesh(m === 'cable' ? unitCyl : unitBox, MAT[m].clone()); mm.userData.kind = 'side'; mm.userData.z = s * SIDE_Z; mm.castShadow = true; g.add(mm); });
   }
+  // X-ray arrows at each end (hidden until the X-ray is on): out for a pulled beam, in for a pushed one
+  [0, 1].forEach(e => { const a = new THREE.Mesh(arrowGeo, arrowPull); a.userData.kind = 'arrow'; a.userData.end = e; a.visible = false; a.renderOrder = 3; g.add(a); });
   g.userData.m = m; return g;
 }
 const THICK = { road: 0.24, wood: 0.18, steel: 0.16, cable: 0.04 };
@@ -128,6 +132,7 @@ function placeBeam(g, x0, y0, x1, y1) {
     c.position.set(cx, cy, 0); c.rotation.set(0, 0, ang);
     if (c.userData.kind === 'slab') { c.scale.set(L2 + 0.04, th, 2.6); c.position.y -= th / 2 - 0.02; if (c.material.map) c.material.map.repeat.set(L2 / 4, 1); }
     else if (c.userData.kind === 'rail') { c.scale.set(L2 + 0.04, 0.12, 0.1); c.position.z = c.userData.z; c.position.y += 0.06; }
+    else if (c.userData.kind === 'arrow') { const out = c.userData.end ? 1 : -1, k = Math.min(0.45, L2 * 0.2); c.position.x += Math.cos(ang) * out * (L2 / 2 - k); c.position.y += Math.sin(ang) * out * (L2 / 2 - k); c.position.z = SIDE_Z + 0.32; }
     else if (m === 'cable') { c.scale.set(L2, th, th); c.position.z = c.userData.z; }
     else { c.scale.set(L2 + 0.06, th, m === 'steel' ? 0.16 : 0.16); c.position.z = c.userData.z; }
   });
@@ -142,6 +147,35 @@ function drawDesign(design, sim) {
 }
 const cGreen = new THREE.Color(0x2fb04a), cYellow = new THREE.Color(0xffc21a), cRed = new THREE.Color(0xe0402a), _c = new THREE.Color();
 function stressColor(s) { return s < 0.5 ? _c.copy(cGreen).lerp(cYellow, s / 0.5) : _c.copy(cYellow).lerp(cRed, Math.min(1, (s - 0.5) / 0.5)); }
+
+/* ----------------------------- the Force X-ray -----------------------------
+   A pulled beam (tension) glows blue, gets thinner and shows arrows pointing out,
+   like a rope in a tug of war. A pushed beam (compression) glows orange, gets
+   fatter and shows arrows pointing in, like a spring you squeeze. The stretch
+   and squeeze are made much bigger than real so you can see them. */
+const cPull = new THREE.Color(0x2a8cff), cPush = new THREE.Color(0xff8a1a), cCalm = new THREE.Color(0xe8eef6);
+function xrayBeam(b, now) {
+  const pull = b.force >= 0, s = Math.min(1, b.stress), k = s < 0.03 ? 0 : Math.min(1, 0.45 + s * 2);
+  const col = _c.copy(cCalm).lerp(pull ? cPull : cPush, k), fat = pull ? 1 - 0.45 * s : 1 + 0.7 * s, wob = 1 + 0.12 * s * Math.sin(now * 0.012 + b.i);
+  b.mesh.children.forEach(c => {
+    if (c.userData.kind === 'arrow') {
+      c.visible = s > 0.06; if (!c.visible) return;
+      c.material = pull ? arrowPull : arrowPush;
+      const out = (c.userData.end ? 1 : -1) * (pull ? 1 : -1), ang = Math.atan2(b.b.y - b.a.y, b.b.x - b.a.x) + (out > 0 ? 0 : Math.PI);
+      c.rotation.set(0, 0, ang - Math.PI / 2); c.scale.setScalar((0.6 + s * 1.1) * wob);
+      return;
+    }
+    c.material.color.copy(col); c.material.emissive.copy(col).multiplyScalar(0.25 + 0.5 * k); c.material.emissiveIntensity = 1;
+    if (c.userData.kind !== 'rail') { c.scale.y *= fat; if (c.userData.kind === 'side') c.scale.z *= fat; }
+  });
+}
+function lightsFor(on) { hemi.intensity = on ? 0.25 : 1.0; sun.intensity = on ? 0.5 : 2.2; sky.material.uniforms.dim.value = water.material.uniforms.dim.value = on ? 0.35 : 1; }
+function setXray(on) {
+  game.xray = on; S.xray = on; save(); lightsFor(on);
+  $('legend').innerHTML = on ? 'Force X-ray:<br><i style="background:#2a8cff"></i>pulled (tension) ⟵⟶<br><i style="background:#ff8a1a"></i>pushed (compression) ⟶⟵'
+    : 'How hard each beam works:<br><i style="background:#2fb04a"></i>easy<i style="background:#ffc21a"></i>hard<i style="background:#e0402a"></i>about to snap';
+  if (game.state === 'test') drawTools();
+}
 
 /* ----------------------------- vehicles ----------------------------- */
 const carG = new THREE.Group(); scene.add(carG);
@@ -169,7 +203,7 @@ function placeVehicle(rear, front) {
 }
 
 /* ----------------------------- building ----------------------------- */
-const game = { state: 'title', mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
+const game = { state: 'title', xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
 const ghosts = {}; Object.keys(MATERIALS).forEach(m => { const g = makeBeamMesh(m); g.visible = false; g.renderOrder = 5; scene.add(g); ghosts[m] = g; });
 const lenTag = document.createElement('div'); lenTag.id = 'lenTag';
 lenTag.style.cssText = 'position:fixed;z-index:3;pointer-events:none;display:none;transform:translate(-50%,-100%);color:#fff;font-weight:900;font-size:15px;padding:4px 10px;border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap';
@@ -228,6 +262,7 @@ function drawTools() {
     add('bIdea', '<b>💡</b>Idea', () => { setDesign(L.idea.map(b => b.slice())); say('Here is one bridge that works. Can you make one that costs less?'); sfx.place('steel'); });
     add('bTest', '<b>▶</b>TEST', test);
   } else if (game.state === 'test') {
+    add('bXray', '<b>🩻</b>X-ray', () => { setXray(!game.xray); if (game.xray) say('Blue beams are pulled, like a rope in a tug of war. Orange beams are pushed, like a spring you squeeze.', 6000); }, game.xray ? 'on' : '');
     add('bStop', '<b>⏹</b>Build', stopTest);
   }
 }
@@ -252,9 +287,10 @@ function test() {
   if (!game.design.length) { say('Build something first! Drag from a red bolt.'); sfx.no(); return; }
   game.sim = makeSim(L, game.design); game.state = 'test'; game.acc = 0; game.resultT = 0;
   game.sim.beams.forEach((b, i) => { b.mesh = beamMeshes[i]; });
+  setXray(!!S.xray);
   $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true);
 }
-function stopTest() { game.state = 'build'; game.sim = null; sfx.engine(false); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); drawTools(); }
+function stopTest() { lightsFor(false); game.state = 'build'; game.sim = null; sfx.engine(false); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); drawTools(); }
 function finish(state) {
   sfx.engine(false);
   const c = cost(game.design), won = state === 'won';
@@ -274,7 +310,7 @@ function finish(state) {
 function starsFor(c) { return c <= L.budget * 0.8 ? 3 : c <= L.budget ? 2 : 1; }
 // the stars are saved the moment the vehicle crosses, even if the player leaves before the card shows
 function recordWin() { const st = starsFor(cost(game.design)); if (st > (S.stars[LI] || 0)) { S.stars[LI] = st; save(); } }
-function home() { game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
+function home() { lightsFor(false); game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   const box = $('levels'); box.innerHTML = '';
@@ -381,8 +417,9 @@ function frame(now) {
       if (!b.mesh) return;
       if (b.broken) { if (b.mesh.visible) { b.mesh.visible = false; burst((b.a.x + b.b.x) / 2, (b.a.y + b.b.y) / 2, 0, 14, b.m === 'wood' ? 0xb57a3e : 0x8aa0b8, 2, 3); } return; }
       placeBeam(b.mesh, b.a.x, b.a.y, b.b.x, b.b.y);
+      if (game.xray) { xrayBeam(b, now); return; }
       const col = stressColor(b.stress);
-      b.mesh.children.forEach(c => { c.material.emissive.copy(col); c.material.emissiveIntensity = c.userData.kind === 'slab' ? 0.25 + b.stress * 0.35 : 0.45; if (c.userData.kind !== 'slab') c.material.color.copy(col); });
+      b.mesh.children.forEach(c => { if (c.userData.kind === 'arrow') { c.visible = false; return; } c.material.emissive.copy(col); c.material.emissiveIntensity = c.userData.kind === 'slab' ? 0.25 + b.stress * 0.35 : 0.45; if (c.userData.kind !== 'slab') c.material.color.copy(col); });
     });
     boltMeshes.forEach(bm => { const [x, y] = bm.userData.xy, nd = s.nodes.find(q => Math.abs(q.x0 - x) < 1e-6 && Math.abs(q.y0 - y) < 1e-6); if (nd) bm.position.set(nd.x, nd.y, 0); });
     placeVehicle(s.car.rear, s.car.front);

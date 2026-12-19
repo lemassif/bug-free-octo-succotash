@@ -23,7 +23,8 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(await page.isVisible('#title'), 'title screen shows');
   ok((await page.$$('#levels .lv')).length === 10, '10 level buttons');
   ok((await page.$$('#levels .lv.locked')).length === 9, 'only level 1 is open at the start');
-  ok(/Build 1/.test(await page.textContent('#build')), 'build stamp shows');
+  const bn = await page.evaluate(() => window.BRIDGE.BUILD.n);
+  ok(new RegExp('Build ' + bn + ' ').test(await page.textContent('#build')), 'build stamp shows build ' + bn);
 
   // level 1: drag a road from the left bolt to the right bolt
   await page.click('#bPlay'); await page.waitForTimeout(600);
@@ -50,6 +51,16 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
     if (i === 4 || i === 9) await page.screenshot({ path: path.join(OUT, `04-build-L${i + 1}.png`) });
     await page.click('#bTest'); await page.waitForTimeout(i === 9 ? 2500 : 0);
     if (i === 9) await page.screenshot({ path: path.join(OUT, '05-testing-L10.png') });
+    if (i === 6) {
+      // the Force X-ray: pulled beams blue with arrows out, pushed beams orange with arrows in
+      await page.waitForTimeout(2600); await page.click('#bXray'); await page.waitForTimeout(400);
+      const xr = await page.evaluate(() => { const B = window.BRIDGE, s = B.game.sim; let pull = 0, push = 0, arrows = 0; s.beams.forEach(b => { if (b.broken) return; if (b.force > 0) pull++; else push++; b.mesh.children.forEach(c => { if (c.userData.kind === 'arrow' && c.visible) arrows++; }); }); return { on: B.game.xray, pull, push, arrows, legend: document.getElementById('legend').textContent }; });
+      ok(xr.on && xr.pull > 3 && xr.push > 3 && xr.arrows > 10 && /pulled/.test(xr.legend) && /pushed/.test(xr.legend), 'X-ray shows pulled and pushed beams with arrows ' + JSON.stringify(xr));
+      await page.screenshot({ path: path.join(OUT, '05b-xray-L7.png') });
+      const pk = await page.evaluate(() => window.BRIDGE.game.sim.beams.reduce((m, b) => [Math.max(m[0], b.pullMax), Math.max(m[1], b.pushMax)], [0, 0]));
+      ok(pk[0] > 0.05 && pk[1] > 0.05, 'the engine keeps the hardest pull and push of each beam ' + pk.map(v => v.toFixed(2)));
+    }
+    if (i === 7) { ok(await page.evaluate(() => window.BRIDGE.game.xray && window.BRIDGE.S.xray), 'X-ray choice is remembered for the next test'); await page.click('#bXray'); ok(await page.evaluate(() => !window.BRIDGE.game.xray), 'X-ray turns off'); }
     const s = await waitState(page, ['won', 'fell', 'stuck'], 40000);
     ok(s === 'won', `level ${i + 1} idea bridge wins in the game (${s})`);
   }

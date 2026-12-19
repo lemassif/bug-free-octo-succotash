@@ -55,6 +55,8 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - **Design format**: a list of beams `[x1, y1, x2, y2, material]` on a 0.5 m
   grid. Joints at the same point are shared. The level's bolts (anchors,
   piers and tower tops) never move.
+- **Force X-ray**: during a test, 🩻 shows tension (blue, arrows out) and
+  compression (orange, arrows in) on every beam.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -80,7 +82,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - Original work only. No copying another game's levels, art or names.
 - No stars or planets: keep the focus on engineering.
 - Saves are never lost: the key is `arcade.bridge.v1`
-  (`{ stars, designs, sound, last }`). Add fields; never rename or reset.
+  (`{ stars, designs, sound, last, xray }`). Add fields; never rename or reset.
 - Every level must stay solvable: `tests/bridge/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -90,3 +92,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 10 bridge levels from a single plank to a cement mixer. Real truss physics, stress colors, snapping beams, 4 vehicles, an idea bridge for every level, stars for building under budget, saves, sound. |
+| 2 | 2026-12-19 | The Force X-ray (🩻 during a test): the world goes dim and every beam glows blue when it is pulled (tension) or orange when it is pushed (compression). Pulled beams get thinner with arrows pointing out; pushed beams get fatter with arrows pointing in (made much bigger than real so you can see it). The choice is saved (`xray`). The engine now keeps the hardest pull and push of every beam (`pullMax`, `pushMax`). |

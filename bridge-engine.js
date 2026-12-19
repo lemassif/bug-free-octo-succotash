@@ -106,7 +106,7 @@ export function makeSim(lv, design) {
   const nodes = [], key = (x, y) => x.toFixed(3) + ',' + y.toFixed(3), byKey = new Map();
   const node = (x, y, fixed) => { const k = key(x, y); if (byKey.has(k)) { const n = byKey.get(k); if (fixed) n.fixed = true; return n; } const n = { x, y, px: x, py: y, x0: x, y0: y, mass: 0, w: 0, fixed: !!fixed, i: nodes.length }; nodes.push(n); byKey.set(k, n); return n; };
   anchorList(lv).forEach(([x, y]) => node(x, y, true));
-  const beams = design.map((b, i) => { const m = MATERIALS[b[4]]; const a = node(b[0], b[1]), c = node(b[2], b[3]); const L = beamLen(b); a.mass += m.density * L / 2; c.mass += m.density * L / 2; return { a, b: c, m: b[4], mat: m, L, lambda: 0, force: 0, stress: 0, broken: false, i }; });
+  const beams = design.map((b, i) => { const m = MATERIALS[b[4]]; const a = node(b[0], b[1]), c = node(b[2], b[3]); const L = beamLen(b); a.mass += m.density * L / 2; c.mass += m.density * L / 2; return { a, b: c, m: b[4], mat: m, L, lambda: 0, force: 0, stress: 0, pullMax: 0, pushMax: 0, broken: false, i }; });
   nodes.forEach(n => { n.w = n.fixed || n.mass <= 0 ? 0 : 1 / n.mass; });
   // the ground: flat tops of the cliffs and the island, as segments a wheel can roll on
   const ground = lv.ground.map(([x0, x1]) => ({ x0, y0: 0, x1, y1: 0 }));
@@ -183,7 +183,9 @@ function stepSim(s) {
     const lim = b.force >= 0 ? b.mat.tension : b.mat.compression;
     b.stress = b.mat.cable && b.force < 0 ? 0 : Math.abs(b.force) / (lim || 1);
     maxS = Math.max(maxS, b.stress);
-    if (b.stress > 1) { b.broken = true; s.broke++; }
+    // the hardest each beam was pulled and pushed in this test (as a share of its strength)
+    if (b.force >= 0) b.pullMax = Math.max(b.pullMax || 0, b.stress); else b.pushMax = Math.max(b.pushMax || 0, b.stress);
+    if (b.stress > 1) { b.broken = true; b.brokeAt = s.t; s.broke++; }
   }
   s.maxStress = Math.max(s.maxStress * 0.995, maxS);
   s.t += dt;
