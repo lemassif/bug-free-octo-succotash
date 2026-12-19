@@ -45,7 +45,7 @@ scene.background = new THREE.Color(0x120a1e);
 scene.fog = new THREE.Fog(0x120a1e, 9, 22);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 1200);
 camera.position.set(0, 1.5, 0);
-const LOOK = new THREE.Vector3(0, 1.42, -3);
+const LOOK = new THREE.Vector3(0, 1.3, -3);
 camera.lookAt(LOOK);
 
 const hemi = new THREE.HemisphereLight(0xb8a8ff, 0x2a1a20, 0.42); scene.add(hemi);
@@ -350,7 +350,7 @@ function gloveBodyGeo() {
 }
 const GLOVE = gloveBodyGeo();
 const labelTex = canvasTex(256, 64, (g, w, h) => { g.font = '900 46px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.strokeText('CHANCE', w / 2, h / 2 + 2); g.fillText('CHANCE', w / 2, h / 2 + 2); });
-const SKIN_C = 0xe0a782, GS = 0.66;            // GS: glove size
+const SKIN_C = 0xe0a782, GS = 0.56;            // GS: glove size
 const skinM = new THREE.MeshStandardMaterial({ color: SKIN_C, roughness: 0.6 });
 const sleeveM = new THREE.MeshStandardMaterial({ color: 0x1e5fd6, roughness: 0.6 });
 const glowTex = canvasTex(128, 128, (g, w) => { const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,.45)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, w); });
@@ -359,7 +359,7 @@ const glowTex = canvasTex(128, 128, (g, w) => { const rg = g.createRadialGradien
    the tips tuck into the palm), knuckles on top, and the thumb wrapped
    across the front. All one smooth skin. Knuckles point down -z, the back
    of the hand is +y, like the gloves. */
-const HS = 1.5;                                          // fist size
+const HS = 1.15;                                          // fist size
 function mergeGeos(list) {
   let n = 0, ni = 0; list.forEach(g => { n += g.attributes.position.count; ni += g.index.count; });
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), ind = new Uint32Array(ni);
@@ -474,6 +474,11 @@ function wear(id) {
     h.fist.visible = f;
     h.fistMesh.material = plain ? skinNat : m; h.nail.visible = plain;
     h.wrap.material = h.wrap2.material = plain ? m : h.wrapM; h.wrap.visible = h.wrap2.visible = plain;
+    if (REAL.ok) {
+      h.fist.visible = false;
+      if (s < 0) { REAL.hands.material = plain ? realSkin : m; REAL.hands.visible = f; }
+      const rh = REAL.hand[s]; rh.wraps.forEach(w => { w.visible = f && plain; }); rh.wrapM.color.set(PLAIN[k.id] ? (k.id === 'candy' ? 0xffffff : m.color) : 0xffffff); rh.wrapM.map = k.id === 'candy' ? candyTex : null; rh.wrapM.needsUpdate = true;
+    }
     h.ghosts.forEach(gm => { const g2 = (f && plain ? skinNat : k.mat()).clone(); g2.transparent = true; g2.depthWrite = false; g2.opacity = 0.3; gm.material = g2; gm.geometry = f ? FIST[s] : GLOVE; gm.scale.setScalar(f ? HS : GS); });
   });
 }
@@ -487,10 +492,10 @@ const E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y,
 const POSE = {};
 [-1, 1].forEach(s => {
   POSE[s] = {
-    guard: { p: new THREE.Vector3(s * 0.15, 1.31, -0.5), q: E(0.5, s * 0.15, -s * 1.1) },
-    jab: { p: new THREE.Vector3(s * 0.05, 1.43, -0.98), c: new THREE.Vector3(s * 0.11, 1.4, -0.75), q: E(0.05, s * 0.06, -s * 0.12) },
-    hook: { p: new THREE.Vector3(-s * 0.03, 1.43, -0.84), c: new THREE.Vector3(s * 0.5, 1.45, -0.74), q: E(0.0, s * 0.85, -s * 0.2) },
-    upper: { p: new THREE.Vector3(s * 0.04, 1.6, -0.78), c: new THREE.Vector3(s * 0.12, 1.08, -0.62), q: E(1.35, s * 0.1, -s * 2.6) }
+    guard: { p: new THREE.Vector3(s * 0.11, 1.4, -0.28), q: E(0.5, s * 0.15, -s * 1.1) },
+    jab: { p: new THREE.Vector3(s * 0.035, 1.42, -0.37), c: new THREE.Vector3(s * 0.08, 1.39, -0.3), q: E(0.05, s * 0.06, -s * 0.12) },
+    hook: { p: new THREE.Vector3(-s * 0.01, 1.42, -0.32), c: new THREE.Vector3(s * 0.3, 1.43, -0.28), q: E(0.0, s * 0.85, -s * 0.2) },
+    upper: { p: new THREE.Vector3(s * 0.03, 1.53, -0.3), c: new THREE.Vector3(s * 0.08, 1.22, -0.24), q: E(1.35, s * 0.1, -s * 2.6) }
   };
 });
 const OUT = 0.42, HOLD = 0.5;
@@ -581,8 +586,8 @@ function spawnPad() {
   if (used.indexOf(side + (up ? 'u' : '')) >= 0) return;
   free.on = true; free.side = side; free.up = up; free.t = 0;
   free.face.material.map = free.face.material.emissiveMap = PADTEX[up ? 1 : 0]; free.face.material.needsUpdate = true;
-  if (up) free.base.set(side * 0.06, 1.74, -0.84); else free.base.set(side * 0.07, 1.44, -1.13);
-  free.g.position.copy(free.base); free.g.visible = true; free.g.scale.setScalar(0.01);
+  if (up) free.base.set(side * 0.045, 1.64, -0.36); else free.base.set(side * 0.05, 1.43, -0.5);
+  free.g.position.copy(free.base); free.g.visible = true; free.g.scale.setScalar(0.01); free.k = 0.62;
   free.g.lookAt(camera.position);
 }
 function checkPads(h) {
@@ -620,7 +625,7 @@ const rings = [];
 for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.065, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); rings.push({ m, t: 1, big: 1 }); }
 let ringNext = 0;
 function ring(pos, color, big) { const r = rings[ringNext]; ringNext = (ringNext + 1) % rings.length; r.m.position.copy(pos); r.m.lookAt(camera.position); r.m.material.color.set(color); r.t = 0; r.big = big; r.m.visible = true; }
-function boomRing() { ring(_v.set(0, 1.45, -1.4), 0xffffff, 4); ring(_v.set(0, 1.45, -1.4), skinNow.trail, 6); }
+function boomRing() { ring(_v.set(0, 1.45, -0.9), 0xffffff, 4); ring(_v.set(0, 1.45, -0.9), skinNow.trail, 6); }
 // light trails behind each fist
 const TN = 16;
 function makeTrail() {
@@ -643,7 +648,7 @@ function zapArcs() {
   [-1, 1].forEach(s => {
     const h = H(s);
     for (let a = 0; a < 2; a++) {
-      let p = _v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(0.13).add(h.p);
+      let p = _v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(style === 'fist' ? 0.06 : 0.09).add(h.p);
       const dir = _v2.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(0.035);
       for (let k = 0; k < 10; k++) {
         arcPos[n * 6] = p.x; arcPos[n * 6 + 1] = p.y; arcPos[n * 6 + 2] = p.z;
@@ -848,8 +853,173 @@ let view = S.view === 'behind' ? 'behind' : 'eyes';
 spot.shadow.camera.layers.enable(1);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function stretch(mesh, a, b) { _m.copy(b).sub(a); const len = _m.length(); mesh.position.copy(a).addScaledVector(_m, 0.5); mesh.quaternion.setFromUnitVectors(UP, _m.divideScalar(len || 1)); mesh.scale.set(1, len, 1); }
+
+/* ---------------------------- his real body ----------------------------
+   A real human body from MakeHuman (CC0): the base mesh shaped into a
+   7-year-old boy with MakeHuman's own age targets, on MakeHuman's
+   skeleton with every finger bone, built into fists-body.bin by
+   tools/build-fists-body.js. Here it gets skin, a tank top, shorts and
+   hair, and is posed every frame: the arms reach to each fist (two-bone
+   IK with the elbows down), the fingers curl into real fists, the body
+   twists into punches, knees bent in a boxing stance. Seen from his own
+   eyes, the head is folded away (but still throws its shadow). If the
+   file can't load, the simpler arms stay. */
+const REAL = { ok: false };
+const restQ = new THREE.Quaternion();
+function skinNoise() {
+  // fine skin texture: tiny bumps for a soft, not-plastic look
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256);
+  const h = new Float32Array(256 * 256); for (let i = 0; i < h.length; i++) h[i] = Math.random();
+  for (let k = 0; k < 2; k++) for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y * 256 + x; h[i] = (h[i] * 2 + h[y * 256 + ((x + 1) & 255)] + h[((y + 1) & 255) * 256 + x]) / 4; }
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y * 256 + x, dx = h[y * 256 + ((x + 1) & 255)] - h[i], dy = h[((y + 1) & 255) * 256 + x] - h[i]; im.data[i * 4] = 128 + dx * 255; im.data[i * 4 + 1] = 128 + dy * 255; im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const realSkin = new THREE.MeshPhysicalMaterial({ color: 0xc58b68, roughness: 0.5, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffb9a0), clearcoat: 0.06, clearcoatRoughness: 0.5, normalMap: skinNoise(), normalScale: new THREE.Vector2(0.18, 0.18) });
+async function loadBody() {
+  try {
+    const [meta, bin] = await Promise.all([fetch('fists-body.json').then(r => r.json()), fetch('fists-body.bin').then(r => r.arrayBuffer())]);
+    const A = (k) => { const L = meta.layout[k]; return new ({ Float32Array, Uint8Array, Uint16Array }[L.type])(bin, L.off, L.len); };
+    const N = meta.vertices, pos = A('pos');
+    // the skeleton: bones at rest point along the world axes, so poses can be worked out in world terms
+    const bones = meta.bones.map(b => { const bo = new THREE.Bone(); bo.name = b.name; return bo; });
+    meta.bones.forEach((b, i) => { const p = b.parent >= 0 ? meta.bones[b.parent].head : [0, 0, 0]; bones[i].position.set(b.head[0] - p[0], b.head[1] - p[1], b.head[2] - p[2]); if (b.parent >= 0) bones[b.parent].add(bones[i]); });
+    const root = bones[0], rig = new THREE.Group(); rig.add(root); scene.add(rig); rig.updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(bones);
+    const B = Object.fromEntries(bones.map(b => [b.name, b])), M = Object.fromEntries(meta.bones.map(b => [b.name, b]));
+    const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+    // shared attributes; normals from the whole body so skin and hands join smoothly
+    const posA = new THREE.BufferAttribute(pos, 3), siA = new THREE.BufferAttribute(A('si'), 4), swA = new THREE.BufferAttribute(A('sw'), 4, true);
+    const uv = new Float32Array(N * 2); for (let i = 0; i < N; i++) { uv[i * 2] = pos[i * 3] * 9 + pos[i * 3 + 2] * 7; uv[i * 2 + 1] = pos[i * 3 + 1] * 9 + pos[i * 3 + 2] * 3; }
+    const uvA = new THREE.BufferAttribute(uv, 2);
+    const all = new THREE.BufferGeometry(); all.setAttribute('position', posA); all.setIndex(new THREE.BufferAttribute(new Uint32Array([...A('skin'), ...A('hands')]), 1)); all.computeVertexNormals();
+    const nrm = all.attributes.normal;
+    const geo = (index, p, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', p || posA); g.setAttribute('normal', nrm); g.setAttribute('uv', uvA); g.setAttribute('skinIndex', siA); g.setAttribute('skinWeight', swA); if (extra) Object.entries(extra).forEach(([k, a]) => g.setAttribute(k, a)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g; };
+    const shell = (off, wob) => { const q = new Float32Array(pos.length); for (let i = 0; i < N; i++) { const o = off + (wob ? (Math.sin(pos[i * 3] * 90) * Math.sin(pos[i * 3 + 2] * 80) + Math.sin(pos[i * 3 + 1] * 140)) * wob : 0); q[i * 3] = pos[i * 3] + nrm.getX(i) * o; q[i * 3 + 1] = pos[i * 3 + 1] + nrm.getY(i) * o; q[i * 3 + 2] = pos[i * 3 + 2] + nrm.getZ(i) * o; } return new THREE.BufferAttribute(q, 3); };
+    const mk = (g, mat) => { const m = new THREE.SkinnedMesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; rig.add(m); m.bind(skeleton); return m; };
+    const body = mk(geo(A('skin')), realSkin);
+    const hands = mk(geo(A('hands')), realSkin);
+    // a tank top (blue, with CHANCE on the back) and red boxing shorts with a white waistband
+    const shirt = mk(geo(A('shirt'), shell(0.005)), new THREE.MeshStandardMaterial({ color: 0x1e5fd6, roughness: 0.75 }));
+    const waist = (B['spine04'] && M['spine04'].head[1]) || 0.9;
+    const sCol = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const top = pos[i * 3 + 1] > waist - 0.05; sCol.set(top ? [1, 1, 1] : [0.78, 0.06, 0.12], i * 3); }
+    const shorts = mk(geo(A('shorts'), shell(0.009), { color: new THREE.BufferAttribute(sCol, 3) }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
+    // hair: a short crop, a little rough so it doesn't look painted on
+    const hairTex = canvasTex(256, 256, (g2, w, h) => { g2.fillStyle = '#2e1c10'; g2.fillRect(0, 0, w, h); for (let k = 0; k < 2600; k++) { g2.strokeStyle = Math.random() < 0.5 ? 'rgba(80,52,30,.7)' : 'rgba(18,10,4,.7)'; g2.lineWidth = 1; const x = Math.random() * w, y = Math.random() * h; g2.beginPath(); g2.moveTo(x, y); g2.lineTo(x + rnd(-3, 3), y + rnd(6, 14)); g2.stroke(); } });
+    hairTex.wrapS = hairTex.wrapT = THREE.RepeatWrapping; hairTex.repeat.set(3, 3);
+    const hair = mk(geo(A('hair'), shell(0.008, 0.0012)), new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.85, color: 0xffffff }));
+    // the back of the shirt says CHANCE
+    let bz = -1, by = 0; const ys = M['spine01'].head[1] - 0.05; for (let i = 0; i < N; i++) if (Math.abs(pos[i * 3]) < 0.02 && Math.abs(pos[i * 3 + 1] - ys) < 0.02 && pos[i * 3 + 2] > bz) { bz = pos[i * 3 + 2]; by = pos[i * 3 + 1]; }
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.04), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false }));
+    tag.position.set(0, by, bz + 0.009).sub(v3(M['spine01'].head)); tag.rotation.x = -0.15; B['spine01'].add(tag);
+    // each hand: its rest frame (knuckles, back of the hand), where the fist's middle is, and how the fingers curl
+    const hand = {};
+    [-1, 1].forEach(sd => {
+      const n = sd < 0 ? 'L' : 'R', W0 = v3(M['wrist.' + n].head), K = v3(M['finger3-1.' + n].head);
+      const kd = K.clone().sub(W0).normalize(), lat = v3(M['finger2-1.' + n].head).sub(v3(M['finger5-1.' + n].head)); lat.addScaledVector(kd, -lat.dot(kd)).normalize();   // across the knuckles, square to the hand
+      let back = new THREE.Vector3().crossVectors(kd, lat).normalize();
+      if (v3(M['finger1-3.' + n].tail).sub(W0).dot(back) > 0) back.negate();            // the thumb is on the palm side
+      const z = kd.clone().negate(), y = back.clone().sub(z.clone().multiplyScalar(back.dot(z))).normalize(), x = new THREE.Vector3().crossVectors(y, z);
+      const Qrest = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      const C = K.clone().addScaledVector(kd, -0.012).addScaledVector(back, -0.02);        // the middle of the closed fist
+      const S0 = v3(M['upperarm01.' + n].head), E0 = v3(M['lowerarm01.' + n].head);
+      // curl: turn each finger toward the palm about the knuckle line
+      const curlAx = lat.clone(), test = new THREE.Vector3().copy(kd).applyAxisAngle(curlAx, 0.5);
+      const sg = test.dot(back) < 0 ? 1 : -1;
+      const curls = {};
+      for (let f = 2; f <= 5; f++) [1.35, 1.65, 1.1].forEach((a, k) => { curls[`finger${f}-${k + 1}.${n}`] = new THREE.Quaternion().setFromAxisAngle(curlAx, sg * a); });
+      // the thumb: worked out below, so its tip lies across the folded fingers
+      hand[sd] = { n, Qrest, Qinv: Qrest.clone().invert(), CW: C.clone().sub(W0), a: E0.distanceTo(S0), b: W0.distanceTo(E0), u0: E0.clone().sub(S0).normalize(), f0: W0.clone().sub(E0).normalize(), curls, lat, back, kd, W0 };
+      // hand wraps (shown with the plain skins): a band round the palm and one round the wrist
+      const wm = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.85 });
+      const width = v3(M['finger2-1.' + n].head).distanceTo(v3(M['finger5-1.' + n].head));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.024, 28), wm); band.scale.set(width * 0.55 + 0.004, 1, 0.017);
+      band.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, kd, back)); band.position.copy(W0.clone().lerp(K, 0.5)).addScaledVector(back, -0.003).sub(W0);    // (not used: it pokes through the hand)
+      const cuffW = new THREE.Mesh(new THREE.CylinderGeometry(0.0225, 0.0245, 0.034, 24), wm); cuffW.quaternion.setFromUnitVectors(Y1, hand[sd].f0); cuffW.position.copy(hand[sd].f0).multiplyScalar(-0.006); B['wrist.' + n].add(cuffW);
+      hand[sd].wraps = [cuffW]; hand[sd].wrapM = wm;
+    });
+    // fold each thumb: curl the fingers, then turn the three thumb joints (a few rounds of small turns, each
+    // aiming the tip) until it lies across the middle bones of the first two fingers, on the palm side
+    [-1, 1].forEach(sd => {
+      const hd = hand[sd], n = hd.n;
+      bones.forEach(b => b.quaternion.identity());
+      Object.entries(hd.curls).forEach(([k, q]) => { if (B[k]) B[k].quaternion.copy(q); });
+      rig.updateMatrixWorld(true);
+      const mid = (nm) => B[nm].getWorldPosition(new THREE.Vector3()).lerp(B[nm].localToWorld(v3(M[nm].tail).sub(v3(M[nm].head))), 0.5);
+      const target = mid('finger2-2.' + n).lerp(mid('finger3-2.' + n), 0.35).addScaledVector(hd.back, -0.013);
+      const tipLocal = v3(M['finger1-3.' + n].tail).sub(v3(M['finger1-3.' + n].head));
+      const chain = ['finger1-3.' + n, 'finger1-2.' + n, 'finger1-1.' + n].map(k => B[k]);
+      const jp = new THREE.Vector3(), tip = new THREE.Vector3(), wq = new THREE.Quaternion(), pq = new THREE.Quaternion();
+      for (let it = 0; it < 24; it++) chain.forEach(bone => {
+        bone.getWorldPosition(jp); tip.copy(tipLocal); chain[0].localToWorld(tip);
+        const a = tip.clone().sub(jp).normalize(), b = target.clone().sub(jp).normalize();
+        const turn = new THREE.Quaternion().setFromUnitVectors(a, b), ang = 2 * Math.acos(Math.min(1, Math.abs(turn.w)));
+        if (ang > 0.25) turn.slerp(new THREE.Quaternion(), 1 - 0.25 / ang);
+        bone.getWorldQuaternion(wq); bone.parent.getWorldQuaternion(pq);
+        bone.quaternion.copy(pq.invert().multiply(turn.multiply(wq))); rig.updateMatrixWorld(true);
+      });
+      chain.forEach(bone => { hd.curls[bone.name] = bone.quaternion.clone(); });
+    });
+    bones.forEach(b => b.quaternion.identity()); rig.updateMatrixWorld(true);
+    // an invisible head that still throws a shadow when the real one is folded away
+    const ghostHead = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    ghostHead.position.set(0, M.head.head[1] + 0.06, M.head.head[2] + 0.02); ghostHead.castShadow = true; scene.add(ghostHead);
+    Object.assign(REAL, { ok: true, rig, B, M, skeleton, body, hands, shirt, shorts, hair, hand, ghostHead, root });
+    // the old simple arms and body step aside
+    [-1, 1].forEach(sd => { const h = H(sd); [h.fore, h.upper, h.cap].forEach(m => { m.visible = false; m.userData.off = true; }); });
+    bodyG.visible = false;
+    wear(skinNow ? skinNow.id : S.skin);
+  } catch (e) { console.warn('real body not loaded', e); }
+}
+const _w = new THREE.Vector3(), _S = new THREE.Vector3(), _E = new THREE.Vector3(), _d = new THREE.Vector3(), _pq = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _pole = new THREE.Vector3();
+const setLocal = (bone, worldQ) => { bone.parent.getWorldQuaternion(_pq); bone.quaternion.copy(_pq.invert().multiply(worldQ)); };
+function twistOf(q, axis, out) { const d = q.x * axis.x + q.y * axis.y + q.z * axis.z; out.set(axis.x * d, axis.y * d, axis.z * d, q.w); if (out.lengthSq() < 1e-9) out.identity(); return out.normalize(); }
+// the body: stance, twist, shoulders reaching forward with the punch
+function poseRealBody(twist, reach) {
+  const { B } = REAL;
+  REAL.skeleton.bones.forEach(b => b.quaternion.identity());
+  const rot = (n, x, y, z) => { const b = B[n]; if (b) b.quaternion.setFromEuler(new THREE.Euler(x, y, z, 'YXZ')); };
+  rot('spine03', 0.04, twist * 0.35, 0); rot('spine02', 0.03, twist * 0.35, 0); rot('spine01', 0.02, twist * 0.3, 0);
+  [-1, 1].forEach(sd => { const n = sd < 0 ? 'L' : 'R'; rot('clavicle.' + n, 0, sd * 0.25 * reach[sd], 0); rot('upperleg01.' + n, 0.22, 0, -sd * 0.06); rot('lowerleg01.' + n, -0.42, 0, 0); rot('foot.' + n, 0.2, 0, 0); });
+  B.root.position.y = REAL.M.root.head[1] - 0.025;
+  const hideHead = view === 'eyes' || game.shop;
+  B.neck03.scale.setScalar(hideHead ? 1e-4 : 1); REAL.ghostHead.visible = hideHead;
+  REAL.rig.updateMatrixWorld(true);
+}
+// keep each fist within arm's reach (so a hand never leaves its arm)
+function reachClamp(sd, p, q) {
+  const h = REAL.hand[sd], n = h.n;
+  REAL.B['upperarm01.' + n].getWorldPosition(_S);
+  const Qh = _q1.copy(q).multiply(h.Qinv), W = _w.copy(h.CW).applyQuaternion(Qh).negate().add(p);
+  const max = (h.a + h.b) * 0.985, d = W.distanceTo(_S);
+  if (d > max) p.addScaledVector(_d.copy(W).sub(_S).normalize(), max - d);
+}
+// the arm: shoulder, elbow and wrist bones turned so the fist lands at p, facing q
+function poseRealArm(sd, p, q) {
+  const h = REAL.hand[sd], n = h.n, B = REAL.B;
+  B['upperarm01.' + n].getWorldPosition(_S);
+  const Qh = _q1.copy(q).multiply(h.Qinv);
+  const W = _w.copy(h.CW).applyQuaternion(Qh).negate().add(p);
+  const a = h.a, b = h.b; let D = W.distanceTo(_S); const dir = _d.copy(W).sub(_S).normalize(); D = Math.min(D, (a + b) * 0.999);
+  const ca = Math.max(-1, Math.min(1, (a * a + D * D - b * b) / (2 * a * D))), al = Math.acos(ca);
+  _pole.set(sd * 0.55, -1, 0.35).normalize(); _pole.addScaledVector(dir, -_pole.dot(dir)).normalize();
+  _E.copy(_S).addScaledVector(dir, Math.cos(al) * a).addScaledVector(_pole, Math.sin(al) * a);
+  // upper arm
+  const Qu = new THREE.Quaternion().setFromUnitVectors(h.u0, _v.copy(_E).sub(_S).normalize());
+  setLocal(B['upperarm01.' + n], Qu); B['upperarm01.' + n].updateMatrixWorld(true);
+  // forearm
+  const curF = _v2.copy(h.f0).applyQuaternion(Qu), want = _v.copy(W).sub(_E).normalize();
+  const Ql = new THREE.Quaternion().setFromUnitVectors(curF, want).multiply(Qu);
+  setLocal(B['lowerarm01.' + n], Ql); B['lowerarm01.' + n].updateMatrixWorld(true);
+  // the forearm takes the turn of the hand, the wrist bends the rest
+  const R = _q3.copy(Ql).invert().multiply(Qh), tw = twistOf(R, h.f0, new THREE.Quaternion());
+  B['lowerarm02.' + n].quaternion.copy(tw);
+  B['wrist.' + n].quaternion.copy(tw.clone().invert().multiply(R));
+  Object.entries(h.curls).forEach(([k, qq]) => { if (B[k]) B[k].quaternion.copy(qq); });
+}
+loadBody();
+
 let last = performance.now(), hudT = 0, hue = 0;
-const CAM_EYES = new THREE.Vector3(0, 1.5, 0), CAM_BEHIND = new THREE.Vector3(0.36, 1.74, 1.08), AIM_BEHIND = new THREE.Vector3(0.02, 1.4, -0.9);
+const CAM_EYES = new THREE.Vector3(0, 1.5, 0), CAM_BEHIND = new THREE.Vector3(0.42, 1.7, 1.05), AIM_BEHIND = new THREE.Vector3(0.0, 1.3, -0.5);
 const camPos = (view === 'behind' ? CAM_BEHIND : CAM_EYES).clone(), camAim = (view === 'behind' ? AIM_BEHIND : LOOK).clone();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -887,6 +1057,7 @@ function frame(now) {
   bodyG.rotation.y += (twist - bodyG.rotation.y) * Math.min(1, dt * 18);
   bodyG.position.y = Math.sin(now * 0.0022) * 0.004;
   [-1, 1].forEach(s => { SH[s].copy(SH0[s]).sub(_v.set(0, 0, 0.06)).applyAxisAngle(Y1, bodyG.rotation.y).add(_v.set(0, bodyG.position.y, 0.06)); });
+  if (REAL.ok) { const rc = {}; [-1, 1].forEach(s => { const h = H(s); rc[s] = h.t >= 1 || game.shop ? 0 : h.t < OUT ? h.t / OUT : h.t < HOLD ? 1 : 1 - (h.t - HOLD) / (1 - HOLD); }); poseRealBody(bodyG.rotation.y, rc); }
   // the fists
   hue = (hue + dt * 0.35) % 1;
   [-1, 1].forEach(s => {
@@ -894,7 +1065,7 @@ function frame(now) {
     if (game.shop) {
       // showing off the gloves in the shop
       const tt = now * 0.001;
-      h.p.set(s * 0.115, 1.66 + Math.sin(tt * 2 + s) * 0.01, -0.68); h.q.setFromEuler(new THREE.Euler(-0.2, Math.PI - s * 0.5 + Math.sin(tt * 0.8 + s) * 0.3, -s * 0.25, 'YXZ'));
+      h.p.set(s * 0.075, 1.5 + Math.sin(tt * 2 + s) * 0.006, -0.36); h.q.setFromEuler(new THREE.Euler(-0.2, Math.PI - s * 0.5 + Math.sin(tt * 0.8 + s) * 0.3, -s * 0.25, 'YXZ'));
       h.t = 1;
     } else if (h.t < 1) {
       h.t = Math.min(1, h.t + dt / h.dur);
@@ -915,12 +1086,13 @@ function frame(now) {
       h.p.copy(P.guard.p); h.p.y += Math.sin(tt * 2.2 + s) * 0.006; h.p.x += Math.sin(tt * 1.3) * 0.004;
       h.q.copy(P.guard.q);
     }
+    if (REAL.ok) { reachClamp(s, h.p, h.q); poseRealArm(s, h.p, h.q); }
     h.g.position.copy(h.p); h.g.quaternion.copy(h.q);
     // the arm follows the glove
     const wrist = _a.set(0, style === 'fist' ? -0.004 * HS : 0, WRIST()).applyQuaternion(h.q).add(h.p), sh = SH[s];
     const reach = Math.min(1, sh.distanceTo(wrist) / 0.95), elbow = _b.copy(sh).lerp(wrist, 0.5); elbow.y -= 0.16 * (1 - reach) + 0.04; elbow.x += s * (0.1 - 0.06 * reach);
     updateSweep(h.fore, sh, elbow, wrist, 0, 1, 0); updateSweep(h.upper, sh, elbow, wrist, 0, 0.24, 0.011); h.cap.position.copy(sh);
-    h.upper.visible = h.fore.visible = h.cap.visible = !game.shop;
+    h.upper.visible = h.fore.visible = h.cap.visible = !game.shop && !REAL.ok;
     // the blur: see-through copies along the punch's path, more of them the faster he goes
     const blur = game.state === 'box' && !game.shop && h.t < 1 ? Math.min(12, Math.max(0, game.level - 2) * 1.5) : 0;
     h.ghosts.forEach((gm, i) => {
@@ -936,7 +1108,7 @@ function frame(now) {
     // the glow around the gloves grows with speed (and some skins always glow)
     const always = skinNow.glow ? 0.35 : 0, sp = game.state === 'box' ? game.level / 10 : 0;
     h.glow.material.opacity = Math.min(0.6, always * 0.75 + sp * 0.35);
-    h.glow.scale.setScalar(0.42 + sp * 0.35 + (skinNow.fx === 'fire' ? Math.sin(now * 0.02 + s) * 0.04 : 0));
+    h.glow.scale.setScalar((style === 'fist' ? 0.5 : 1) * (0.42 + sp * 0.35 + (skinNow.fx === 'fire' ? Math.sin(now * 0.02 + s) * 0.04 : 0)));
     // the trail
     const front = _a.set(0, 0.01, -FRONT() * 0.85).applyQuaternion(h.q).add(h.p);
     h.trail.unshift(front.clone()); if (h.trail.length > TN) h.trail.pop();
@@ -946,7 +1118,7 @@ function frame(now) {
       const a = h.trail[Math.min(i, h.trail.length - 1)], b = h.trail[Math.min(i + 1, h.trail.length - 1)];
       _m.copy(a).sub(b); const side = _v.crossVectors(_m, _v2.copy(a).sub(camera.position)).normalize().multiplyScalar(0.022 * (1 - i / TN));
       tp[i * 6] = a.x + side.x; tp[i * 6 + 1] = a.y + side.y; tp[i * 6 + 2] = a.z + side.z; tp[i * 6 + 3] = a.x - side.x; tp[i * 6 + 4] = a.y - side.y; tp[i * 6 + 5] = a.z - side.z;
-      const f = (1 - i / TN) * strength;
+      const f = h.t >= 1 ? 0 : (1 - i / TN) * strength * Math.min(1, _m.length() / 0.02);
       if (skinNow.fx === 'rainbow' || skinNow.fx === 'light') _c.setHSL((hue + i / TN) % 1, 1, 0.6); else _c.set(skinNow.trail);
       for (let k = 0; k < 2; k++) { tc[i * 6 + k * 3] = _c.r * f; tc[i * 6 + k * 3 + 1] = _c.g * f; tc[i * 6 + k * 3 + 2] = _c.b * f; }
     }
@@ -969,7 +1141,7 @@ function frame(now) {
   arcs.visible = fx === 'zap'; arcT -= dt; if (arcs.visible && arcT <= 0) { arcT = 0.05; zapArcs(); }
   // pads
   pads.forEach(p => {
-    if (p.on) { p.t += dt; const k = Math.min(1, p.t / 0.18); p.g.scale.setScalar(k * (1 + Math.sin(k * Math.PI) * 0.15)); p.g.position.copy(p.base); p.g.position.y += Math.sin(p.t * 2.5) * 0.012; }
+    if (p.on) { p.t += dt; const k = Math.min(1, p.t / 0.18); p.g.scale.setScalar(p.k * k * (1 + Math.sin(k * Math.PI) * 0.15)); p.g.position.copy(p.base); p.g.position.y += Math.sin(p.t * 2.5) * 0.012; }
     else if (p.pop > 0) { p.pop -= dt; const k = Math.max(0, p.pop / 0.25); p.g.scale.setScalar(k * 1.3); p.g.rotation.z += dt * 18; if (p.pop <= 0) p.g.visible = false; }
     else p.g.visible = false;
   });
@@ -991,6 +1163,7 @@ function frame(now) {
   camPos.lerp(behind ? CAM_BEHIND : CAM_EYES, Math.min(1, dt * 6)); camAim.lerp(behind ? AIM_BEHIND : LOOK, Math.min(1, dt * 6));
   camera.position.copy(camPos).add(_v.set(rnd(-1, 1) * game.shake, rnd(-1, 1) * game.shake, 0)); camera.lookAt(camAim); game.shake *= Math.exp(-dt * 18);
   if (behind) camera.layers.enable(1); else camera.layers.disable(1);
+  if (game.camOverride) { camera.position.copy(game.camOverride.pos); camera.lookAt(game.camOverride.aim); camera.layers.enable(1); }       // for tests
   spaceFrame(dt, now);
   hudT += dt; if (hudT > 0.07 && game.state === 'box') { hudT = 0; hud(); }
   renderer.render(scene, camera);
@@ -998,5 +1171,5 @@ function frame(now) {
 
 wear(S.skin);
 showBest();
-window.FISTS = { ok: true, setStyle, get style() { return style; }, get view() { return view; }, bodyG, punchDur, spaceS, explode, rebuild, gymParts, skySpin, camera, S, game, hands, H, pads, LEVELS, SKINS, throwPunch, start, home, openShop, closeShop, shopAction, wear, need, levelUp, select: (id) => { shopSel = id; wear(id); drawShop(); } };
+window.FISTS = { ok: true, REAL, setStyle, get style() { return style; }, get view() { return view; }, bodyG, punchDur, spaceS, explode, rebuild, gymParts, skySpin, camera, S, game, hands, H, pads, LEVELS, SKINS, throwPunch, start, home, openShop, closeShop, shopAction, wear, need, levelUp, select: (id) => { shopSel = id; wear(id); drawShop(); } };
 requestAnimationFrame((t) => { last = t; frame(t); });

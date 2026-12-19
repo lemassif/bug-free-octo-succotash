@@ -1,5 +1,5 @@
 /* Retro Arcade service worker — caches the whole arcade for offline play. */
-const CACHE = 'arcade-v62';
+const CACHE = 'arcade-v63';
 const ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,8 @@ const ASSETS = [
   './fidget.html',
   './fists.html',
   './fists3d.js',
+  './fists-body.json',
+  './fists-body.bin',
   './dash.html',
   './dash3d.js',
   './chancecraft.html',
