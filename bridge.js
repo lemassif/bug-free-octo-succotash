@@ -13,9 +13,9 @@
    bridges are saved in this browser only (localStorage).
    ================================================================ */
 import * as THREE from './three.module.min.js';
-import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, WATER, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
+import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, WATER, CANYON, makeCanyon, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 5, date: '2026-12-19', note: 'Pinch to zoom, two fingers to slide, a Mirror tool for symmetry, and a Move tool for joints.' };
+export const BUILD = { n: 6, date: '2026-12-19', note: 'My Canyon: build anything over a canyon you design, and keep your bridges in My Bridges.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -28,7 +28,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.bridge.v1';
-const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false, follow: false, mirror: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ stars: {}, designs: {}, sound: true, last: 0, xray: false, follow: false, mirror: false, sandbox: null, album: [] }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+if (!S.sandbox || typeof S.sandbox !== 'object') S.sandbox = { cfg: Object.assign({}, CANYON), design: [] };
+if (!Array.isArray(S.album)) S.album = [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } t.anisotropy = 4; return t; }
@@ -292,7 +294,7 @@ function endPoint(x0, y0, x, y) {
   for (let k = 0; k < 4 && Math.hypot(ex - x0, ey - y0) > m.maxLen + 1e-6; k++) { ex = snap(x0 + dx * (0.9 - k * 0.1)); ey = snap(y0 + dy * (0.9 - k * 0.1)); }
   return [ex, ey];
 }
-function setDesign(d, keepUndo) { game.hl = null; if (!keepUndo) game.undo.push(game.design.slice()); game.design = d; S.designs[LI] = d; save(); drawDesign(d); hud(); }
+function setDesign(d, keepUndo) { game.hl = null; if (!keepUndo) game.undo.push(game.design.slice()); game.design = d; if (LI < 0) S.sandbox.design = d; else S.designs[LI] = d; save(); drawDesign(d); hud(); }
 function addBeam(b) {
   const why = canPlace(L, game.design, b); if (why) { say(why); sfx.no(); return false; }
   const add = [b]; if (game.mirror) { const m = mirrorBeam(b); if (!sameBeam(m, b) && !canPlace(L, game.design.concat([b]), m)) add.push(m); }
@@ -384,7 +386,9 @@ function drawTools() {
     add('bUndo', '<b>↩️</b>Undo', () => { if (game.undo.length) { const d = game.undo.pop(); setDesign(d, true); sfx.erase(); } });
     add('bClear', '<b>🗑️</b>Clear', () => { if (game.design.length) { setDesign([]); sfx.erase(); } });
     add('bHint', '<b>🦫</b>Hint', hint);
-    add('bIdea', '<b>💡</b>Idea', () => { setDesign(L.idea.map(b => b.slice())); say('Here is one bridge that works. Can you make one that costs less?'); sfx.place('steel'); });
+    if (L.sandbox) add('bCanyon', '<b>⚙️</b>Canyon', () => { const el = $('canyon'); el.classList.toggle('hide'); drawCanyon(); });
+    add('bKeep', '<b>📸</b>Keep', keepAsk);
+    if (!L.sandbox) add('bIdea', '<b>💡</b>Idea', () => { setDesign(L.idea.map(b => b.slice())); say('Here is one bridge that works. Can you make one that costs less?'); sfx.place('steel'); });
     add('bTest', '<b>▶</b>TEST', test);
   } else if (game.state === 'test') {
     add('bXray', '<b>🩻</b>X-ray', () => { setXray(!game.xray); if (game.xray) say('Blue beams are pulled, like a rope in a tug of war. Orange beams are pushed, like a spring you squeeze.', 6000); }, game.xray ? 'on' : '');
@@ -397,19 +401,20 @@ function drawTools() {
 
 /* ----------------------------- levels and screens ----------------------------- */
 function startLevel(i) {
-  audio(); LI = i; L = LEVELS[i]; S.last = i; save();
+  audio(); LI = i; L = i < 0 ? makeCanyon(S.sandbox.cfg) : LEVELS[i]; if (i >= 0) S.last = i; save();
   buildLand(); buildVehicle(L.vehicle);
   game.state = 'build'; game.hl = null; game.undo = []; game.tool = 'build'; game.mirror = !!S.mirror; game.moving = null; setView(1, 0, 0); game.mat = L.mats[0]; game.sim = null;
-  game.design = (S.designs[i] || []).filter(b => !canPlace(L, [], b));
+  game.design = ((i < 0 ? S.sandbox.design : S.designs[i]) || []).filter(b => !canPlace(L, [], b));
   drawDesign(game.design); resetVehicle();
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'tools'].forEach(id => $(id).classList.remove('hide')); $('legend').classList.add('hide');
-  $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>Level ' + (i + 1) + ' of ' + LEVELS.length + ' · ' + VEHICLES[L.vehicle].name + '</small>';
+  lvlTitle(); $('canyon').classList.add('hide');
   drawTools(); hud(); fitCamera(); say(L.teach, 6000);
 }
+function lvlTitle() { $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>' + (LI < 0 ? 'Free build · ' + L.cfg.gap + ' m gap' : 'Level ' + (LI + 1) + ' of ' + LEVELS.length) + ' · ' + VEHICLES[L.vehicle].name + '</small>'; }
 function resetVehicle() { const V = VEHICLES[L.vehicle], x = L.ground[0][1] - 5; placeVehicle({ x: x - V.len, y: V.r, spin: 0 }, { x, y: V.r, spin: 0 }); }
 function hud() {
-  const c = cost(game.design); $('money').innerHTML = '🪙 ' + c.toLocaleString() + ' / ' + L.budget.toLocaleString() + '<small>coins spent</small>';
-  $('money').classList.toggle('over', c > L.budget);
+  const c = cost(game.design); $('money').innerHTML = '🪙 ' + c.toLocaleString() + (L.budget ? ' / ' + L.budget.toLocaleString() : '') + '<small>coins spent</small>';
+  $('money').classList.toggle('over', !!L.budget && c > L.budget);
 }
 function test() {
   if (!game.design.length) { say('Build something first! Drag from a red bolt.'); sfx.no(); return; }
@@ -464,7 +469,7 @@ function hint() {
   if (!game.design.length) { say('Start at a red bolt and drag to lay a beam. Road is what the wheels drive on.', 5000); return; }
   const r = runTest(L, game.design), h = hardest(r.sim);
   if (h.first) { game.hl = { i: h.first.i, pull: h.first.force >= 0 }; drawDesign(game.design); say(advice(game.hl.pull), 7000); }
-  else if (r.state === 'won') { const b = h.pull && (!h.push || h.pull.pullMax >= h.push.pushMax) ? h.pull : h.push; if (b) { game.hl = { i: b.i, pull: b === h.pull }; drawDesign(game.design); } say(cost(game.design) > L.budget * 0.8 ? 'It will make it! This beam works the hardest. To save coins, take away beams that only glow green.' : 'It will make it! Tap Test and watch.', 7000); }
+  else if (r.state === 'won') { const b = h.pull && (!h.push || h.pull.pullMax >= h.push.pushMax) ? h.pull : h.push; if (b) { game.hl = { i: b.i, pull: b === h.pull }; drawDesign(game.design); } say(L.budget && cost(game.design) > L.budget * 0.8 ? 'It will make it! This beam works the hardest. To save coins, take away beams that only glow green.' : 'It will make it! Tap Test and watch.', 7000); }
   else if (r.state === 'fell') say('The road has a gap or it droops down. Make the road go all the way across, and hold it up.', 7000);
   else say('The road is too bumpy or too steep. Make it smooth and flat from side to side.', 7000);
   game.hints = (game.hints || 0) + 1;
@@ -473,11 +478,11 @@ function hint() {
 function finish(state) {
   sfx.engine(false);
   const c = cost(game.design), won = state === 'won';
-  const stars = won ? starsFor(c) : 0;
+  const stars = won && !L.sandbox ? starsFor(c) : 0;
   if (won) { sfx.win(); confetti(); }
   $('resT').textContent = won ? (LI === LEVELS.length - 1 ? 'You are a real engineer!' : 'It made it across!') : state === 'fell' ? 'Splash! The bridge broke.' : 'The ' + VEHICLES[L.vehicle].name.toLowerCase() + ' got stuck.';
-  $('resS').textContent = won ? '⭐'.repeat(stars) + '☆'.repeat(3 - stars) : '🔧';
-  $('resF').innerHTML = won ? '💡 ' + L.fact + (stars < 3 ? '<br><br>🪙 ' + (stars < 2 ? 'It cost ' + c.toLocaleString() + ' coins. Under ' + L.budget.toLocaleString() + ' gets 2 stars.' : 'Make it cost ' + Math.floor(L.budget * 0.8).toLocaleString() + ' coins or less for 3 stars!') : '') :
+  $('resS').textContent = won ? (L.sandbox ? '🏆' : '⭐'.repeat(stars) + '☆'.repeat(3 - stars)) : '🔧';
+  $('resF').innerHTML = won ? '💡 ' + L.fact + (!L.sandbox && stars < 3 ? '<br><br>🪙 ' + (stars < 2 ? 'It cost ' + c.toLocaleString() + ' coins. Under ' + L.budget.toLocaleString() + ' gets 2 stars.' : 'Make it cost ' + Math.floor(L.budget * 0.8).toLocaleString() + ' coins or less for 3 stars!') : '') :
     state === 'fell' ? 'Look at the beams that turned red and snapped. Add triangles there, or use a stronger material.' : 'Make the road smooth from one side to the other, with no big bumps or gaps.';
   $('report').innerHTML = game.sim ? reportHTML(game.sim, state) : '';
   const B = $('resB'); B.innerHTML = '';
@@ -487,14 +492,16 @@ function finish(state) {
   if (game.sim && game.sim.broke && game.rec.length > 10) btn('🎬 Slow motion', 'alt', startReplay);
   if (R && R.first >= 0) btn('👀 Show me', 'alt', () => showBeam(R.first, R.firstPull, advice(R.firstPull)));
   else if (R && (R.pull >= 0 || R.push >= 0)) { const ps = game.sim.beams[R.pull], pp = game.sim.beams[R.push], usePull = ps && (!pp || ps.pullMax >= pp.pushMax); btn('👀 Hardest beam', 'alt', () => showBeam(usePull ? R.pull : R.push, usePull, 'This beam worked the hardest. It was ' + (usePull ? 'pulled' : 'pushed') + '.')); }
-  if (won) btn(LI < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu', 'big go', () => { if (LI < LEVELS.length - 1) startLevel(LI + 1); else home(); });
+  if (won) btn('📸 Keep it', 'alt', () => { $('result').classList.add('hide'); keepAsk(); });
+  if (won && L.sandbox) btn('🔧 Build more', 'big go', stopTest);
+  else if (won) btn(LI < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu', 'big go', () => { if (LI < LEVELS.length - 1) startLevel(LI + 1); else home(); });
   else btn('🔧 Fix it', 'big go', stopTest);
   $('result').classList.remove('hide');
 }
 function starsFor(c) { return c <= L.budget * 0.8 ? 3 : c <= L.budget ? 2 : 1; }
 // the stars are saved the moment the vehicle crosses, even if the player leaves before the card shows
-function recordWin() { const st = starsFor(cost(game.design)); if (st > (S.stars[LI] || 0)) { S.stars[LI] = st; save(); } }
-function home() { lightsFor(false); clearStubs(); $('slowmo').classList.add('hide'); game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
+function recordWin() { if (LI < 0) return; const st = starsFor(cost(game.design)); if (st > (S.stars[LI] || 0)) { S.stars[LI] = st; save(); } }
+function home() { lightsFor(false); clearStubs(); $('slowmo').classList.add('hide'); game.state = 'title'; sfx.engine(false); ['hud', 'tools', 'legend', 'say', 'result', 'canyon', 'keep', 'album'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide'); drawLevels(); }
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   const box = $('levels'); box.innerHTML = '';
@@ -508,7 +515,86 @@ function drawLevels() {
   let next = 0; while (next < LEVELS.length - 1 && S.stars[next]) next++;
   $('bPlay').textContent = S.stars[0] ? '🔧 BUILD Level ' + (next + 1) : '🔧 BUILD';
   $('bPlay').onclick = () => startLevel(next);
+  $('bSand').onclick = () => startLevel(-1);
+  $('bAlbum').innerHTML = '📸 My Bridges' + (S.album.length ? ' (' + S.album.length + ')' : '');
+  $('bAlbum').onclick = showAlbum;
 }
+
+/* ----------------------------- My Canyon: change the canyon while you build ----------------------------- */
+function drawCanyon() {
+  const c = S.sandbox.cfg, el = $('canyon');
+  const tog = (k, icon, name) => '<button class="cb' + (c[k] ? ' on' : '') + '" data-k="' + k + '">' + icon + ' ' + name + '</button>';
+  el.innerHTML = '<div class="ch">⚙️ My Canyon</div>' +
+    '<div class="crow"><button class="cb sq" data-gap="-1">−</button><b id="gapV">' + c.gap + ' m gap</b><button class="cb sq" data-gap="1">+</button></div>' +
+    '<div class="crow">' + tog('pier', '🪨', 'Pier') + tog('towers', '🗼', 'Towers') + tog('low', '⬇️', 'Low bolts') + '</div>' +
+    '<div class="crow">' + Object.keys(VEHICLES).map(k => '<button class="cb' + (c.vehicle === k ? ' on' : '') + '" data-v="' + k + '">' + VEHICLES[k].name + '</button>').join('') + '</div>';
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation(); audio();
+    if (b.dataset.gap) c.gap = Math.max(4, Math.min(20, c.gap + +b.dataset.gap));
+    if (b.dataset.k) c[b.dataset.k] = !c[b.dataset.k];
+    if (b.dataset.v) c.vehicle = b.dataset.v;
+    save(); remakeCanyon(); drawCanyon(); sfx.place('wood');
+  }));
+}
+function remakeCanyon() {
+  L = makeCanyon(S.sandbox.cfg); buildLand(); buildVehicle(L.vehicle); drawDesign(game.design); resetVehicle(); lvlTitle(); hud(); fitCamera(); setView(VIEW.zoom, VIEW.px, VIEW.py);
+}
+
+/* ----------------------------- My Bridges: keep a bridge with a little picture of it ----------------------------- */
+const NAME_WORDS = ['Mighty', 'Super', 'Tough', 'Happy', 'Speedy', 'Giant', 'Brave', 'Sunny', 'Clever', 'Strong', 'Zippy', 'Grand'];
+function bridgeName() {
+  const n = {}; game.design.forEach(b => { if (b[4] !== 'road') n[b[4]] = (n[b[4]] || 0) + beamLen(b); });
+  const m = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+  return NAME_WORDS[Math.floor(Math.random() * NAME_WORDS.length)] + ' ' + (m ? MATERIALS[m].name + ' ' : '') + 'Bridge';
+}
+function thumbnail() {
+  try {
+    renderer.render(scene, camera);
+    const c = document.createElement('canvas'), w = 192, h = 120; c.width = w; c.height = h; const g = c.getContext('2d');
+    const sw = canvas.width, sh = canvas.height, r = Math.min(sw / w, sh / h), cw = w * r * 0.8, ch = h * r * 0.8;
+    g.drawImage(canvas, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch (e) { return ''; }
+}
+let keepPic = '';
+function keepAsk() {
+  if (!game.design.length) { say('Build a bridge first, then keep it.'); sfx.no(); return; }
+  if (S.album.length >= 40) { say('My Bridges is full. Take one out to make room.', 5000); return; }
+  if (game.state === 'build') snapCamera();
+  keepPic = thumbnail();
+  $('keepPic').src = keepPic || ''; $('keepPic').classList.toggle('hide', !keepPic);
+  $('keepName').value = bridgeName(); $('keep').classList.remove('hide');
+}
+function keepIt() {
+  const name = ($('keepName').value || '').trim().slice(0, 40) || bridgeName();
+  S.album.unshift({ name, lv: LI, cfg: LI < 0 ? Object.assign({}, S.sandbox.cfg) : undefined, design: game.design.map(b => b.slice()), cost: cost(game.design), when: Date.now(), thumb: keepPic });
+  save(); $('keep').classList.add('hide'); sfx.win(); toast('📸 Kept!'); say('"' + name + '" is in My Bridges now.');
+}
+$('keepGo').addEventListener('click', keepIt);
+$('keepNo').addEventListener('click', () => $('keep').classList.add('hide'));
+$('keepName').addEventListener('keydown', (e) => { if (e.key === 'Enter') keepIt(); });
+function showAlbum() {
+  const box = $('albumList'); box.innerHTML = '';
+  if (!S.album.length) box.innerHTML = '<div class="fact">No bridges yet. Build one, then tap 📸 Keep.</div>';
+  S.album.forEach((it, k) => {
+    const lvName = it.lv < 0 ? '🏜️ My Canyon' : (LEVELS[it.lv] ? LEVELS[it.lv].icon + ' ' + LEVELS[it.lv].name : '');
+    const d = document.createElement('div'); d.className = 'ab';
+    d.innerHTML = (it.thumb ? '<img src="' + it.thumb + '" alt="">' : '<div class="noimg">🌉</div>') + '<b></b><small>' + lvName + ' · 🪙 ' + (it.cost || 0).toLocaleString() + '</small><button class="del" aria-label="Take out">🗑️</button>';
+    d.querySelector('b').textContent = it.name;
+    d.addEventListener('click', () => openKept(it));
+    const del = d.querySelector('.del');
+    del.addEventListener('click', (e) => { e.stopPropagation(); if (del.dataset.sure) { S.album.splice(k, 1); save(); showAlbum(); } else { del.dataset.sure = 1; del.textContent = 'Take out?'; del.classList.add('sure'); } });
+    box.appendChild(d);
+  });
+  $('album').classList.remove('hide');
+}
+function openKept(it) {
+  $('album').classList.add('hide');
+  if (it.lv < 0) { S.sandbox.cfg = Object.assign({}, CANYON, it.cfg || {}); startLevel(-1); }
+  else if (LEVELS[it.lv]) startLevel(it.lv); else return;
+  setDesign(it.design.filter(b => !canPlace(L, [], b)).map(b => b.slice())); say('Here is "' + it.name + '". Tap Test to drive across!', 4000);
+}
+$('albumBack').addEventListener('click', () => $('album').classList.add('hide'));
 let sayT = null;
 function say(t, ms) { const el = $('say'); $('sayT').textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3200); }
 let toastT = null;
@@ -640,7 +726,7 @@ function frame(now) {
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 L = LEVELS[Math.min(S.last || 0, LEVELS.length - 1)]; LI = S.last || 0;
 buildLand(); buildVehicle(L.vehicle); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
-window.BRIDGE = { ok: true, BUILD, game, S, VIEW, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
+window.BRIDGE = { ok: true, BUILD, game, S, VIEW, showAlbum, keepIt, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
   _cam() { return { x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2) }; },
   _project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };
 requestAnimationFrame((t) => { last = t; frame(t); });

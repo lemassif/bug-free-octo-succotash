@@ -149,6 +149,43 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok((await page.$$('#levels .lv.locked')).length === 0, 'all levels open after winning them');
   await page.screenshot({ path: path.join(OUT, '08-title-done.png') });
 
+  // My Canyon: change the canyon, build, test, and keep it in My Bridges
+  await page.click('#bSand'); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.BRIDGE.level.sandbox) && !(await page.$('#bIdea')) && !!(await page.$('#bCanyon')), 'My Canyon opens with a Canyon button and no idea bridge');
+  await page.click('#bCanyon'); await page.click('#canyon [data-gap="1"]'); await page.click('#canyon [data-gap="1"]'); await page.click('#canyon [data-k="pier"]'); await page.click('#canyon [data-v="bus"]'); await page.waitForTimeout(300);
+  const cy = await page.evaluate(() => ({ cfg: window.BRIDGE.S.sandbox.cfg, anchors: window.BRIDGE.level.anchors.length, v: window.BRIDGE.level.vehicle, name: document.getElementById('lvlName').textContent }));
+  ok(cy.cfg.gap === 12 && cy.cfg.pier && cy.anchors === 3 && cy.v === 'bus' && /12 m gap/.test(cy.name), 'the canyon changes: wider, a pier, a bus ' + JSON.stringify(cy));
+  await page.screenshot({ path: path.join(OUT, '10-canyon.png') });
+  await page.click('#bCanyon');
+  await page.evaluate(() => { const d = [], g = 12, n = 6, w = g / n; for (let i = 0; i < n; i++) { const a = i * w, b = a + w, c = a + w / 2; d.push([a, 0, b, 0, 'road'], [a, 0, c, 1.5, 'steel'], [c, 1.5, b, 0, 'steel']); if (i < n - 1) d.push([c, 1.5, c + w, 1.5, 'steel']); } d.push([6, 0, 6, -2.5, 'steel'], [4, 0, 6, -2.5, 'steel'], [8, 0, 6, -2.5, 'steel']); window.BRIDGE.setDesign(d); });
+  await page.click('#bTest');
+  ok((await waitState(page, ['won', 'fell', 'stuck'], 40000)) === 'won', 'the bus crosses my canyon');
+  await page.waitForSelector('#result:not(.hide)', { timeout: 5000 });
+  ok(/🏆/.test(await page.textContent('#resS')), 'a trophy, not stars, in My Canyon');
+  await page.click('#resB >> text=Keep it'); await page.waitForSelector('#keep:not(.hide)');
+  const nm = await page.inputValue('#keepName'); ok(/Bridge$/.test(nm), 'a bridge name is ready: ' + nm);
+  await page.fill('#keepName', 'Chance Bridge'); await page.screenshot({ path: path.join(OUT, '11-keep.png') });
+  await page.click('#keepGo'); await page.waitForTimeout(200);
+  const al = await page.evaluate(() => window.BRIDGE.S.album.map(a => ({ name: a.name, lv: a.lv, n: a.design.length, pic: (a.thumb || '').slice(0, 15), len: (a.thumb || '').length })));
+  ok(al.length === 1 && al[0].name === 'Chance Bridge' && al[0].lv === -1 && al[0].pic === 'data:image/jpeg' && al[0].len < 40000, 'kept in My Bridges with a little picture ' + JSON.stringify(al));
+  // keep a level bridge too, then reload: the album and the canyon are still there
+  await page.evaluate(() => { window.BRIDGE.startLevel(3); window.BRIDGE.setDesign(window.BRIDGE.LEVELS[3].idea.map(b => b.slice())); });
+  await page.click('#bKeep'); await page.waitForSelector('#keep:not(.hide)'); await page.click('#keepGo');
+  await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);
+  ok(/My Bridges \(2\)/.test(await page.textContent('#bAlbum')), 'the title shows My Bridges (2)');
+  await page.click('#bAlbum'); await page.waitForTimeout(300);
+  ok((await page.$$('#albumList .ab')).length === 2, 'two bridges in the album');
+  await page.screenshot({ path: path.join(OUT, '12-album.png') });
+  await page.click('#albumList .ab:nth-child(2)'); await page.waitForTimeout(400);
+  const op = await page.evaluate(() => ({ sand: !!window.BRIDGE.level.sandbox, gap: window.BRIDGE.level.cfg && window.BRIDGE.level.cfg.gap, n: window.BRIDGE.game.design.length }));
+  ok(op.sand && op.gap === 12 && op.n === 26, 'opening a kept bridge brings back its canyon and beams ' + JSON.stringify(op));
+  ok(await page.evaluate(() => (window.BRIDGE.S.stars[3] || 0) === 3 && Object.keys(window.BRIDGE.S.stars).length === 10), 'stars are untouched');
+  await page.evaluate(() => window.BRIDGE.home()); await page.click('#bAlbum'); await page.click('#albumList .ab:nth-child(1) .del');
+  ok((await page.$$('#albumList .ab')).length === 2, 'one tap on 🗑️ only asks (nothing is lost by accident)');
+  await page.click('#albumList .ab:nth-child(1) .del');
+  ok((await page.$$('#albumList .ab')).length === 1, 'a second tap takes it out');
+  await page.click('#albumBack');
+
   // tall screen (iPad portrait)
   await page.setViewportSize({ width: 820, height: 1180 }); await page.evaluate(() => window.BRIDGE.startLevel(8)); await page.click('#bIdea'); await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(OUT, '09-tall-L9.png') });

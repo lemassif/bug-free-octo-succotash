@@ -87,6 +87,31 @@ export const LEVELS = [
     idea: [...deck(0, 16, 8), ...warren(0, 16, 8, 2, 'steel'), [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel'], [0, -2, 2, 0, 'steel'], [16, -2, 14, 0, 'steel']] }
 ];
 
+/* My Canyon: a free-build level made from a few choices. The gap is 4 to 20 m,
+   and you can add a rock pier in the middle, tall towers, and low bolts on the
+   cliffs. There is no budget and no stars: it is for trying ideas. */
+export const CANYON = { gap: 10, pier: false, towers: false, low: false, vehicle: 'truck' };
+const CANYON_FACTS = [
+  'Steel grows a tiny bit longer when it gets hot. Long bridges have gaps called expansion joints so they can grow and shrink.',
+  'A truss is a frame made of triangles. Lots of railroad bridges are trusses.',
+  'Engineers often test a small model of a big bridge in a wind tunnel before they build the real one.',
+  'Concrete is very strong when you squeeze it, but weak when you pull it. That is why engineers put steel bars inside it.',
+  'Beavers are builders too. They build dams from sticks and mud to make a pond.'
+];
+export function makeCanyon(cfg) {
+  const c = Object.assign({}, CANYON, cfg || {}), g = Math.max(4, Math.min(20, Math.round(c.gap)));
+  c.gap = g; if (!VEHICLES[c.vehicle]) c.vehicle = 'truck';
+  const anchors = [[0, 0], [g, 0]];
+  if (c.low) anchors.push([0, -2], [g, -2]);
+  if (c.pier) anchors.push([g / 2, -2.5]);
+  const lv = { name: 'My Canyon', icon: '🏜️', sandbox: true, cfg: c, vehicle: c.vehicle, ground: [[-30, 0], [g, g + 30]], anchors, piers: c.pier ? [[g / 2, -2.5]] : [],
+    mats: ['road', 'wood', 'steel', 'cable'], budget: 0, idea: [],
+    teach: 'Your own canyon! Tap Canyon to change the gap, add a pier or towers, and pick a vehicle.',
+    fact: CANYON_FACTS[(g + (c.pier ? 1 : 0) + (c.towers ? 2 : 0)) % CANYON_FACTS.length] };
+  if (c.towers) lv.towers = [[-0.5, 6], [g + 0.5, 6]];
+  return lv;
+}
+
 export const snap = (v) => Math.round(v / GRID) * GRID;
 export const beamLen = (b) => Math.hypot(b[2] - b[0], b[3] - b[1]);
 export function anchorList(lv) { return lv.anchors.concat(lv.towers || []); }

@@ -23,8 +23,8 @@ Play it: `bridge.html` (in the arcade) or the single-file build
 | `tools/build-bridge.js` | makes the playable single-file build |
 | `dist/little-engineer.html` | the latest build (one file, three.js and the engine inside) |
 | `dist/little-engineer-build-NN.html` | every build, kept |
-| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash |
-| `tests/bridge/play.js` | plays it in a real browser: dragging beams, every level's idea bridge, a breaking bridge, eraser and undo, saves, a tall screen, and the build from disk |
+| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash; four kinds of My Canyon can be crossed |
+| `tests/bridge/play.js` | plays it in a real browser: dragging beams, every level's idea bridge, X-ray, follow camera, a breaking bridge with slow motion, Rivet's hints, eraser, Move, Mirror, pinch zoom, My Canyon, My Bridges, saves, a tall screen, and the build from disk |
 
 ## Build and test
 
@@ -71,6 +71,11 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   being dragged, so it never builds by accident.
 - **Mirror**: beams are reflected about the middle of the river
   (`mirrorX()`), which is a half-meter grid line on every level.
+- **My Canyon**: `makeCanyon(cfg)` in the engine turns `{ gap, pier, towers,
+  low, vehicle }` into a level (LI is -1 in the game). The tests prove four
+  canyons can be crossed.
+- **My Bridges**: each kept bridge is `{ name, lv, cfg, design, cost, when,
+  thumb }`; the picture is a 192x120 JPEG taken from the 3D view. Up to 40.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -96,7 +101,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - Original work only. No copying another game's levels, art or names.
 - No stars or planets: keep the focus on engineering.
 - Saves are never lost: the key is `arcade.bridge.v1`
-  (`{ stars, designs, sound, last, xray, follow, mirror }`). Add fields; never rename or reset.
+  (`{ stars, designs, sound, last, xray, follow, mirror, sandbox, album }`). Add fields; never rename or reset.
 - Every level must stay solvable: `tests/bridge/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -110,3 +115,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 3 | 2026-12-19 | Rivet the beaver, an engineer helper (an original character in a yellow hard hat), now speaks every tip. The 🦫 Hint button runs a quiet test and points a glowing marker at the beam that snaps first (or works hardest), with true advice. Every test ends with an engineer's report: the hardest pulled beam, the hardest pushed beam, the bridge's weight compared to the vehicle, the cost, and the safety factor explained simply. 👀 Show me goes back to building with that beam marked. |
 | 4 | 2026-12-19 | Broken beams really fall: a beam that snaps splits into two halves that stay pinned to their joints, so they swing and dangle, and they fall when their joint falls. Anything that drops in the river splashes, with rings on the water and a plop. The world keeps moving for 5 seconds after the end. 🎬 Slow motion replays the moment the first beam snapped, at 3/10 speed, with the camera close to the break. 🎥 Follow rides the camera along with the vehicle (saved as `follow`). |
 | 5 | 2026-12-19 | iPad touch polish and two new tools. Pinch with two fingers to zoom, slide two fingers to look around (the mouse wheel zooms on a computer), and 🔍 shows the whole bridge again. 🦋 Mirror builds and erases on both sides at once and teaches symmetry (saved as `mirror`). ✋ Move drags a joint, and all its beams follow (with the Mirror on, its twin moves too); red bolts stay put. |
+| 6 | 2026-12-19 | 🏜️ My Canyon, a free-build sandbox: ⚙️ Canyon changes the gap (4 to 20 m), adds a rock pier, tall towers or low bolts, and picks the vehicle. No budget, a 🏆 for crossing, and a true engineering fact. 📸 My Bridges: Keep any bridge (from a level or your canyon) with a name and a little picture; open it later from the album, or take it out with two taps. Saved as `sandbox` and `album`. |
