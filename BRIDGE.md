@@ -1,0 +1,92 @@
+# Little Engineer: Bridges
+
+An engineering game for the family arcade (made for Chance, age 7, and
+anyone who likes to build things). A river canyon needs a bridge. Pick a
+material, drag from a red bolt to lay a beam, and build a bridge. Then tap
+TEST and a real vehicle drives across. Every beam glows green (easy),
+yellow (working hard) or red (about to snap). If a beam is pushed or pulled
+past its strength it snaps, and the bridge may fall in the river. Fix it
+and try again. Build it for less money to earn more stars.
+
+No stars in the sky, no planets: this one is all engineering.
+
+Play it: `bridge.html` (in the arcade) or the single-file build
+`dist/little-engineer.html`, which runs from a download with no internet.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `bridge.html` | the page: title screen, level grid, HUD, teach bubble, stress legend, result card |
+| `bridge.js` | the game: the 3D canyon, beams, vehicles, building by touch, the test run, sound |
+| `bridge-engine.js` | the physics and the levels, with no graphics (runs in Node too). Must not import anything. |
+| `tools/build-bridge.js` | makes the playable single-file build |
+| `dist/little-engineer.html` | the latest build (one file, three.js and the engine inside) |
+| `dist/little-engineer-build-NN.html` | every build, kept |
+| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails |
+| `tests/bridge/play.js` | plays it in a real browser: dragging beams, every level's idea bridge, a breaking bridge, eraser and undo, saves, a tall screen, and the build from disk |
+
+## Build and test
+
+```
+python3 -m http.server 8770          # from the repo root, leave running
+node tests/bridge/engine.mjs         # must say: all checks passed
+node tools/build-bridge.js           # bump BUILD.n in bridge.js first for a new build
+node tests/bridge/play.js [shotDir]  # must say: all checks passed (screenshots go to shotDir)
+```
+
+When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`.
+
+## How it works (short)
+
+- **Physics** (`bridge-engine.js`): joints are particles (Verlet), and every
+  beam is a distance constraint solved with XPBD (STEP 1/240 s, 24
+  iterations). The force in a beam comes from its constraint multiplier;
+  stress is that force over the material's tension or compression limit.
+  Above 1 the beam snaps. Cables have no compression strength, so they go
+  slack instead of pushing.
+- **The vehicle** is 2 wheels joined by a stiff axle. Wheels roll on road
+  beams only (and the land), and push the two joints of the beam they sit
+  on in proportion to where they are on it. A motor drives them toward the
+  vehicle's speed.
+- **Materials**: road (the deck, the only thing wheels touch), wood (cheap,
+  weak, up to 3.5 m), steel (strong, stiff, up to 4 m), cable (pull only,
+  up to 11 m). The cost is coins per meter.
+- **Design format**: a list of beams `[x1, y1, x2, y2, material]` on a 0.5 m
+  grid. Joints at the same point are shared. The level's bolts (anchors,
+  piers and tower tops) never move.
+- **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
+  budget or less is 3.
+
+## Levels
+
+| # | Name | Vehicle | Teaches |
+|---|---|---|---|
+| 1 | First Bridge | Little car | a road from bolt to bolt |
+| 2 | Triangles | Little car | a truss under the road |
+| 3 | The Pier | Little car | a rock pillar in the river |
+| 4 | Steel | Truck | steel is stronger and reaches farther |
+| 5 | Hang It | Truck | cables from towers |
+| 6 | The Arch | Truck | an arch below the road |
+| 7 | The School Bus | School bus | a pier and lots of triangles |
+| 8 | Island Hop | Truck | two gaps, two bridges |
+| 9 | Long and High | Truck | long span with cables and steel |
+| 10 | Cement Mixer | Cement mixer | everything together |
+
+## Rules for changes
+
+- Kid-safe and true. Every fact is real. Nothing scary: a bridge that
+  fails makes a splash, never a crash with people in it.
+- Original work only. No copying another game's levels, art or names.
+- No stars or planets: keep the focus on engineering.
+- Saves are never lost: the key is `arcade.bridge.v1`
+  (`{ stars, designs, sound, last }`). Add fields; never rename or reset.
+- Every level must stay solvable: `tests/bridge/engine.mjs` must pass.
+- It must run smoothly on an iPad.
+- No em dashes in anything a child reads or hears.
+
+## Build log
+
+| Build | Date | What changed |
+|---|---|---|
+| 1 | 2026-12-19 | The first build: 10 bridge levels from a single plank to a cement mixer. Real truss physics, stress colors, snapping beams, 4 vehicles, an idea bridge for every level, stars for building under budget, saves, sound. |

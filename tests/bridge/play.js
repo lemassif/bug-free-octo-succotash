@@ -1,0 +1,93 @@
+// Little Engineer: a browser test of the real game. Run with the repo served on :8770
+//   python3 -m http.server 8770   then   node tests/bridge/play.js [outDir]
+// Checks: the title and levels, dragging a beam, the idea bridge wins, an empty
+// bridge falls, saves survive a reload, the tall (iPad portrait) screen, and the
+// single-file build opened straight from disk.
+const path = require('path');
+let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node-tools/node_modules/playwright')); }
+const OUT = process.argv[2] || path.join(__dirname, 'shots');
+require('fs').mkdirSync(OUT, { recursive: true });
+const URL = 'http://localhost:8770/bridge.html';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+
+async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await page.evaluate(() => window.BRIDGE.game.sim && window.BRIDGE.game.sim.state); if (want.includes(s)) return s; await page.waitForTimeout(250); } return page.evaluate(() => window.BRIDGE.game.sim && window.BRIDGE.game.sim.state); }
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
+  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(URL); await page.evaluate(() => localStorage.removeItem('arcade.bridge.v1')); await page.reload();
+  await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok, null, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(OUT, '01-title.png') });
+  ok(await page.isVisible('#title'), 'title screen shows');
+  ok((await page.$$('#levels .lv')).length === 10, '10 level buttons');
+  ok((await page.$$('#levels .lv.locked')).length === 9, 'only level 1 is open at the start');
+  ok(/Build 1/.test(await page.textContent('#build')), 'build stamp shows');
+
+  // level 1: drag a road from the left bolt to the right bolt
+  await page.click('#bPlay'); await page.waitForTimeout(600);
+  ok(await page.isVisible('#tools'), 'tool bar shows');
+  const scr = (x, y) => page.evaluate(([x, y]) => { const B = window.BRIDGE; const v = B._project(x, y); return v; }, [x, y]);
+  const a = await scr(0, 0), b = await scr(3, 0);
+  await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, a.y, { steps: 5 });
+  await page.screenshot({ path: path.join(OUT, '02-drag.png') });
+  await page.mouse.move(b.x, b.y, { steps: 5 }); await page.mouse.up();
+  let d = await page.evaluate(() => window.BRIDGE.game.design);
+  ok(d.length === 1 && d[0][4] === 'road' && d[0][0] === 0 && d[0][2] === 3, 'a road beam was laid by dragging: ' + JSON.stringify(d));
+  ok(/100|300/.test(await page.textContent('#money')), 'money shows the cost');
+  await page.click('#bTest');
+  const s1 = await waitState(page, ['won', 'fell', 'stuck'], 25000);
+  ok(s1 === 'won', 'level 1 car crosses (' + s1 + ')');
+  await page.waitForSelector('#result:not(.hide)', { timeout: 5000 });
+  await page.screenshot({ path: path.join(OUT, '03-won.png') });
+  ok(/⭐/.test(await page.textContent('#resS')), 'stars on the win card');
+
+  // every level: the idea bridge wins in the real game too (shown at the end of each)
+  for (let i = 1; i < 10; i++) {
+    await page.evaluate((i) => { window.BRIDGE.startLevel(i); }, i); await page.waitForTimeout(300);
+    await page.click('#bIdea'); await page.waitForTimeout(300);
+    if (i === 4 || i === 9) await page.screenshot({ path: path.join(OUT, `04-build-L${i + 1}.png`) });
+    await page.click('#bTest'); await page.waitForTimeout(i === 9 ? 2500 : 0);
+    if (i === 9) await page.screenshot({ path: path.join(OUT, '05-testing-L10.png') });
+    const s = await waitState(page, ['won', 'fell', 'stuck'], 40000);
+    ok(s === 'won', `level ${i + 1} idea bridge wins in the game (${s})`);
+  }
+  // a weak bridge on level 2 (just road) breaks and falls
+  await page.evaluate(() => { const B = window.BRIDGE; B.startLevel(1); B.setDesign([[0, 0, 3, 0, 'road'], [3, 0, 6, 0, 'road']]); });
+  await page.click('#bTest');
+  await page.waitForTimeout(3500); await page.screenshot({ path: path.join(OUT, '06-breaking.png') });
+  const s2 = await waitState(page, ['won', 'fell', 'stuck'], 25000);
+  ok(s2 === 'fell', 'road with no triangles falls (' + s2 + ')');
+  await page.waitForSelector('#result:not(.hide)', { timeout: 5000 });
+  await page.screenshot({ path: path.join(OUT, '07-splash.png') });
+  await page.click('#resB .btn.go'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.BRIDGE.game.state === 'build' && window.BRIDGE.game.design.length === 2), 'Fix it goes back to building with the design kept');
+  // eraser and undo
+  await page.click('#bErase'); const m = await scr(1.5, 0); await page.mouse.click(m.x, m.y); await page.waitForTimeout(100);
+  ok(await page.evaluate(() => window.BRIDGE.game.design.length === 1), 'eraser removes a tapped beam');
+  await page.click('#bUndo'); ok(await page.evaluate(() => window.BRIDGE.game.design.length === 2), 'undo brings it back');
+
+  // saves survive a reload
+  await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);
+  const saved = await page.evaluate(() => ({ stars: window.BRIDGE.S.stars, d1: (window.BRIDGE.S.designs[1] || []).length }));
+  ok(Object.keys(saved.stars).length === 10 && saved.d1 === 2, 'stars and designs survive a reload ' + JSON.stringify(saved));
+  ok((await page.$$('#levels .lv.locked')).length === 0, 'all levels open after winning them');
+  await page.screenshot({ path: path.join(OUT, '08-title-done.png') });
+
+  // tall screen (iPad portrait)
+  await page.setViewportSize({ width: 820, height: 1180 }); await page.evaluate(() => window.BRIDGE.startLevel(8)); await page.click('#bIdea'); await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(OUT, '09-tall-L9.png') });
+  const toolsBox = await page.$eval('#tools', e => { const r = e.getBoundingClientRect(); return { w: r.width, right: r.right }; });
+  ok(toolsBox.right <= 820 + 1, 'tool bar fits a tall screen');
+  ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
+
+  // the single-file build from disk
+  const file = 'file://' + path.resolve(__dirname, '../../dist/little-engineer.html');
+  const p2 = await browser.newPage({ viewport: { width: 1000, height: 700 } }); const e2 = []; p2.on('pageerror', e => e2.push(e.message));
+  try { await p2.goto(file); await p2.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok, null, { timeout: 15000 }); await p2.click('#bPlay'); await p2.waitForTimeout(300); await p2.click('#bIdea'); await p2.click('#bTest'); const s3 = await waitState(p2, ['won', 'fell', 'stuck'], 25000); ok(s3 === 'won', 'the single-file build plays from disk (' + s3 + ')'); } catch (e) { ok(false, 'single-file build: ' + e.message); }
+  ok(e2.length === 0, 'no errors in the single-file build ' + e2.join(' | '));
+
+  await browser.close();
+  console.log(fails ? fails + ' FAILED' : 'all checks passed'); process.exit(fails ? 1 : 0);
+})();

@@ -1,0 +1,200 @@
+/* ================================================================
+   LITTLE ENGINEER: BRIDGES. The engine (no graphics, runs anywhere).
+
+   A bridge is a set of straight beams pinned together at joints, some
+   joints bolted to the ground (anchors). When you test it, gravity pulls
+   on every beam, a vehicle drives across the road beams, and each beam
+   feels a push (compression) or a pull (tension). Too much and it snaps.
+   Beams can't bend, only stretch or squash a tiny bit, just like the
+   members of a real truss, so a bridge must be made of triangles to be
+   stiff (a square of pinned beams folds flat; a triangle can't).
+
+   Physics: Verlet particles with XPBD distance constraints (each beam's
+   force comes straight out of the solver), wheels that roll on road
+   beams and push down on their joints, all in fixed steps of 1/240 s.
+
+   Units: meters, seconds. Forces are in "bridge units" (a car weighs 30).
+   ================================================================ */
+
+export const GRID = 0.5;                      // joints snap to a half-meter grid
+export const G = 9.8, STEP = 1 / 240, ITER = 24;
+
+/* Materials. cost: coins per meter. maxLen: longest beam you can place.
+   compliance: how much it stretches per unit of force (smaller is stiffer).
+   tension / compression: the force at which it snaps. A cable can only pull. */
+export const MATERIALS = {
+  road:  { name: 'Road',  icon: '🛣️', cost: 100, density: 1.0,  maxLen: 3.0, compliance: 2e-5, tension: 420, compression: 380, road: true },
+  wood:  { name: 'Wood',  icon: '🪵', cost: 50,  density: 0.5,  maxLen: 3.5, compliance: 3e-5, tension: 300, compression: 260 },
+  steel: { name: 'Steel', icon: '🔩', cost: 120, density: 0.8,  maxLen: 4.0, compliance: 6e-6, tension: 900, compression: 800 },
+  cable: { name: 'Cable', icon: '🪢', cost: 40,  density: 0.15, maxLen: 11.0, compliance: 1e-5, tension: 800, compression: 0, cable: true }
+};
+
+export const VEHICLES = {
+  car:    { name: 'Little car',    mass: 3,  len: 1.8, r: 0.38, speed: 3.2, color: 0xe8402a },
+  truck:  { name: 'Truck',         mass: 6,  len: 2.4, r: 0.44, speed: 3.0, color: 0x2a7ae8 },
+  bus:    { name: 'School bus',    mass: 9,  len: 3.2, r: 0.46, speed: 2.8, color: 0xffc21a },
+  mixer:  { name: 'Cement mixer',  mass: 13, len: 3.0, r: 0.5,  speed: 2.6, color: 0xf08a1a }
+};
+
+/* Levels. ground: flat land spans [x0, x1] at height 0 (cliff tops); the river is below.
+   anchors: bolts you can build from. piers: rock pillars [x, topY] rising from the river.
+   towers: [x, topY] posts on the cliffs (anchors on top). mats: materials allowed.
+   budget: coins for 2 stars (3 stars for 80% or less). idea: a design that works (the 💡 button). */
+const deck = (x0, x1, n, m) => { const out = []; const d = (x1 - x0) / n; for (let i = 0; i < n; i++) out.push([x0 + i * d, 0, x0 + (i + 1) * d, 0, m || 'road']); return out; };
+// a Warren truss on top of a deck from x0 to x1 in n panels, height h
+const warren = (x0, x1, n, h, m) => { const out = [], d = (x1 - x0) / n; for (let i = 0; i < n; i++) { const a = x0 + i * d, b = a + d, c = a + d / 2; out.push([a, 0, c, h, m], [c, h, b, 0, m]); if (i < n - 1) out.push([c, h, c + d, h, m]); } return out; };
+export const LEVELS = [
+  { name: 'First Bridge', icon: '🌉', vehicle: 'car', ground: [[-30, 0], [3, 33]], anchors: [[0, 0], [3, 0]], mats: ['road'], budget: 400,
+    teach: 'Drag from one bolt to the other to lay a road. Then tap Test!',
+    fact: 'The flat part of a bridge that cars drive on is called the deck.',
+    idea: [[0, 0, 3, 0, 'road']] },
+  { name: 'Triangles', icon: '🔺', vehicle: 'car', ground: [[-30, 0], [6, 36]], anchors: [[0, 0], [6, 0]], mats: ['road', 'wood'], budget: 1700,
+    teach: 'A road this long sags in the middle. Hold it up with wood triangles!',
+    fact: 'Triangles are the strongest shape for building. You cannot squash a triangle out of shape without breaking a side.',
+    idea: [...deck(0, 6, 3), ...warren(0, 6, 3, 1.5, 'wood')] },
+  { name: 'The Pier', icon: '🪨', vehicle: 'car', ground: [[-30, 0], [10, 40]], anchors: [[0, 0], [10, 0], [5, -2]], piers: [[5, -2]], mats: ['road', 'wood'], budget: 2700,
+    teach: 'A rock pillar stands in the river. Build down to its bolt to hold your bridge up.',
+    fact: 'A pier is a post that holds a bridge up from below. Many long bridges stand on lots of piers.',
+    idea: [...deck(0, 10, 4), [0, 0, 2.5, -1.5, 'wood'], [2.5, -1.5, 5, -2, 'wood'], [5, -2, 7.5, -1.5, 'wood'], [7.5, -1.5, 10, 0, 'wood'], [2.5, 0, 2.5, -1.5, 'wood'], [7.5, 0, 7.5, -1.5, 'wood'], [5, 0, 5, -2, 'wood'], [2.5, -1.5, 5, 0, 'wood'], [5, 0, 7.5, -1.5, 'wood']] },
+  { name: 'Steel', icon: '🔩', vehicle: 'truck', ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0], [0, -1.5], [12, -1.5]], mats: ['road', 'wood', 'steel'], budget: 5900,
+    teach: 'A heavy truck! Steel is stronger than wood, and its beams can be longer.',
+    fact: 'Steel is much stronger than wood, so steel bridges can reach farther between supports.',
+    idea: [...deck(0, 12, 4), ...warren(0, 12, 4, 2, 'steel')] },
+  { name: 'Hang It', icon: '🪢', vehicle: 'truck', ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0]], towers: [[-0.5, 5], [12.5, 5]], mats: ['road', 'cable'], budget: 3600,
+    teach: 'Tall towers! Hang your road from them with cables.',
+    fact: 'Cables can pull but they cannot push. Bridges that hang their road from cables can stretch very far.',
+    idea: [...deck(0, 12, 6), [-0.5, 5, 2, 0, 'cable'], [-0.5, 5, 4, 0, 'cable'], [-0.5, 5, 6, 0, 'cable'], [12.5, 5, 6, 0, 'cable'], [12.5, 5, 8, 0, 'cable'], [12.5, 5, 10, 0, 'cable']] },
+  { name: 'The Arch', icon: '🌈', vehicle: 'truck', ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0], [0, -3], [12, -3]], mats: ['road', 'wood', 'steel'], budget: 4600,
+    teach: 'Bolts low on the cliffs. Build an arch underneath and stand the road on it.',
+    fact: 'An arch pushes down and outward into the ground at its ends. Some stone arch bridges built by the Romans are still standing after about 2,000 years.',
+    idea: [...deck(0, 12, 4), [0, -3, 3, -1.5, 'steel'], [3, -1.5, 6, -1, 'steel'], [6, -1, 9, -1.5, 'steel'], [9, -1.5, 12, -3, 'steel'], [3, 0, 3, -1.5, 'wood'], [6, 0, 6, -1, 'wood'], [9, 0, 9, -1.5, 'wood'], [0, 0, 3, -1.5, 'wood'], [3, -1.5, 6, 0, 'wood'], [6, 0, 9, -1.5, 'wood'], [9, -1.5, 12, 0, 'wood']] },
+  { name: 'The School Bus', icon: '🚌', vehicle: 'bus', ground: [[-30, 0], [14, 44]], anchors: [[0, 0], [14, 0], [7, -2.5]], piers: [[7, -2.5]], mats: ['road', 'wood', 'steel'], budget: 9500,
+    teach: 'The school bus is heavy. Use the pier, and lots of triangles.',
+    fact: 'Before a new bridge opens, engineers often drive heavy trucks onto it to test that it is strong enough.',
+    idea: [...deck(0, 14, 7), ...warren(0, 14, 7, 1.8, 'steel'), [7, 0, 7, -2.5, 'steel'], [4, 0, 7, -2.5, 'steel'], [10, 0, 7, -2.5, 'steel']] },
+  { name: 'Island Hop', icon: '🏝️', vehicle: 'truck', ground: [[-30, 0], [8, 11], [19, 49]], anchors: [[0, 0], [8, 0], [11, 0], [19, 0]], mats: ['road', 'wood', 'steel'], budget: 4700,
+    teach: 'Two rivers and an island. Build two bridges!',
+    fact: 'The Golden Gate Bridge in San Francisco is painted a color called International Orange, so ships can see it in the fog.',
+    idea: [...deck(0, 8, 4), ...warren(0, 8, 4, 1.6, 'wood'), ...deck(11, 19, 4), ...warren(11, 19, 4, 1.6, 'wood')] },
+  { name: 'Long and High', icon: '🏗️', vehicle: 'truck', ground: [[-30, 0], [18, 48]], anchors: [[0, 0], [18, 0]], towers: [[-0.5, 6], [18.5, 6]], mats: ['road', 'steel', 'cable'], budget: 12700,
+    teach: 'A very long gap. Use cables from the towers and steel to stiffen the road.',
+    fact: 'The longest suspension bridge in the world is in Turkey. Its towers are more than 2,000 meters apart.',
+    idea: [...deck(0, 18, 9), [-0.5, 6, 2, 0, 'cable'], [-0.5, 6, 4, 0, 'cable'], [-0.5, 6, 6, 0, 'cable'], [-0.5, 6, 8, 0, 'cable'], [18.5, 6, 10, 0, 'cable'], [18.5, 6, 12, 0, 'cable'], [18.5, 6, 14, 0, 'cable'], [18.5, 6, 16, 0, 'cable'], ...warren(0, 18, 9, -1.4, 'steel')] },
+  { name: 'Cement Mixer', icon: '🚛', vehicle: 'mixer', ground: [[-30, 0], [16, 46]], anchors: [[0, 0], [16, 0], [8, -3], [0, -2], [16, -2]], piers: [[8, -3]], mats: ['road', 'wood', 'steel', 'cable'], budget: 11900,
+    teach: 'The heaviest one of all. Use everything you have learned!',
+    fact: 'The Brooklyn Bridge in New York opened in 1883, and people still walk and drive across it every day.',
+    idea: [...deck(0, 16, 8), ...warren(0, 16, 8, 2, 'steel'), [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel'], [0, -2, 2, 0, 'steel'], [16, -2, 14, 0, 'steel']] }
+];
+
+export const snap = (v) => Math.round(v / GRID) * GRID;
+export const beamLen = (b) => Math.hypot(b[2] - b[0], b[3] - b[1]);
+export function anchorList(lv) { return lv.anchors.concat(lv.towers || []); }
+export function cost(design) { return Math.round(design.reduce((s, b) => s + beamLen(b) * MATERIALS[b[4]].cost, 0)); }
+// can this beam be placed? (allowed material, not too long, not zero, not a copy)
+export function canPlace(lv, design, b) {
+  const m = MATERIALS[b[4]], L = beamLen(b);
+  if (!m || lv.mats.indexOf(b[4]) < 0) return 'That material is not in this level.';
+  if (L < GRID * 0.9) return 'Too short.';
+  if (L > m.maxLen + 1e-6) return m.name + ' beams can be up to ' + m.maxLen + ' m long.';
+  const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
+  if (design.some(d => (same([d[0], d[1]], [b[0], b[1]]) && same([d[2], d[3]], [b[2], b[3]])) || (same([d[0], d[1]], [b[2], b[3]]) && same([d[2], d[3]], [b[0], b[1]])))) return 'There is a beam there already.';
+  return null;
+}
+
+/* ----------------------------- the test run ----------------------------- */
+export function makeSim(lv, design) {
+  const nodes = [], key = (x, y) => x.toFixed(3) + ',' + y.toFixed(3), byKey = new Map();
+  const node = (x, y, fixed) => { const k = key(x, y); if (byKey.has(k)) { const n = byKey.get(k); if (fixed) n.fixed = true; return n; } const n = { x, y, px: x, py: y, x0: x, y0: y, mass: 0, w: 0, fixed: !!fixed, i: nodes.length }; nodes.push(n); byKey.set(k, n); return n; };
+  anchorList(lv).forEach(([x, y]) => node(x, y, true));
+  const beams = design.map((b, i) => { const m = MATERIALS[b[4]]; const a = node(b[0], b[1]), c = node(b[2], b[3]); const L = beamLen(b); a.mass += m.density * L / 2; c.mass += m.density * L / 2; return { a, b: c, m: b[4], mat: m, L, lambda: 0, force: 0, stress: 0, broken: false, i }; });
+  nodes.forEach(n => { n.w = n.fixed || n.mass <= 0 ? 0 : 1 / n.mass; });
+  // the ground: flat tops of the cliffs and the island, as segments a wheel can roll on
+  const ground = lv.ground.map(([x0, x1]) => ({ x0, y0: 0, x1, y1: 0 }));
+  // the vehicle: rear and front wheels joined by a stiff chassis
+  const V = VEHICLES[lv.vehicle], startX = lv.ground[0][1] - 5;
+  const wheel = (x) => ({ x, y: V.r, px: x, py: V.r, w: 2 / V.mass, contact: 0, spin: 0 });
+  const car = { V, rear: wheel(startX - V.len), front: wheel(startX), done: false };
+  const finishX = lv.ground[lv.ground.length - 1][0] + 4;
+  const sim = { lv, nodes, beams, ground, car, finishX, t: 0, state: 'running', broke: 0, maxStress: 0 };
+  sim.step = () => stepSim(sim);
+  return sim;
+}
+function contact(w, r, x0, y0, x1, y1, onPush) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1e-9;
+  let t = ((w.x - x0) * dx + (w.y - y0) * dy) / L2; t = Math.max(0, Math.min(1, t));
+  const cx = x0 + dx * t, cy = y0 + dy * t, ex = w.x - cx, ey = w.y - cy, d = Math.hypot(ex, ey);
+  if (d >= r || d < 1e-9) return null;
+  // only push out from above the road (a wheel below a road beam just falls)
+  const nx = ex / d, ny = ey / d; if (ny < 0.2) return null;
+  return { t, nx, ny, pen: r - d, tx: dx / Math.sqrt(L2), ty: dy / Math.sqrt(L2), onPush };
+}
+function stepSim(s) {
+  if (s.state !== 'running') return;
+  const dt = STEP, dt2 = dt * dt;
+  // move: gravity and a touch of air damping
+  for (const n of s.nodes) { if (n.w === 0) continue; const vx = (n.x - n.px) * 0.9995, vy = (n.y - n.py) * 0.9995; n.px = n.x; n.py = n.y; n.x += vx; n.y += vy - G * dt2; }
+  const car = s.car, wheels = [car.rear, car.front];
+  for (const w of wheels) { const vx = (w.x - w.px), vy = (w.y - w.py); w.px = w.x; w.py = w.y; w.x += vx; w.y += vy - G * dt2; w.contact = 0; }
+  for (const b of s.beams) b.lambda = 0;
+  let chassisL = 0;
+  for (let it = 0; it < ITER; it++) {
+    // beams (XPBD): the force each beam carries comes out of lambda
+    for (const b of s.beams) {
+      if (b.broken) continue;
+      const a = b.a, c = b.b, dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1e-9, C = d - b.L;
+      if (b.mat.cable && C < 0) continue;                          // a slack cable does nothing
+      const wsum = a.w + c.w; if (wsum === 0) continue;
+      const alpha = b.mat.compliance / dt2, dl = (-C - alpha * b.lambda) / (wsum + alpha);
+      b.lambda += dl;
+      const nx = dx / d, ny = dy / d;
+      a.x -= a.w * dl * nx; a.y -= a.w * dl * ny; c.x += c.w * dl * nx; c.y += c.w * dl * ny;
+    }
+    // the chassis keeps the wheels apart
+    { const a = car.rear, c = car.front, dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1e-9, C = d - car.V.len, dl = -C / (a.w + c.w); a.x -= a.w * dl * dx / d; a.y -= a.w * dl * dy / d; c.x += c.w * dl * dx / d; c.y += c.w * dl * dy / d; }
+    // wheels on the ground and on road beams (a wheel pushes its road beam's two joints down)
+    for (const w of wheels) {
+      for (const g of s.ground) { const k = contact(w, car.V.r, g.x0, g.y0, g.x1, g.y1); if (k) { w.x += k.nx * k.pen; w.y += k.ny * k.pen; w.contact = 1; w.tx = 1; w.ty = 0; } }
+      for (const b of s.beams) {
+        if (b.broken || !b.mat.road) continue;
+        const k = contact(w, car.V.r, b.a.x, b.a.y, b.b.x, b.b.y); if (!k) continue;
+        const wa = b.a.w * (1 - k.t) ** 2, wb = b.b.w * k.t ** 2, wsum = w.w + wa + wb, dl = k.pen / wsum;
+        w.x += w.w * dl * k.nx; w.y += w.w * dl * k.ny;
+        b.a.x -= b.a.w * (1 - k.t) * dl * k.nx; b.a.y -= b.a.w * (1 - k.t) * dl * k.ny;
+        b.b.x -= b.b.w * k.t * dl * k.nx; b.b.y -= b.b.w * k.t * dl * k.ny;
+        w.contact = 1; const sg = k.tx >= 0 ? 1 : -1; w.tx = k.tx * sg; w.ty = k.ty * sg;
+      }
+    }
+  }
+  // the engine: wheels touching something roll forward toward the far side
+  for (const w of wheels) {
+    if (!w.contact) continue;
+    const vx = (w.x - w.px) / dt, vy = (w.y - w.py) / dt, vt = vx * w.tx + vy * w.ty;
+    const dv = Math.max(-12 * dt, Math.min(12 * dt, car.V.speed - vt));
+    w.px -= w.tx * dv * dt; w.py -= w.ty * dv * dt;
+    // rolling friction across the road: no sliding sideways along the normal
+  }
+  for (const w of wheels) w.spin += ((w.x - w.px)) / car.V.r;
+  // forces, and beams that snap
+  let maxS = 0;
+  for (const b of s.beams) {
+    if (b.broken) continue;
+    const f = -b.lambda / dt2;                                   // + pulling (tension), - pushing (compression)
+    b.force = b.force * 0.7 + f * 0.3;
+    const lim = b.force >= 0 ? b.mat.tension : b.mat.compression;
+    b.stress = b.mat.cable && b.force < 0 ? 0 : Math.abs(b.force) / (lim || 1);
+    maxS = Math.max(maxS, b.stress);
+    if (b.stress > 1) { b.broken = true; s.broke++; }
+  }
+  s.maxStress = Math.max(s.maxStress * 0.995, maxS);
+  s.t += dt;
+  // how did it go?
+  if (car.front.x > s.finishX && car.rear.x > s.finishX - car.V.len - 0.5) s.state = 'won';
+  else if (car.front.y < -3 || car.rear.y < -3) s.state = 'fell';
+  else if (s.t > 30) s.state = 'stuck';
+}
+// run a whole test without graphics (for the tests and the 💡 check)
+export function runTest(lv, design, maxT) {
+  const s = makeSim(lv, design); const n = Math.round((maxT || 30) / STEP);
+  for (let i = 0; i < n && s.state === 'running'; i++) s.step();
+  return { state: s.state, t: s.t, broke: s.broke, maxStress: s.maxStress, sim: s };
+}
