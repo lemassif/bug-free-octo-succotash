@@ -43,12 +43,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x120a1e);
 scene.fog = new THREE.Fog(0x120a1e, 9, 22);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 60);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 1200);
 camera.position.set(0, 1.5, 0);
 const LOOK = new THREE.Vector3(0, 1.42, -3);
 camera.lookAt(LOOK);
 
-scene.add(new THREE.HemisphereLight(0xb8a8ff, 0x2a1a20, 0.42));
+const hemi = new THREE.HemisphereLight(0xb8a8ff, 0x2a1a20, 0.42); scene.add(hemi);
 const key = new THREE.DirectionalLight(0xfff0e0, 1.5); key.position.set(1.2, 3, 1.5); key.target.position.set(0, 1.3, -0.8); scene.add(key, key.target);
 const rim = new THREE.DirectionalLight(0x7a9cff, 0.9); rim.position.set(-2, 2, -3); scene.add(rim);
 // the spotlight behind him that throws his shadow on the wall
@@ -68,38 +68,227 @@ scene.add(spot, spot.target);
 })();
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
+/* Every piece of the gym remembers where it belongs, so at the speed of
+   light it can blast out into space and later fly back into place. */
+const gymParts = [];
+let farFloor = null;
+function addPart(m) { scene.add(m); gymParts.push({ m, p0: m.position.clone(), q0: m.quaternion.clone(), s0: m.scale.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), delay: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion() }); return m; }
 (function gym() {
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x2a1d18, roughness: 0.8 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  // the floor and the back wall are built from tiles, so they can blast apart at the speed of light
+  const floorM = new THREE.MeshStandardMaterial({ color: 0x2a1d18, roughness: 0.8 }), tileF = new THREE.BoxGeometry(2.98, 0.1, 2.98);
+  for (let i = -6; i <= 6; i++) for (let j = -7; j <= 3; j++) { const t = new THREE.Mesh(tileF, floorM); t.position.set(i * 3, -0.05, j * 3); t.receiveShadow = true; addPart(t); }
+  farFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorM); farFloor.rotation.x = -Math.PI / 2; farFloor.position.y = -0.11; scene.add(farFloor);
   // the ring: a blue canvas mat with a white edge, ropes in front and at the sides, red and blue corner pads
   const mat = new THREE.Mesh(new THREE.BoxGeometry(7, 0.12, 7.5), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 }));
-  mat.position.set(0, 0.06, -1.2); mat.receiveShadow = true; scene.add(mat);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.1, 7.6), new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.8 })); edge.position.set(0, 0.04, -1.2); scene.add(edge);
+  mat.position.set(0, 0.06, -1.2); mat.receiveShadow = true; addPart(mat);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.1, 7.6), new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.8 })); edge.position.set(0, 0.04, -1.2); addPart(edge);
   const postM = new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.8, roughness: 0.3 });
   const ropeCols = [0xd8262e, 0xf4f4f4, 0x1e5fd6];
   [[-3.3, -4.8], [3.3, -4.8], [-3.3, 2.4], [3.3, 2.4]].forEach(([x, z], i) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.7, 12), postM); p.position.set(x, 0.85, z); p.castShadow = true; scene.add(p);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 0.22), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x1e5fd6 : 0xd8262e, roughness: 0.6 })); pad.position.set(x, 0.95, z); scene.add(pad);
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.7, 12), postM); p.position.set(x, 0.85, z); p.castShadow = true; addPart(p);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 0.22), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x1e5fd6 : 0xd8262e, roughness: 0.6 })); pad.position.set(x, 0.95, z); addPart(pad);
   });
-  const rope = (x1, z1, x2, z2, y, c) => { const len = Math.hypot(x2 - x1, z2 - z1); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); r.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(z2 - z1, x2 - x1); scene.add(r); };
+  const rope = (x1, z1, x2, z2, y, c) => { const len = Math.hypot(x2 - x1, z2 - z1); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); r.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(z2 - z1, x2 - x1); addPart(r); };
   [0.55, 0.95, 1.35].forEach((y, k) => { rope(-3.3, -4.8, 3.3, -4.8, y, ropeCols[k]); rope(-3.3, -4.8, -3.3, 2.4, y, ropeCols[k]); rope(3.3, -4.8, 3.3, 2.4, y, ropeCols[k]); });
   // the back wall, lit by the spotlight, where his shadow boxes
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 9), new THREE.MeshStandardMaterial({ color: 0x8a80a0, roughness: 0.95 }));
-  wall.position.set(0, 4.5, -7.2); wall.receiveShadow = true; scene.add(wall);
+  const wallM = new THREE.MeshStandardMaterial({ color: 0x8a80a0, roughness: 0.95 }), tileW = new THREE.BoxGeometry(1.99, 1.49, 0.14);
+  for (let i = -6; i <= 6; i++) for (let j = 0; j < 7; j++) { const t = new THREE.Mesh(tileW, wallM); t.position.set(i * 2, 0.75 + j * 1.5, -7.27); t.receiveShadow = true; addPart(t); }
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.05), new THREE.MeshStandardMaterial({ roughness: 0.7, map: canvasTex(1024, 192, (g, w, h) => {
     g.fillStyle = '#c8102e'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd34d'; g.fillRect(0, 10, w, 8); g.fillRect(0, h - 18, w, 8);
     g.font = '900 104px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText("CHANCE'S GYM", w / 2, h / 2 + 6);
   }) }));
-  banner.position.set(0, 5.6, -7.15); scene.add(banner);
+  banner.position.set(0, 5.6, -7.12); addPart(banner);
   // a heavy bag hanging in the corner, and lamps
-  const bag = new THREE.Group(); bag.position.set(-2.3, 0, -4.2); scene.add(bag);
+  const bag = new THREE.Group(); bag.position.set(-2.3, 0, -4.2); addPart(bag);
   const bagBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 8, 20), new THREE.MeshStandardMaterial({ color: 0x8a1020, roughness: 0.45 })); bagBody.position.y = 1.25; bagBody.castShadow = true; bag.add(bagBody);
   const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.7, 6), postM); chain.position.y = 2.6; bag.add(chain);
   [-2.2, 0, 2.2].forEach(x => {
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.3, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2a30, side: THREE.DoubleSide })); shade.position.set(x, 6.2, -3.2); scene.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), new THREE.MeshBasicMaterial({ color: 0xfff1c8 })); bulb.position.set(x, 6.05, -3.2); scene.add(bulb);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.3, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2a30, side: THREE.DoubleSide })); shade.position.set(x, 6.2, -3.2); addPart(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), new THREE.MeshBasicMaterial({ color: 0xfff1c8 })); bulb.position.set(x, 6.05, -3.2); addPart(bulb);
   });
 })();
+
+/* ----------------------------- space -----------------------------
+   At the speed of light the gym blasts apart and he is out among the
+   stars: thousands of stars, the Milky Way, real constellations drawn
+   where they really are in the sky (from each star's right ascension
+   and declination), the Andromeda Galaxy and glowing nebulas. The sky
+   turns slowly and a caption tells about the constellation in view. */
+const SKY_R = 420;
+// a sky position (right ascension in hours, declination in degrees) to a point in the scene
+function radec(raH, decD, r) {
+  const a = raH / 24 * Math.PI * 2, d = decD * Math.PI / 180;
+  return new THREE.Vector3(Math.cos(d) * Math.cos(a), Math.sin(d), -Math.cos(d) * Math.sin(a)).multiplyScalar(r || SKY_R);
+}
+// the Milky Way lies along the galactic plane: galactic longitude and latitude to the same sky
+const GAL = [[-0.0548755604, -0.8734370902, -0.4838350155], [0.4941094279, -0.4448296300, 0.7469822445], [-0.8676661490, -0.1980763734, 0.4559837762]];
+function galactic(lD, bD, r) {
+  const l = lD * Math.PI / 180, b = bD * Math.PI / 180, g = [Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)];
+  const e = [0, 1, 2].map(i => GAL[0][i] * g[0] + GAL[1][i] * g[1] + GAL[2][i] * g[2]);       // the transpose turns galactic back into equatorial
+  return new THREE.Vector3(e[0], e[2], -e[1]).multiplyScalar(r || SKY_R);
+}
+const starMat = new THREE.ShaderMaterial({
+  uniforms: { uOp: { value: 0 }, uTime: { value: 0 }, uPx: { value: Math.min(devicePixelRatio || 1, 2) } },
+  vertexShader: 'attribute float size; attribute vec3 color; uniform float uOp; uniform float uTime; uniform float uPx; varying vec3 vC; varying float vA; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float tw = 0.78 + 0.22 * sin(uTime * 2.3 + position.x * 0.37 + position.z * 0.21); vA = uOp * tw; gl_PointSize = size * uPx; }',
+  fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); a = a * a; gl_FragColor = vec4(vC * a * vA, 1.0); }',
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+});
+const sky = new THREE.Group(), skySpin = new THREE.Group(), skyFades = [], skyInfo = [];
+sky.add(skySpin); sky.visible = false; scene.add(sky);
+sky.rotation.x = 0.42;                                   // tip the sky so the northern constellations come into view too
+function starPoints(list) {
+  const pos = new Float32Array(list.length * 3), col = new Float32Array(list.length * 3), size = new Float32Array(list.length);
+  list.forEach((st, i) => { pos.set([st.p.x, st.p.y, st.p.z], i * 3); col.set([st.c.r, st.c.g, st.c.b], i * 3); size[i] = st.s; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const pts = new THREE.Points(g, starMat); pts.frustumCulled = false; return pts;
+}
+const STAR_COLS = [0x9bb0ff, 0xaabfff, 0xcad7ff, 0xf8f7ff, 0xfff4ea, 0xffd2a1, 0xffb36b];
+(function makeStars() {
+  const list = [];
+  for (let i = 0; i < 7000; i++) {
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); if (v.lengthSq() > 1 || v.lengthSq() < 0.01) { i--; continue; }
+    const m = Math.pow(Math.random(), 3.2);
+    list.push({ p: v.normalize().multiplyScalar(SKY_R), c: new THREE.Color(STAR_COLS[Math.floor(Math.random() * STAR_COLS.length)]).multiplyScalar(0.65 + m * 0.7), s: 1.8 + m * 5.5 });
+  }
+  // the Milky Way: a band of faint stars, thickest toward the center of our galaxy (in Sagittarius)
+  for (let i = 0; i < 26000; i++) {
+    const l = Math.random() < 0.55 ? (Math.random() - 0.5) * 140 * Math.sqrt(Math.random()) : rnd(0, 360), lc = ((l % 360) + 360) % 360;
+    const b = (Math.random() + Math.random() + Math.random() - 1.5) * (lc < 25 || lc > 335 ? 9 : 5);          // fatter at the middle of the galaxy
+    const warm = Math.random();
+    list.push({ p: galactic(l, b), c: new THREE.Color().setRGB(0.78 + warm * 0.2, 0.74 + warm * 0.12, 0.7 + (1 - warm) * 0.3).multiplyScalar(0.32 + Math.random() * 0.35), s: 1.5 + Math.random() * 1.8 });
+  }
+  skySpin.add(starPoints(list));
+  // soft glowing clouds along the band
+  const cloudTex = canvasTex(128, 128, (g) => { const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, 'rgba(255,255,255,.5)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); });
+  for (let i = 0; i < 70; i++) {
+    const l = Math.random() < 0.6 ? (Math.random() - 0.5) * 140 : rnd(0, 360), b = (Math.random() - 0.5) * 8;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: new THREE.Color().setHSL(rnd(0.05, 0.12), 0.4, 0.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    sp.position.copy(galactic(l, b, SKY_R * 0.98)); sp.scale.setScalar(rnd(50, 100)); sp.userData.op = rnd(0.18, 0.36); skySpin.add(sp); skyFades.push(sp);
+  }
+})();
+// real constellations: [name, fact, stars {name: [RA hours, Dec degrees]}, lines]
+const CONST = [
+  ['Orion', 'Orion the Hunter. Find the 3 stars in a row: his belt!', { Betelgeuse: [5.919, 7.41], Rigel: [5.242, -8.2], Bellatrix: [5.418, 6.35], Mintaka: [5.533, -0.3], Alnilam: [5.603, -1.2], Alnitak: [5.679, -1.94], Saiph: [5.796, -9.67], Meissa: [5.585, 9.93] },
+    [['Meissa', 'Betelgeuse'], ['Meissa', 'Bellatrix'], ['Betelgeuse', 'Alnitak'], ['Bellatrix', 'Mintaka'], ['Mintaka', 'Alnilam'], ['Alnilam', 'Alnitak'], ['Alnitak', 'Saiph'], ['Mintaka', 'Rigel']]],
+  ['Big Dipper', 'The Big Dipper. Its 2 front stars point to the North Star.', { Dubhe: [11.062, 61.75], Merak: [11.031, 56.38], Phecda: [11.897, 53.69], Megrez: [12.257, 57.03], Alioth: [12.9, 55.96], Mizar: [13.399, 54.93], Alkaid: [13.792, 49.31] },
+    [['Dubhe', 'Merak'], ['Merak', 'Phecda'], ['Phecda', 'Megrez'], ['Megrez', 'Dubhe'], ['Megrez', 'Alioth'], ['Alioth', 'Mizar'], ['Mizar', 'Alkaid']]],
+  ['Little Dipper', 'The Little Dipper. Polaris, the North Star, is the end of its handle.', { Polaris: [2.53, 89.26], Yildun: [17.537, 86.59], Epsilon: [16.766, 82.04], Zeta: [15.734, 77.79], Kochab: [14.845, 74.16], Pherkad: [15.345, 71.83], Eta: [16.292, 75.76] },
+    [['Polaris', 'Yildun'], ['Yildun', 'Epsilon'], ['Epsilon', 'Zeta'], ['Zeta', 'Kochab'], ['Kochab', 'Pherkad'], ['Pherkad', 'Eta'], ['Eta', 'Zeta']]],
+  ['Cassiopeia', 'Cassiopeia, the queen. Her stars make a big W.', { Caph: [0.153, 59.15], Schedar: [0.675, 56.54], Gamma: [0.945, 60.72], Ruchbah: [1.43, 60.24], Segin: [1.907, 63.67] },
+    [['Caph', 'Schedar'], ['Schedar', 'Gamma'], ['Gamma', 'Ruchbah'], ['Ruchbah', 'Segin']]],
+  ['Cygnus', 'Cygnus the Swan, also called the Northern Cross.', { Deneb: [20.69, 45.28], Sadr: [20.37, 40.26], Albireo: [19.512, 27.96], Gienah: [20.77, 33.97], Delta: [19.75, 45.13] },
+    [['Deneb', 'Sadr'], ['Sadr', 'Albireo'], ['Gienah', 'Sadr'], ['Sadr', 'Delta']]],
+  ['Lyra', 'Lyra the harp. Vega is one of the brightest stars in the sky.', { Vega: [18.616, 38.78], Zeta: [18.746, 37.6], Sheliak: [18.835, 33.36], Sulafat: [18.982, 32.69], Delta: [18.908, 36.9] },
+    [['Vega', 'Zeta'], ['Zeta', 'Sheliak'], ['Sheliak', 'Sulafat'], ['Sulafat', 'Delta'], ['Delta', 'Zeta']]],
+  ['Scorpius', 'Scorpius the scorpion. Red Antares is its heart.', { Acrab: [16.091, -19.81], Dschubba: [16.006, -22.62], Pi: [15.981, -26.11], Antares: [16.49, -26.43], Tau: [16.598, -28.22], Epsilon: [16.836, -34.29], Mu: [16.864, -38.05], Zeta: [16.91, -42.36], Eta: [17.203, -43.24], Sargas: [17.622, -43.0], Iota: [17.793, -40.13], Kappa: [17.708, -39.03], Shaula: [17.56, -37.1], Lesath: [17.513, -37.3] },
+    [['Acrab', 'Dschubba'], ['Dschubba', 'Pi'], ['Dschubba', 'Antares'], ['Antares', 'Tau'], ['Tau', 'Epsilon'], ['Epsilon', 'Mu'], ['Mu', 'Zeta'], ['Zeta', 'Eta'], ['Eta', 'Sargas'], ['Sargas', 'Iota'], ['Iota', 'Kappa'], ['Kappa', 'Shaula'], ['Shaula', 'Lesath']]],
+  ['Leo', 'Leo the lion. His head looks like a backward question mark.', { Regulus: [10.14, 11.97], Eta: [10.122, 16.76], Algieba: [10.333, 19.84], Adhafera: [10.278, 23.42], Rasalas: [9.879, 26.01], Epsilon: [9.764, 23.77], Zosma: [11.235, 20.52], Denebola: [11.818, 14.57], Chertan: [11.237, 15.43] },
+    [['Regulus', 'Eta'], ['Eta', 'Algieba'], ['Algieba', 'Adhafera'], ['Adhafera', 'Rasalas'], ['Rasalas', 'Epsilon'], ['Algieba', 'Zosma'], ['Zosma', 'Denebola'], ['Denebola', 'Chertan'], ['Chertan', 'Regulus']]],
+  ['Gemini', 'Gemini, the twins. The 2 bright stars are Castor and Pollux.', { Castor: [7.577, 31.89], Pollux: [7.755, 28.03], Alhena: [6.629, 16.4], Mebsuta: [6.732, 25.13], Tejat: [6.383, 22.51], Wasat: [7.335, 21.98] },
+    [['Castor', 'Pollux'], ['Castor', 'Mebsuta'], ['Mebsuta', 'Tejat'], ['Pollux', 'Wasat'], ['Wasat', 'Alhena']]],
+  ['Taurus', 'Taurus the bull. Red Aldebaran is its eye.', { Aldebaran: [4.599, 16.51], Elnath: [5.438, 28.61], Zeta: [5.627, 21.14], Ain: [4.477, 19.18], Gamma: [4.33, 15.63], Delta: [4.382, 17.54] },
+    [['Aldebaran', 'Zeta'], ['Gamma', 'Aldebaran'], ['Gamma', 'Delta'], ['Delta', 'Ain'], ['Ain', 'Elnath']]],
+  ['Canis Major', 'Canis Major, the big dog. Sirius is the brightest star in the night sky.', { Sirius: [6.752, -16.72], Mirzam: [6.378, -17.96], Muliphein: [7.062, -15.63], Wezen: [7.14, -26.39], Adhara: [6.977, -28.97], Aludra: [7.402, -29.3] },
+    [['Sirius', 'Mirzam'], ['Sirius', 'Muliphein'], ['Sirius', 'Wezen'], ['Wezen', 'Adhara'], ['Wezen', 'Aludra']]]
+];
+const RED = { Betelgeuse: 1, Antares: 1, Aldebaran: 1, Pollux: 0.5 };
+const lineMat = new THREE.LineBasicMaterial({ color: 0x7fb2ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+function labelSprite(text, color, size) {
+  const t = canvasTex(512, 96, (g, w, h) => { g.font = '800 54px -apple-system, "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 8; g.fillText(text, w / 2, h / 2); });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  sp.scale.set(size * 5.3, size, 1); sp.userData.op = 0.85; skyFades.push(sp); return sp;
+}
+(function makeConstellations() {
+  const bright = [], seg = [];
+  CONST.forEach(([name, fact, stars, lines]) => {
+    const P = {}, c = new THREE.Vector3();
+    Object.entries(stars).forEach(([n, [ra, dec]]) => { P[n] = radec(ra, dec, SKY_R * 0.97); c.add(P[n]); const big = ['Sirius', 'Vega', 'Rigel', 'Betelgeuse', 'Antares', 'Aldebaran', 'Polaris', 'Deneb', 'Regulus', 'Pollux', 'Castor'].indexOf(n) >= 0; bright.push({ p: P[n], c: new THREE.Color(RED[n] ? 0xffb070 : 0xe8f0ff), s: big ? 12 : 8 }); });
+    lines.forEach(([a, b]) => seg.push(P[a].x, P[a].y, P[a].z, P[b].x, P[b].y, P[b].z));
+    c.divideScalar(Object.keys(stars).length);
+    const lab = labelSprite(name, '#bcd6ff', 16); lab.position.copy(c.clone().normalize().multiplyScalar(SKY_R * 0.95)).add(new THREE.Vector3(0, -14, 0)); skySpin.add(lab);
+    skyInfo.push({ name, fact, dir: c.clone().normalize() });
+  });
+  skySpin.add(starPoints(bright));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+  const ls = new THREE.LineSegments(g, lineMat); ls.frustumCulled = false; skySpin.add(ls);
+  // the Andromeda Galaxy (drawn bigger than it looks from Earth) and two glowing nebulas
+  const galTex = canvasTex(256, 256, (g2) => {
+    g2.translate(128, 128); const rg = g2.createRadialGradient(0, 0, 0, 0, 0, 120); rg.addColorStop(0, 'rgba(255,240,210,1)'); rg.addColorStop(0.2, 'rgba(230,210,255,.55)'); rg.addColorStop(1, 'rgba(120,140,255,0)'); g2.fillStyle = rg; g2.scale(1, 0.42); g2.beginPath(); g2.arc(0, 0, 120, 0, 7); g2.fill();
+    for (let k = 0; k < 900; k++) { const arm = k % 2, t = Math.random() * 3.6, r = 10 + t * 30, a = t * 1.25 + arm * Math.PI; g2.fillStyle = 'rgba(210,220,255,' + (0.25 + Math.random() * 0.4) + ')'; g2.fillRect(Math.cos(a) * r + rnd(-6, 6), Math.sin(a) * r + rnd(-6, 6), 2, 2); }
+  });
+  const neb = (raH, dec, size, col, name, fact, tex) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex || cloudTex2, color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    sp.position.copy(radec(raH, dec, SKY_R * 0.96)); sp.scale.setScalar(size); sp.userData.op = 0.95; skySpin.add(sp); skyFades.push(sp);
+    const lab = labelSprite(name, '#ffd9f2', 10); lab.position.copy(sp.position).add(new THREE.Vector3(0, -size * 0.55, 0)); skySpin.add(lab);
+    skyInfo.push({ name, fact, dir: sp.position.clone().normalize() });
+  };
+  const cloudTex2 = canvasTex(128, 128, (g2) => { for (let k = 0; k < 6; k++) { const x = 64 + rnd(-18, 18), y = 64 + rnd(-18, 18), rg = g2.createRadialGradient(x, y, 0, x, y, rnd(26, 50)); rg.addColorStop(0, 'rgba(255,255,255,.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = rg; g2.fillRect(0, 0, 128, 128); } });
+  neb(0.712, 41.27, 46, 0xffffff, 'Andromeda Galaxy', 'The Andromeda Galaxy: a whole galaxy of stars, our nearest big neighbor.', galTex);
+  neb(5.588, -5.39, 16, 0xff7ad0, 'Orion Nebula', 'The Orion Nebula: a giant cloud where new stars are being born.');
+  neb(18.06, -24.38, 18, 0xff6a9a, 'Lagoon Nebula', 'The Lagoon Nebula: a glowing cloud of gas near the center of our galaxy.');
+  neb(3.791, 24.1, 12, 0x9ac8ff, 'Pleiades', 'The Pleiades, the Seven Sisters: a family of young blue stars.');
+})();
+// start with Orion right in front of him
+skySpin.rotation.y = Math.atan2(radec(5.6, 0).x, -radec(5.6, 0).z) * -1;
+const spaceS = { on: false, t: 0, amt: 0, cap: '', capT: 0 };
+function explode() {
+  if (spaceS.on) return;
+  spaceS.on = true; spaceS.t = 0;
+  const c = new THREE.Vector3(0, 1.4, 0);
+  gymParts.forEach(pt => {
+    const p = pt.m.position, d = p.clone().sub(c); const dist = d.length();
+    pt.delay = dist / 30; pt.v.copy(d.normalize().multiplyScalar(rnd(8, 22))).add(new THREE.Vector3(rnd(-3, 3), rnd(-1, 5), rnd(-3, 3)));
+    pt.w.set(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)); pt.mode = 'out'; pt.t = 0;
+  });
+  farFloor.visible = false;
+  sky.visible = true;
+  flash(0.9); sfx.boom(); sfx.space();
+  setTimeout(() => toast('🌌 You blasted into space!', 'Pretend, of course! Look for the constellations.'), 700);
+}
+function rebuild() {
+  if (!spaceS.on) return;
+  spaceS.on = false; spaceS.t = 0;
+  gymParts.forEach(pt => { pt.from.copy(pt.m.visible ? pt.m.position : pt.p0.clone().addScaledVector(pt.v, 2.5)); pt.fromQ.copy(pt.m.quaternion); pt.mode = 'back'; pt.t = 0; pt.delay = rnd(0, 0.4); pt.m.visible = true; });
+  sfx.whooshBack();
+  $('sky').classList.add('hide');
+}
+const _e = new THREE.Euler(), _qq = new THREE.Quaternion();
+function spaceFrame(dt, now) {
+  spaceS.t += dt;
+  spaceS.amt = clamp(spaceS.amt + (spaceS.on ? dt / 1.6 : -dt / 1.2), 0, 1);
+  const a = spaceS.amt;
+  gymParts.forEach(pt => {
+    if (pt.mode === 'out') {
+      pt.t += dt; if (pt.t < pt.delay) return;
+      pt.m.position.addScaledVector(pt.v, dt); pt.v.multiplyScalar(1 - dt * 0.12);
+      _qq.setFromEuler(_e.set(pt.w.x * dt, pt.w.y * dt, pt.w.z * dt)); pt.m.quaternion.multiply(_qq);
+      const k = pt.t - pt.delay; if (k > 2) pt.m.scale.copy(pt.s0).multiplyScalar(Math.max(0.001, 1 - (k - 2) / 1.5));
+      if (k > 3.5) { pt.m.visible = false; pt.mode = 'gone'; }
+    } else if (pt.mode === 'back') {
+      pt.t += dt; const k = clamp((pt.t - pt.delay) / 1.4, 0, 1), e = 1 - Math.pow(1 - k, 3);
+      pt.m.position.lerpVectors(pt.from, pt.p0, e); pt.m.quaternion.copy(pt.fromQ).slerp(pt.q0, e); pt.m.scale.copy(pt.s0).multiplyScalar(Math.max(0.001, e));
+      if (k >= 1) { pt.mode = 'home'; pt.m.scale.copy(pt.s0); }
+    }
+  });
+  if (!spaceS.on && a <= 0 && !farFloor.visible && gymParts.every(pt => pt.mode === 'home')) farFloor.visible = true;
+  // the room darkens to space, the stars come out
+  scene.background.setRGB(0.07 * (1 - a) + 0.006 * a, 0.04 * (1 - a) + 0.004 * a, 0.12 * (1 - a) + 0.03 * a);
+  scene.fog.near = 9 + a * 400; scene.fog.far = 22 + a * 600;
+  spot.intensity = 5.5 * (1 - a); hemi.intensity = 0.42 + a * 0.15; hemi.color.setRGB(0.72 - a * 0.3, 0.66 - a * 0.2, 1);
+  sky.visible = a > 0;
+  starMat.uniforms.uOp.value = a; starMat.uniforms.uTime.value = now * 0.001;
+  lineMat.opacity = a * 0.6;
+  skyFades.forEach(sp => { sp.material.opacity = a * sp.userData.op; });
+  skySpin.rotation.y += dt * (game.level >= LEVELS.length - 1 ? 0.06 : 0.025);
+  // tell him about the constellation closest to the middle of the view
+  spaceS.capT -= dt;
+  if (a > 0.9 && spaceS.capT <= 0) {
+    spaceS.capT = 0.5;
+    const fwd = camera.getWorldDirection(_v); let best = null, bd = 0.93;
+    skyInfo.forEach(si => { const d = si.dir.clone().applyMatrix4(skySpin.matrixWorld).sub(sky.position).normalize().dot(fwd); if (d > bd) { bd = d; best = si; } });
+    if (best && best.name !== spaceS.cap) { spaceS.cap = best.name; $('sky').innerHTML = '✨ ' + best.fact; $('sky').classList.remove('hide'); }
+  }
+}
 
 /* ----------------------------- glove skins ----------------------------- */
 const galaxyTex = canvasTex(512, 256, (g, w, h) => {
@@ -165,6 +354,84 @@ const SKIN_C = 0xe0a782, GS = 0.66;            // GS: glove size
 const skinM = new THREE.MeshStandardMaterial({ color: SKIN_C, roughness: 0.6 });
 const sleeveM = new THREE.MeshStandardMaterial({ color: 0x1e5fd6, roughness: 0.6 });
 const glowTex = canvasTex(128, 128, (g, w) => { const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,.45)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, w); });
+/* Real fists: a palm, four curled fingers (three bones each: the first
+   bones make the flat front of the fist, the middle bones fold back under,
+   the tips tuck into the palm), knuckles on top, and the thumb wrapped
+   across the front. All one smooth skin. Knuckles point down -z, the back
+   of the hand is +y, like the gloves. */
+const HS = 1.5;                                          // fist size
+function mergeGeos(list) {
+  let n = 0, ni = 0; list.forEach(g => { n += g.attributes.position.count; ni += g.index.count; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), ind = new Uint32Array(ni);
+  let o = 0, io = 0;
+  list.forEach(g => { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); const gi = g.index.array; for (let i = 0; i < gi.length; i++) ind[io + i] = gi[i] + o; o += g.attributes.position.count; io += gi.length; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(ind, 1));
+  return g;
+}
+const Y1 = new THREE.Vector3(0, 1, 0);
+function capsuleBetween(a, b, r) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = Math.max(0.001, d.length());
+  const g = new THREE.CapsuleGeometry(r, len, 6, 16);
+  g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(Y1, d.normalize()), new THREE.Vector3(1, 1, 1)));
+  return g;
+}
+function blob(p, sx, sy, sz) { const g = new THREE.SphereGeometry(1, 28, 20); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz))); return g; }
+function fistGeo(side) {
+  const I = (x) => -side * x, L = [];                    // + x is toward the thumb
+  L.push(blob([0, 0.0, 0.014], 0.042, 0.025, 0.048));                         // the palm and the back of the hand
+  [[0.026, 0.0098, 1.0], [0.008, 0.0103, 1.06], [-0.01, 0.0097, 1.0], [-0.027, 0.0086, 0.88]].forEach(([x, r, k]) => {
+    const mcp = [I(x), 0.008, -0.034], pip = [I(x * 1.02), -0.032 * k, -0.046 - 0.004 * k], dip = [I(x * 0.98), -0.037 * k, -0.016], tip = [I(x * 0.95), -0.021, -0.002];
+    L.push(capsuleBetween(mcp, pip, r)); L.push(capsuleBetween(pip, dip, r * 0.93)); L.push(capsuleBetween(dip, tip, r * 0.85));
+    L.push(blob([I(x), 0.013, -0.035], r * 1.12, r * 0.95, r * 1.1));          // the knuckle
+  });
+  // the thumb wraps across the front of the folded fingers
+  L.push(capsuleBetween([I(0.034), -0.006, 0.03], [I(0.045), -0.026, -0.004], 0.0128));
+  L.push(capsuleBetween([I(0.045), -0.026, -0.004], [I(0.024), -0.046, -0.03], 0.0115));
+  L.push(capsuleBetween([I(0.024), -0.046, -0.03], [I(0.002), -0.049, -0.044], 0.0104));
+  L.push(blob([I(0.027), -0.019, 0.016], 0.021, 0.019, 0.029));                // the pad of the thumb
+  L.push(blob([I(-0.03), -0.012, 0.02], 0.014, 0.017, 0.03));                  // the pinky side of the palm
+  L.push(capsuleBetween([0, -0.004, 0.04], [0, -0.004, 0.068], 0.021));        // the wrist
+  return mergeGeos(L);
+}
+const FIST = { '-1': fistGeo(-1), '1': fistGeo(1) };
+const skinNat = new THREE.MeshPhysicalMaterial({ color: 0xc68c66, roughness: 0.5, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffc8a8), clearcoat: 0.08, clearcoatRoughness: 0.6 });
+const nailM = new THREE.MeshPhysicalMaterial({ color: 0xf0c4b4, roughness: 0.25, clearcoat: 0.6 });
+// plain skins are hand wraps (like real boxers wear); the special skins turn the whole fist gold, lightning, fire...
+const PLAIN = { red: 1, blue: 1, candy: 1, midnight: 1 };
+let style = S.style === 'glove' ? 'glove' : 'fist';
+/* Arms: one smooth tube from the shoulder through the elbow to the wrist,
+   rebuilt every frame, thick at the shoulder, a biceps bump, narrower at
+   the elbow, a forearm bump, slim at the wrist. A T-shirt sleeve covers the
+   top. */
+const armSkin = new THREE.MeshPhysicalMaterial({ color: 0xc68c66, roughness: 0.55, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffc8a8) });
+function makeSweep(mat, rings, seg) {
+  const pos = new Float32Array(rings * seg * 3), uv = new Float32Array(rings * seg * 2), idx = [];
+  for (let i = 0; i < rings - 1; i++) for (let j = 0; j < seg; j++) { const j1 = (j + 1) % seg, a = i * seg + j, b = (i + 1) * seg + j, c = (i + 1) * seg + j1, d = i * seg + j1; idx.push(a, b, d, b, c, d); }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { uv[(i * seg + j) * 2] = j / seg; uv[(i * seg + j) * 2 + 1] = i / (rings - 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.frustumCulled = false; m.userData = { rings, seg }; scene.add(m); return m;
+}
+const _T = new THREE.Vector3(), _N = new THREE.Vector3(), _B = new THREE.Vector3(), _P = new THREE.Vector3(), _ref = new THREE.Vector3();
+function armRadius(t, f) {
+  if (t < f) { const u = t / f; return 0.053 - 0.011 * u + 0.007 * Math.sin(Math.PI * Math.min(1, u * 1.1)); }
+  const v = (t - f) / (1 - f); return 0.04 + 0.007 * Math.sin(Math.PI * Math.min(1, v * 1.7)) - 0.0125 * v;
+}
+// lay a sweep along shoulder, elbow, wrist, from t0 to t1 of the way, with extra thickness (for the sleeve)
+function updateSweep(mesh, S0, E0, W0, t0, t1, extra) {
+  const { rings, seg } = mesh.userData, pos = mesh.geometry.attributes.position.array;
+  const a = S0.distanceTo(E0), b = E0.distanceTo(W0), f = a / (a + b);
+  const at = (t, out) => t < f ? out.copy(S0).lerp(E0, t / f) : out.copy(E0).lerp(W0, (t - f) / (1 - f));
+  for (let i = 0; i < rings; i++) {
+    const t = t0 + (t1 - t0) * i / (rings - 1);
+    at(t, _P); at(Math.min(1, t + 0.02), _T); at(Math.max(0, t - 0.02), _N); _T.sub(_N).normalize();
+    _ref.set(0, 1, 0); if (Math.abs(_T.dot(_ref)) > 0.9) _ref.set(0, 0, 1);
+    _B.crossVectors(_T, _ref).normalize(); _N.crossVectors(_B, _T);
+    const r = armRadius(t, f) + extra;
+    for (let j = 0; j < seg; j++) { const th = j / seg * Math.PI * 2, c = Math.cos(th) * r, sn = Math.sin(th) * r * 0.9, k = (i * seg + j) * 3; pos[k] = _P.x + _B.x * c + _N.x * sn; pos[k + 1] = _P.y + _B.y * c + _N.y * sn; pos[k + 2] = _P.z + _B.z * c + _N.z * sn; }
+  }
+  mesh.geometry.attributes.position.needsUpdate = true; mesh.geometry.computeVertexNormals();
+}
+
 function makeHand(side) {
   const g = new THREE.Group(); scene.add(g);
   const body = new THREE.Mesh(GLOVE, SKINS[0].mat()); body.castShadow = true; g.add(body);
@@ -175,14 +442,22 @@ function makeHand(side) {
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0735, 0.0735, 0.024, 32), body.material); band.rotation.x = Math.PI / 2; band.position.z = 0.13; g.add(band);
   const label = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.025), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false })); label.rotation.x = -Math.PI / 2 + 0.12; label.position.set(0, 0.122, 0.0); g.add(label);
   g.scale.setScalar(GS);
+  const gloveParts = [body, thumb, cuff, band, label];
+  const fist = new THREE.Group(); fist.scale.setScalar(HS / GS); g.add(fist);
+  const fistMesh = new THREE.Mesh(FIST[side], skinNat); fistMesh.castShadow = true; fist.add(fistMesh);
+  const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), nailM); nail.scale.set(0.0075, 0.0028, 0.009); nail.position.set(-side * 0.005, -0.059, -0.043); nail.rotation.set(0.25, 0, side * 0.3); fist.add(nail);
+  // hand wraps: a band round the hand behind the knuckles and one round the wrist
+  const wrapM = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.85 });
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.042, 32), wrapM); wrap.rotation.x = Math.PI / 2; wrap.scale.set(0.045, 1, 0.0275); wrap.position.set(0, 0.001, 0.0); fist.add(wrap);
+  const wrap2 = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.027, 0.055, 24), wrapM); wrap2.rotation.x = Math.PI / 2; wrap2.position.set(0, -0.004, 0.06); fist.add(wrap2);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); glow.scale.setScalar(0.5); g.add(glow);
   // the arm: a sleeve from the shoulder to the elbow and a forearm to the glove
-  const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.05, 1, 14), sleeveM); upper.castShadow = true; scene.add(upper);
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.042, 1, 14), sleeveM); fore.castShadow = true; scene.add(fore);
+  const upper = makeSweep(sleeveM, 9, 18), fore = makeSweep(armSkin, 30, 18);       // upper: the shirt sleeve; fore: the whole bare arm
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.054, 20, 14), sleeveM); cap.castShadow = true; scene.add(cap);
   // ghost afterimages for the blur at high speed
   const ghosts = [];
   for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(GLOVE, new THREE.MeshBasicMaterial()); m.scale.setScalar(GS); m.visible = false; scene.add(m); ghosts.push(m); }
-  return { side, g, body, thumb, cuff, cuffM, band, glow, upper, fore, ghosts, t: 1, dur: 0.6, type: 'jab', impact: false, queue: null,
+  return { side, g, body, thumb, cuff, cuffM, band, glow, upper, fore, cap, ghosts, gloveParts, fist, fistMesh, nail, wrap, wrap2, wrapM, t: 1, dur: 0.6, type: 'jab', impact: false, queue: null,
     start: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, p: new THREE.Vector3(), q: new THREE.Quaternion(), trail: [] };
 }
 const hands = { '-1': makeHand(-1), '1': makeHand(1) };
@@ -194,7 +469,12 @@ function wear(id) {
     const h = H(s), m = k.mat();
     h.body.material = m; h.thumb.material = m; h.band.material = m; h.cuffM.color.set(k.cuff);
     h.glow.material.color.set(k.glow || k.trail);
-    h.ghosts.forEach(gm => { const g2 = k.mat(); g2.transparent = true; g2.depthWrite = false; g2.opacity = 0.3; gm.material = g2; });
+    const plain = !!PLAIN[k.id], f = style === 'fist';
+    h.gloveParts.forEach(p => { p.visible = !f; });
+    h.fist.visible = f;
+    h.fistMesh.material = plain ? skinNat : m; h.nail.visible = plain;
+    h.wrap.material = h.wrap2.material = plain ? m : h.wrapM; h.wrap.visible = h.wrap2.visible = plain;
+    h.ghosts.forEach(gm => { const g2 = (f && plain ? skinNat : k.mat()).clone(); g2.transparent = true; g2.depthWrite = false; g2.opacity = 0.3; gm.material = g2; gm.geometry = f ? FIST[s] : GLOVE; gm.scale.setScalar(f ? HS : GS); });
   });
 }
 
@@ -214,6 +494,7 @@ const POSE = {};
   };
 });
 const OUT = 0.42, HOLD = 0.5;
+const FRONT = () => style === 'fist' ? 0.065 * HS : 0.15 * GS, WRIST = () => style === 'fist' ? 0.072 * HS : 0.215 * GS;
 const bez = (a, c, b, t, out) => { const u = 1 - t; return out.set(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z); };
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion();
 // where a fist is at time t of a punch (used for the fist and for its blurred copies)
@@ -269,7 +550,8 @@ function levelUp() {
   save();
   toast(L.ic + ' ' + L.name, (L.fact || '') + (bonus ? '  +' + bonus + ' 🪙 for your first time!' : ''));
   if (game.level === 6) { sfx.boom(); flash(0.35); boomRing(); }
-  else if (game.level >= 9) { sfx.boom(); sfx.levelUp(); flash(0.45); boomRing(); }
+  else if (game.level >= 9 && !spaceS.on) { boomRing(); explode(); }
+  else if (game.level >= 9) { sfx.levelUp(); flash(0.3); boomRing(); }
   else sfx.levelUp();
 }
 function fmtMph(m) { return m === Infinity ? '∞' : Math.round(m).toLocaleString(); }
@@ -404,6 +686,8 @@ const sfx = {
   pad: () => { tone(0.14, 170, 60, 0.5, 'sine'); tone(0.06, 2400, 900, 0.18, 'noise'); },
   coin: () => { tone(0.07, 1320, 1320, 0.07, 'square', 0.03); tone(0.14, 1980, 1980, 0.06, 'square', 0.08); },
   levelUp: () => [523, 659, 784, 1047].forEach((f, i) => tone(0.22, f, f, 0.1, 'triangle', i * 0.07)),
+  space: () => { [262, 392, 523, 659, 784, 1047].forEach((f, i) => tone(1.6, f, f, 0.06, 'sine', 0.4 + i * 0.12)); tone(2.2, 120, 2400, 0.12, 'noise', 0.1); },
+  whooshBack: () => tone(1.2, 2400, 200, 0.18, 'noise'),
   boom: () => { tone(1.0, 80, 30, 0.6, 'sine'); tone(0.7, 400, 60, 0.4, 'noise'); },
   buy: () => [784, 988, 1175, 1568].forEach((f, i) => tone(0.25, f, f, 0.1, 'sine', i * 0.08))
 };
@@ -443,6 +727,7 @@ function drawShop() {
     d.addEventListener('click', () => { shopSel = k.id; wear(k.id); drawShop(); });
     box.appendChild(d);
   });
+  $('bFist').classList.toggle('on', style === 'fist'); $('bGlove').classList.toggle('on', style === 'glove');
   const k = skinOf(shopSel), own = S.owned.indexOf(k.id) >= 0, b = $('bBuy');
   if (k.id === S.skin) { b.textContent = '✓ Wearing ' + k.name; b.disabled = true; b.style.opacity = 0.6; $('shopMsg').textContent = 'Tap a glove to try it on.'; }
   else if (own) { b.textContent = '🥊 Wear ' + k.name; b.disabled = false; b.style.opacity = 1; $('shopMsg').textContent = ''; }
@@ -466,16 +751,22 @@ $('bBuy').addEventListener('click', shopAction);
 function start() {
   audio();
   Object.assign(game, { state: 'box', level: 0, prog: 0, idle: 0, combo: 0, comboT: 0, hold: 0, punches: 0 });
+  gymHome();
   pads.forEach(p => { p.on = false; p.g.visible = false; });
   padWait = 0.8;
   $('title').classList.add('hide'); $('hud').classList.remove('hide'); $('help').classList.remove('hide'); $('help').style.opacity = 1;
   toast('🐌 Sleepy fists', 'They start slow. Keep punching to get faster!');
 }
-function home() { game.state = 'title'; game.hold = 0; holdKeys.clear(); ptrs.clear(); $('hud').classList.add('hide'); $('help').classList.add('hide'); $('title').classList.remove('hide'); showBest(); save(); }
+function gymHome() { spaceS.on = false; spaceS.amt = 0; gymParts.forEach(pt => { pt.mode = 'home'; pt.m.position.copy(pt.p0); pt.m.quaternion.copy(pt.q0); pt.m.scale.copy(pt.s0); pt.m.visible = true; }); farFloor.visible = true; $('sky').classList.add('hide'); }
+function home() { gymHome(); game.state = 'title'; game.hold = 0; holdKeys.clear(); ptrs.clear(); $('hud').classList.add('hide'); $('help').classList.add('hide'); $('title').classList.remove('hide'); showBest(); save(); }
 $('bGo').addEventListener('click', start);
 $('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
+$('bView').addEventListener('click', (e) => { e.stopPropagation(); view = view === 'eyes' ? 'behind' : 'eyes'; S.view = view; save(); toast(view === 'eyes' ? '👀 My eyes' : '🎥 Behind me'); });
+function setStyle(st) { style = st; S.style = st; save(); wear(shopSel || S.skin); drawShop(); }
+$('bFist').addEventListener('click', () => setStyle('fist'));
+$('bGlove').addEventListener('click', () => setStyle('glove'));
 
 /* ----------------------------- controls -----------------------------
    Tap: a jab with that side's hand (as soon as the finger touches).
@@ -527,14 +818,39 @@ function fit() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', fit); fit();
-const SH = { '-1': new THREE.Vector3(-0.19, 1.1, -0.1), '1': new THREE.Vector3(0.19, 1.1, -0.1) };
+const SH0 = { '-1': new THREE.Vector3(-0.175, 1.27, 0.07), '1': new THREE.Vector3(0.175, 1.27, 0.07) }, SH = { '-1': new THREE.Vector3(), '1': new THREE.Vector3() };
+/* His upper body: a T-shirt with CHANCE on the back, neck, head and hair.
+   It is drawn when the camera is behind him (🎥), and it always throws
+   its shadow on the gym wall. */
+const shirtM = sleeveM, bodyG = new THREE.Group(); scene.add(bodyG);
+(function makeBody() {
+  const add = (m) => { m.castShadow = true; m.layers.set(1); bodyG.add(m); return m; };
+  // a T-shirt torso: broad shoulders, a narrower waist, flatter front and back
+  const tg = new THREE.SphereGeometry(1, 40, 28), tp = tg.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i);
+    const sh = THREE.MathUtils.smoothstep(y, -0.3, 0.55), top = THREE.MathUtils.smoothstep(y, 0.7, 1);
+    const w = 0.15 + 0.05 * sh - 0.07 * top, d = 0.1 + 0.015 * sh - 0.04 * top;
+    tp.setXYZ(i, x * w / Math.max(0.2, Math.sqrt(Math.max(0, 1 - y * y))) * Math.sqrt(Math.max(0, 1 - y * y)), y * 0.3, z * d);
+  }
+  tg.computeVertexNormals();
+  const torso = add(new THREE.Mesh(tg, shirtM)); torso.position.set(0, 1.0, 0.08);
+  const shorts = add(new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.17, 0.3, 32), new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.5 }))); shorts.position.set(0, 0.66, 0.08); shorts.scale.z = 0.68;
+  const belt = add(new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.158, 0.05, 32), new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 }))); belt.position.set(0, 0.79, 0.08); belt.scale.z = 0.68;
+  const back = add(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.05), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false }))); back.position.set(0, 1.16, 0.197); back.rotation.x = -0.25; back.castShadow = false;
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.048, 0.13, 18), armSkin)).position.set(0, 1.37, 0.06);
+  const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.098, 32, 24), armSkin)); head.position.set(0, 1.5, 0.06); head.scale.set(0.95, 1.08, 1);
+  const hair = add(new THREE.Mesh(new THREE.SphereGeometry(0.104, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.9 })));
+  hair.position.set(0, 1.513, 0.064); hair.rotation.x = 0.6; hair.scale.set(0.98, 1.08, 1.03);
+  [-1, 1].forEach(sd => { add(new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), armSkin)).position.set(sd * 0.095, 1.49, 0.07); });
+})();
+let view = S.view === 'behind' ? 'behind' : 'eyes';
+spot.shadow.camera.layers.enable(1);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function stretch(mesh, a, b) { _m.copy(b).sub(a); const len = _m.length(); mesh.position.copy(a).addScaledVector(_m, 0.5); mesh.quaternion.setFromUnitVectors(UP, _m.divideScalar(len || 1)); mesh.scale.set(1, len, 1); }
-// invisible head and body so the shadow on the wall looks like a whole boxer
-const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-const shHead = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), shadowM); shHead.position.set(0, 1.56, 0.12); shHead.castShadow = true; scene.add(shHead);
-const shBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.2), shadowM); shBody.position.set(0, 1.08, 0.16); shBody.castShadow = true; scene.add(shBody);
 let last = performance.now(), hudT = 0, hue = 0;
+const CAM_EYES = new THREE.Vector3(0, 1.5, 0), CAM_BEHIND = new THREE.Vector3(0.36, 1.74, 1.08), AIM_BEHIND = new THREE.Vector3(0.02, 1.4, -0.9);
+const camPos = (view === 'behind' ? CAM_BEHIND : CAM_EYES).clone(), camAim = (view === 'behind' ? AIM_BEHIND : LOOK).clone();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
@@ -554,7 +870,9 @@ function frame(now) {
   // speed slips back slowly when he stops punching
   if (boxing) {
     game.idle += dt;
-    if (game.idle > 1.6) { game.prog -= dt * 7; if (game.prog < 0) { if (game.level > 0) { game.level--; game.prog = need(game.level) * 0.6; } else game.prog = 0; } }
+    // (out in space he gets longer to look at the stars before slowing down)
+    if (game.idle > (spaceS.on ? 7 : 1.6)) { game.prog -= dt * 7; if (game.prog < 0) { if (game.level > 0) { game.level--; game.prog = need(game.level) * 0.6; } else game.prog = 0; } }
+    if (spaceS.on && game.level < 9) rebuild();
     if (game.comboT > 0) game.comboT -= dt;
     padWait -= dt; if (padWait <= 0) { padWait = 0.25; if (pads.filter(p => p.on).length < (game.level >= 5 ? 3 : 2)) spawnPad(); }
   }
@@ -563,6 +881,12 @@ function frame(now) {
   const target = game.level >= LEVELS.length - 1 ? Infinity : nextMph === Infinity ? L.mph : Math.exp(Math.log(L.mph) + (Math.log(nextMph) - Math.log(L.mph)) * frac * 0.9);
   if (target === Infinity) game.mph = Infinity; else { if (game.mph === Infinity) game.mph = target; game.mph += (target - game.mph) * Math.min(1, dt * 5); }
 
+  // his body twists into each punch, and the shoulders go with it
+  let twist = 0;
+  [-1, 1].forEach(s => { const h = H(s); const ext = h.t >= 1 || game.shop ? 0 : h.t < OUT ? h.t / OUT : h.t < HOLD ? 1 : 1 - (h.t - HOLD) / (1 - HOLD); twist += s * 0.2 * ext * (h.type === 'hook' ? 1.5 : 1); });
+  bodyG.rotation.y += (twist - bodyG.rotation.y) * Math.min(1, dt * 18);
+  bodyG.position.y = Math.sin(now * 0.0022) * 0.004;
+  [-1, 1].forEach(s => { SH[s].copy(SH0[s]).sub(_v.set(0, 0, 0.06)).applyAxisAngle(Y1, bodyG.rotation.y).add(_v.set(0, bodyG.position.y, 0.06)); });
   // the fists
   hue = (hue + dt * 0.35) % 1;
   [-1, 1].forEach(s => {
@@ -577,7 +901,7 @@ function frame(now) {
       poseAt(h, h.t, h.type, h.p, h.q);
       if (!h.impact && h.t >= OUT) {
         h.impact = true;
-        const front = _a.set(0, 0, -0.15 * GS).applyQuaternion(h.q).add(h.p);
+        const front = _a.set(0, 0, -FRONT()).applyQuaternion(h.q).add(h.p);
         const hit = checkPads(h);
         if (!hit) addPunch(1);
         if (game.level >= 3 && Math.random() < 6 / LEVELS[game.level].rate) ring(front, skinNow.trail, 0.5 + game.level * 0.1);
@@ -593,9 +917,10 @@ function frame(now) {
     }
     h.g.position.copy(h.p); h.g.quaternion.copy(h.q);
     // the arm follows the glove
-    const wrist = _a.set(0, 0, 0.215 * GS).applyQuaternion(h.q).add(h.p), sh = SH[s];
+    const wrist = _a.set(0, style === 'fist' ? -0.004 * HS : 0, WRIST()).applyQuaternion(h.q).add(h.p), sh = SH[s];
     const reach = Math.min(1, sh.distanceTo(wrist) / 0.95), elbow = _b.copy(sh).lerp(wrist, 0.5); elbow.y -= 0.16 * (1 - reach) + 0.04; elbow.x += s * (0.1 - 0.06 * reach);
-    stretch(h.upper, sh, elbow); stretch(h.fore, elbow, wrist); h.upper.visible = h.fore.visible = !game.shop;
+    updateSweep(h.fore, sh, elbow, wrist, 0, 1, 0); updateSweep(h.upper, sh, elbow, wrist, 0, 0.24, 0.011); h.cap.position.copy(sh);
+    h.upper.visible = h.fore.visible = h.cap.visible = !game.shop;
     // the blur: see-through copies along the punch's path, more of them the faster he goes
     const blur = game.state === 'box' && !game.shop && h.t < 1 ? Math.min(12, Math.max(0, game.level - 2) * 1.5) : 0;
     h.ghosts.forEach((gm, i) => {
@@ -613,7 +938,7 @@ function frame(now) {
     h.glow.material.opacity = Math.min(0.6, always * 0.75 + sp * 0.35);
     h.glow.scale.setScalar(0.42 + sp * 0.35 + (skinNow.fx === 'fire' ? Math.sin(now * 0.02 + s) * 0.04 : 0));
     // the trail
-    const front = _a.set(0, 0.02, -0.12 * GS).applyQuaternion(h.q).add(h.p);
+    const front = _a.set(0, 0.01, -FRONT() * 0.85).applyQuaternion(h.q).add(h.p);
     h.trail.unshift(front.clone()); if (h.trail.length > TN) h.trail.pop();
     const tr = trails[s], tp = tr.geometry.attributes.position.array, tc = tr.geometry.attributes.color.array;
     const strength = game.shop ? 0 : game.state === 'box' ? Math.min(0.6, 0.2 + game.level * 0.05) : 0.15;
@@ -662,12 +987,16 @@ function frame(now) {
   $('lines').style.opacity = game.state === 'box' && !game.shop ? Math.max(0, Math.min(0.7, (game.level - 3) * 0.1 + game.hold * 0.1)) : 0;
   $('lines').style.transform = 'rotate(' + Math.random() * 6 + 'deg)';
   if (whir) { const on = boxing && game.hold > 0.5 && L.rate > 10; whir.g.gain.setTargetAtTime(S.sound && on ? 0.08 : 0, ac.currentTime, 0.06); whir.bp.frequency.setTargetAtTime(600 + game.level * 260, ac.currentTime, 0.1); }
-  camera.position.set(rnd(-1, 1) * game.shake, 1.5 + rnd(-1, 1) * game.shake, 0); camera.lookAt(LOOK); game.shake *= Math.exp(-dt * 18);
+  const behind = view === 'behind' && !game.shop;
+  camPos.lerp(behind ? CAM_BEHIND : CAM_EYES, Math.min(1, dt * 6)); camAim.lerp(behind ? AIM_BEHIND : LOOK, Math.min(1, dt * 6));
+  camera.position.copy(camPos).add(_v.set(rnd(-1, 1) * game.shake, rnd(-1, 1) * game.shake, 0)); camera.lookAt(camAim); game.shake *= Math.exp(-dt * 18);
+  if (behind) camera.layers.enable(1); else camera.layers.disable(1);
+  spaceFrame(dt, now);
   hudT += dt; if (hudT > 0.07 && game.state === 'box') { hudT = 0; hud(); }
   renderer.render(scene, camera);
 }
 
 wear(S.skin);
 showBest();
-window.FISTS = { ok: true, punchDur, S, game, hands, H, pads, LEVELS, SKINS, throwPunch, start, home, openShop, closeShop, shopAction, wear, need, levelUp, select: (id) => { shopSel = id; wear(id); drawShop(); } };
+window.FISTS = { ok: true, setStyle, get style() { return style; }, get view() { return view; }, bodyG, punchDur, spaceS, explode, rebuild, gymParts, skySpin, camera, S, game, hands, H, pads, LEVELS, SKINS, throwPunch, start, home, openShop, closeShop, shopAction, wear, need, levelUp, select: (id) => { shopSel = id; wear(id); drawShop(); } };
 requestAnimationFrame((t) => { last = t; frame(t); });
