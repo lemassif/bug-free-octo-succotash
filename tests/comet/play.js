@@ -46,6 +46,18 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bHome'); await page.click('#bHelp');
     check('the helper switch turns off (and is saved)', await page.evaluate(() => COMET.S.helper === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).helper === false));
     await page.click('#bHelp');
+    // Sky Song: the worlds you woke become an instrument
+    await page.evaluate(() => COMET.home()); await page.click('#bSong');
+    check('Sky Song opens with 12 worlds to play', await page.evaluate(() => COMET.game.state === 'song' && COMET.SONG.keys.length === 12));
+    check('Earth sings (level 3 was won) and Neptune still sleeps', await page.evaluate(() => COMET.SONG.keys[5].open && !COMET.SONG.keys[0].open));
+    { const [x, y] = await page.evaluate(() => COMET.keyScreen(5)); await page.mouse.click(x, y); }
+    check('tapping Earth plays its note (it bounces)', await page.evaluate(() => COMET.SONG.keys[5].pop > 0));
+    await page.click('#bRec'); await page.evaluate(async () => { COMET.playKey(5); await new Promise(r => setTimeout(r, 250)); COMET.playKey(5); }); await page.click('#bRec');
+    check('recording a song saves it', await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.comet.v1')).song.length === 2));
+    await page.click('#bPlaySong');
+    check('▶ plays it back', await until(() => COMET.SONG.keys[5].pop > 0, 3000));
+    await page.click('#bSongDone');
+    check('Done goes back to the title', await page.evaluate(() => COMET.game.state === 'title'));
     // the Comet Shop
     await page.evaluate(() => COMET.home()); await page.click('#bShop');
     check('the Comet Shop opens with tails to pick', await page.evaluate(() => COMET.game.state === 'shop' && document.querySelectorAll('#items .item').length === COMET.TAILS.length));

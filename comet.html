@@ -79,6 +79,12 @@
   .item .pr { display: block; margin-top: 5px; color: var(--gold); font-size: 13px; }
   .item.on { border-color: #8ff0ff; background: rgba(143,240,255,.16); }
   .item.poor { opacity: .55; }
+  #song { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
+  .songTop { text-align: center; background: rgba(10,6,32,.6); border-radius: 22px; padding: 10px 20px 2px; }
+  .songTop .sub { margin: 4px 0 8px; font-size: 16px; }
+  .songBar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; pointer-events: auto; background: rgba(10,6,32,.6); border-radius: 22px; padding: 10px; }
+  .songBar .btn.alt.rec { background: #ff5a7a; color: #fff; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #070418; }
 </style>
 </head>
@@ -104,7 +110,8 @@
     <h1>LITTLE<br>COMET</h1>
     <div class="sub">Fling a little comet through real gravity.<br>Fly close to the sleeping worlds to wake them up.</div>
     <div class="row"><button class="btn big" id="bPlay">☄️ PLAY</button></div>
-    <div class="row"><button class="btn alt" id="bShop">🛍️ Comet Shop</button><button class="btn alt toggle" id="bHelp">⭐ Pip helps: ON</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
+    <div class="row"><button class="btn alt" id="bSong">🎵 Sky Song</button><button class="btn alt" id="bShop">🛍️ Comet Shop</button></div>
+    <div class="row"><button class="btn alt toggle" id="bHelp">⭐ Pip helps: ON</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
     <div id="levels"></div>
     <div class="row"><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
     <div id="build" style="color:var(--mute);font-size:13px;font-weight:700;margin-top:6px"></div>
@@ -127,6 +134,13 @@
     <div class="tabs"><button class="tab on" data-tab="tails">Tails</button><button class="tab" data-tab="sparks">Sparkles</button></div>
     <div id="items"></div>
     <div class="row"><button class="btn big" id="bShopDone">✅ Done</button></div>
+  </div>
+</div>
+
+<div id="song" class="hide">
+  <div class="songTop"><h2>🎵 Sky Song</h2><div class="sub" id="songSub">Tap the worlds you woke. Each one sings its own note!</div></div>
+  <div class="songBar">
+    <button class="btn alt" id="bRec">⏺ Record</button><button class="btn alt" id="bPlaySong">▶ My song</button><button class="btn alt" id="bPipSong">⭐ Pip plays</button><button class="btn" id="bSongDone">✅ Done</button>
   </div>
 </div>
 

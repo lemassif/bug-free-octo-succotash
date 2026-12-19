@@ -77,6 +77,12 @@
   .item .pr { display: block; margin-top: 5px; color: var(--gold); font-size: 13px; }
   .item.on { border-color: #8ff0ff; background: rgba(143,240,255,.16); }
   .item.poor { opacity: .55; }
+  #song { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
+  .songTop { text-align: center; background: rgba(10,6,32,.6); border-radius: 22px; padding: 10px 20px 2px; }
+  .songTop .sub { margin: 4px 0 8px; font-size: 16px; }
+  .songBar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; pointer-events: auto; background: rgba(10,6,32,.6); border-radius: 22px; padding: 10px; }
+  .songBar .btn.alt.rec { background: #ff5a7a; color: #fff; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #070418; }
 </style>
 </head>
@@ -102,7 +108,8 @@
     <h1>LITTLE<br>COMET</h1>
     <div class="sub">Fling a little comet through real gravity.<br>Fly close to the sleeping worlds to wake them up.</div>
     <div class="row"><button class="btn big" id="bPlay">☄️ PLAY</button></div>
-    <div class="row"><button class="btn alt" id="bShop">🛍️ Comet Shop</button><button class="btn alt toggle" id="bHelp">⭐ Pip helps: ON</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
+    <div class="row"><button class="btn alt" id="bSong">🎵 Sky Song</button><button class="btn alt" id="bShop">🛍️ Comet Shop</button></div>
+    <div class="row"><button class="btn alt toggle" id="bHelp">⭐ Pip helps: ON</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
     <div id="levels"></div>
     <div class="row"></div>
     <div id="build" style="color:var(--mute);font-size:13px;font-weight:700;margin-top:6px"></div>
@@ -125,6 +132,13 @@
     <div class="tabs"><button class="tab on" data-tab="tails">Tails</button><button class="tab" data-tab="sparks">Sparkles</button></div>
     <div id="items"></div>
     <div class="row"><button class="btn big" id="bShopDone">✅ Done</button></div>
+  </div>
+</div>
+
+<div id="song" class="hide">
+  <div class="songTop"><h2>🎵 Sky Song</h2><div class="sub" id="songSub">Tap the worlds you woke. Each one sings its own note!</div></div>
+  <div class="songBar">
+    <button class="btn alt" id="bRec">⏺ Record</button><button class="btn alt" id="bPlaySong">▶ My song</button><button class="btn alt" id="bPipSong">⭐ Pip plays</button><button class="btn" id="bSongDone">✅ Done</button>
   </div>
 </div>
 
@@ -602,10 +616,11 @@ function win() {
   game.state = 'won'; sfx.win();
   const n = game.shots <= L.par ? 3 : game.shots <= L.par + 1 ? 2 : 1;
   const prev = S.stars[game.li] || 0; if (n > prev) S.stars[game.li] = n;
+  const joined = prev ? [] : KEYS.filter(k => k.lv === game.li).map(k => k.name);
   S.dust += game.dust; save();
   $('winT').textContent = game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
   $('winS').textContent = '⭐'.repeat(n) + '☆'.repeat(3 - n);
-  $('winF').innerHTML = '💡 ' + L.fact + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust. You have ' + S.dust + ' in all for the Comet Shop.' : '');
+  $('winF').innerHTML = '💡 ' + L.fact + (joined.length ? '<br><br>🎵 ' + joined.join(' and ') + (joined.length > 1 ? ' joined' : ' joined') + ' your Sky Song!' : '') + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust. You have ' + S.dust + ' in all for the Comet Shop.' : '');
   $('bNext').textContent = game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
   const li = game.li; setTimeout(() => { if (game.li === li && game.state === 'won') $('win').classList.remove('hide'); }, 600);
 }
@@ -730,6 +745,135 @@ $('bSnd').textContent = S.sound ? '🔊' : '🔇';
 $('bAgain').addEventListener('click', () => startLevel(game.li));
 $('bNext').addEventListener('click', () => { if (game.li < LEVELS.length - 1) startLevel(game.li + 1); else home(); });
 
+/* ----------------------------- Sky Song: the worlds you wake become an instrument -----------------------------
+   Every planet you wake in the levels joins the Sky Song. Big, far-out planets sing low notes and small,
+   close-in ones sing high notes, like the keys of a piano. Tap them to play, record a song, and play it back. */
+const KEYS = [
+  { name: 'Neptune', lv: 8, look: 'neptune', color: 0x3a6ae8, r: 1.05, f: 196.0, kind: 'ice' },
+  { name: 'Uranus', lv: 7, look: 'ice', color: 0x8fe0e8, r: 1.05, f: 220.0, kind: 'ice' },
+  { name: 'Saturn', lv: 6, look: 'saturn', color: 0xe8cc90, r: 1.2, f: 261.63, kind: 'gas', rings: true },
+  { name: 'Jupiter', lv: 5, look: 'jupiter', color: 0xd8a878, r: 1.4, f: 293.66, kind: 'gas' },
+  { name: 'Mars', lv: 3, look: 'mars', color: 0xd0623a, r: 0.7, f: 329.63, kind: 'rock' },
+  { name: 'Earth', lv: 2, look: 'earth', color: 0x3f8ad8, r: 0.85, f: 392.0, kind: 'rock' },
+  { name: 'Venus', lv: 1, look: 'cloud', color: 0xf0d08a, r: 0.82, f: 440.0, kind: 'rock' },
+  { name: 'Mercury', lv: 0, look: 'rock', color: 0xb9a99a, r: 0.6, f: 523.25, kind: 'rock' },
+  { name: 'Moon', lv: 2, look: 'rock', color: 0xd8d4cc, r: 0.5, f: 659.25, kind: 'bell', row: 1 },
+  { name: 'Pluto', lv: 9, look: 'pluto', color: 0xe8d0b0, r: 0.5, f: 587.33, kind: 'bell', row: 1 },
+  { name: 'Two Stars', lv: 10, look: 'star', color: 0xffd060, r: 0.8, f: 783.99, kind: 'twinkle', row: 1, star: true },
+  { name: 'Black Hole', lv: 11, look: 'hole', color: 0x000000, r: 0.7, f: 65.4, kind: 'boom', row: 1, hole: true }
+];
+const songG = new THREE.Group(); songG.visible = false; scene.add(songG);
+const SONG = { keys: [], rec: null, playing: [], cometTo: null, ripples: [] };
+const keyOpen = (k) => (S.stars[k.lv] || 0) > 0;
+function playKey(i, quiet) {
+  const k = KEYS[i]; if (!k) return;
+  audio();
+  const f = k.f;
+  if (k.kind === 'gas') { tone(f, 1.8, 0.16, 'sine'); tone(f * 2, 1.4, 0.05, 'triangle', 0.02); tone(f * 1.5, 1.6, 0.04, 'sine', 0.05); }
+  else if (k.kind === 'ice') { tone(f, 1.6, 0.15, 'sine'); tone(f * 3, 1.0, 0.04, 'sine', 0.01); tone(f * 2, 1.2, 0.05, 'triangle', 0.03); }
+  else if (k.kind === 'rock') { tone(f, 1.4, 0.15, 'sine'); tone(f * 2.76, 0.6, 0.05, 'sine'); tone(f * 2, 0.9, 0.04, 'triangle', 0.02); }
+  else if (k.kind === 'bell') { tone(f, 1.8, 0.12, 'sine'); tone(f * 2.76, 1.0, 0.05, 'sine'); tone(f * 5.4, 0.5, 0.03, 'sine'); }
+  else if (k.kind === 'twinkle') [0, 2, 4].forEach((s, j) => tone(SCALE[5 + s] * 1.0, 0.8, 0.07, 'triangle', j * 0.06));
+  else if (k.kind === 'boom') { tone(f, 1.6, 0.3, 'sine', 0, 40); tone(400, 0.9, 0.08, 'noise', 0, 80); }
+  tone(f * (k.kind === 'boom' ? 1 : 1), 1.2, 0.035, 'sine', 0.28);     // a soft echo, like singing in a big room
+  const key = SONG.keys[i]; if (key) { key.pop = 1; SONG.cometTo = key.g.position; ripple(key); }
+  if (SONG.rec && !quiet) { SONG.rec.notes.push([Math.round(performance.now() - SONG.rec.t0), i]); if (SONG.rec.notes.length >= 120) stopRec(); }
+}
+const rippleGeo = new THREE.RingGeometry(0.92, 1, 48);
+function ripple(key) {
+  const m = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: KEYS[key.i].hole ? 0xb48aff : KEYS[key.i].color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.copy(key.g.position); m.userData.r = KEYS[key.i].r * 1.2 * key.g.userData.base; songG.add(m); SONG.ripples.push(m);
+}
+function songPos(u, v, out) { return camera.aspect < 1 ? out.set(v, 0, u) : out.set(u, 0, -v); }     // u runs across the screen, v up it
+function buildSong() {
+  while (songG.children.length) songG.remove(songG.children[0]);
+  SONG.ripples = [];
+  const tall = camera.aspect < 1, W = tall ? 12.4 : 16.5;
+  // wide: the eight planets in one row (low notes on the left, like a piano) and the extras below; tall: three rows of four
+  const rows = tall ? [KEYS.slice(0, 4), KEYS.slice(4, 8), KEYS.slice(8)] : [KEYS.filter(k => !k.row), KEYS.filter(k => k.row)];
+  const vs = tall ? [9.5, 1.5, -6.5] : [4, -5];
+  SONG.keys = KEYS.map((k, i) => {
+    const ri = rows.findIndex(rw => rw.includes(k)), row = rows[ri], j = row.indexOf(k), n = row.length;
+    const u = -W + (j + 0.5) * (2 * W / n), v = vs[ri];
+    const g = new THREE.Group(); songPos(u, v, g.position); songG.add(g);
+    g.userData.base = tall ? 1.45 : 1.25;
+    const open = keyOpen(k);
+    let mesh;
+    if (k.hole) { mesh = new THREE.Mesh(new THREE.SphereGeometry(k.r, 32, 20), new THREE.MeshBasicMaterial({ color: 0x000000 })); g.add(glow(0x9a5aff, k.r * 5, open ? 0.6 : 0.15)); }
+    else if (k.star) { mesh = new THREE.Group(); [[-0.45, 0xffd060, 0.55], [0.5, 0xff6a4a, 0.42]].forEach(([dx, c, rr]) => { const s = new THREE.Mesh(new THREE.SphereGeometry(rr, 24, 16), new THREE.MeshBasicMaterial({ color: open ? c : 0x5c5c72 })); s.position.x = dx; mesh.add(s); }); }
+    else mesh = new THREE.Mesh(new THREE.SphereGeometry(k.r, 36, 24), new THREE.MeshStandardMaterial({ map: surface(k.look, k.color), roughness: 0.85, color: open ? 0xffffff : sleepCol.clone(), emissive: new THREE.Color(k.color), emissiveIntensity: open ? 0.18 : 0.02 }));
+    mesh.rotation.z = 0.3; g.add(mesh);
+    if (k.rings) { const ring = new THREE.Mesh(new THREE.RingGeometry(k.r * 1.3, k.r * 1.75, 64), new THREE.MeshBasicMaterial({ color: open ? 0xe8d8a8 : 0x5c5c72, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.rotateOnWorldAxis(tall ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), -1.0); g.add(ring); }
+    const halo = glow(k.hole ? 0x9a5aff : k.color, k.r * 4.5, open ? 0.35 : 0); g.add(halo);
+    const label = nameSprite(open ? k.name : 'Level ' + (k.lv + 1)); label.material.opacity = open ? 0.9 : 0.5; label.scale.set(4.2, 1.05, 1);
+    if (tall) label.position.set(-(k.r + 1.1), 0, 0); else label.position.set(0, 0, k.r + 1.0); g.add(label);
+    let zz = null;
+    if (!open) { zz = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, opacity: 0.8, depthWrite: false })); zz.scale.setScalar(0.9); zz.position.set(k.r * 0.7, k.r + 0.6, -k.r * 0.5); g.add(zz); }
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(Math.max(1.5, k.r * 1.4), 10, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.userData.i = i; g.add(hit);
+    return { i, g, mesh, halo, hit, open, zz, pop: 0 };
+  });
+}
+function openSong() {
+  audio(); clearTimeout(winT);
+  game.state = 'song'; game.aim = null; level.visible = false; sunGroup.visible = false;
+  ['title', 'win', 'hud', 'pip'].forEach(id => $(id).classList.add('hide')); $('song').classList.remove('hide');
+  buildSong(); songG.visible = true;
+  const n = SONG.keys.filter(k => k.open).length;
+  $('songSub').textContent = n ? 'Tap the worlds you woke. Each one sings its own note!' : 'Wake worlds in the levels and they will sing here!';
+  $('bPlaySong').disabled = !(S.song && S.song.length); $('bPlaySong').style.opacity = S.song && S.song.length ? 1 : 0.45;
+  game.p.set(0, 0, 0); SONG.cometTo = null;
+}
+function closeSong() { stopSongPlay(); if (SONG.rec) stopRec(); songG.visible = false; $('song').classList.add('hide'); home(); }
+function tapSong(cx, cy) {
+  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(SONG.keys.map(k => k.hit), false)[0];
+  if (!hit) return;
+  const key = SONG.keys[hit.object.userData.i];
+  if (key.open) playKey(key.i);
+  else { tone(150, 0.4, 0.06, 'triangle'); toast('Wake ' + KEYS[key.i].name + ' in level ' + (KEYS[key.i].lv + 1) + '!'); key.pop = 0.5; }
+}
+function startRec() { stopSongPlay(); SONG.rec = { t0: performance.now(), notes: [] }; $('bRec').textContent = '⏹ Stop'; $('bRec').classList.add('rec'); toast('Recording! Tap the worlds.'); setTimeout(() => { if (SONG.rec && performance.now() - SONG.rec.t0 > 29500) stopRec(); }, 30000); }
+function stopRec() {
+  const r = SONG.rec; SONG.rec = null; $('bRec').textContent = '⏺ Record'; $('bRec').classList.remove('rec');
+  if (r && r.notes.length) { const t0 = r.notes[0][0]; S.song = r.notes.map(([t, i]) => [t - t0, i]); save(); toast('Song saved! Tap ▶ to hear it.'); $('bPlaySong').disabled = false; $('bPlaySong').style.opacity = 1; }
+}
+function stopSongPlay() { SONG.playing.forEach(clearTimeout); SONG.playing = []; }
+function playSong(notes) { stopSongPlay(); notes.forEach(([t, i]) => SONG.playing.push(setTimeout(() => playKey(i, true), t + 200))); }
+function pipSong() {
+  const open = KEYS.map((k, i) => i).filter(i => keyOpen(KEYS[i]) && !KEYS[i].hole);
+  if (!open.length) { toast('Wake some worlds first!'); return; }
+  open.sort((a, b) => KEYS[a].f - KEYS[b].f);
+  const notes = []; let j = Math.floor(open.length / 2);
+  for (let n = 0; n < 16; n++) { notes.push([n * 330 + (n % 4 === 3 ? 160 : 0), open[j]]); j = clamp(j + [-1, 1, 1, -1, 2, -2, 0][Math.floor(Math.random() * 7)], 0, open.length - 1); }
+  notes.push([16 * 330 + 200, open[0]]);
+  playSong(notes);
+}
+$('bSong').addEventListener('click', openSong);
+$('bSongDone').addEventListener('click', closeSong);
+$('bRec').addEventListener('click', () => SONG.rec ? stopRec() : startRec());
+$('bPlaySong').addEventListener('click', () => { if (S.song && S.song.length) playSong(S.song); });
+$('bPipSong').addEventListener('click', pipSong);
+function songFrame(dt, now) {
+  for (const k of SONG.keys) {
+    k.pop = Math.max(0, k.pop - dt * 2.2);
+    const s = 1 + 0.35 * Math.sin(k.pop * Math.PI) * (k.pop > 0 ? 1 : 0);
+    k.g.scale.setScalar(s * k.g.userData.base);
+    k.mesh.rotation.y += dt * 0.35;
+    if (k.open) k.halo.material.opacity = 0.3 + k.pop * 0.6;
+    if (k.zz) k.zz.material.opacity = 0.5 + 0.4 * Math.sin(now * 0.003 + k.i);
+    k.g.position.y = k.open ? Math.sin(now * 0.0016 + k.i * 0.7) * 0.15 : 0;
+  }
+  for (let j = SONG.ripples.length - 1; j >= 0; j--) {
+    const m = SONG.ripples[j]; m.userData.r += dt * 4; m.scale.setScalar(m.userData.r); m.material.opacity -= dt * 1.3;
+    if (m.material.opacity <= 0) { songG.remove(m); m.material.dispose(); SONG.ripples.splice(j, 1); }
+  }
+  // Little Comet zooms to each world as it sings, and floats about in between
+  const tgt = SONG.cometTo ? _v.set(SONG.cometTo.x, 0, SONG.cometTo.z).add(songPos(0, 1.6, new THREE.Vector3())) : songPos(Math.sin(now * 0.0005) * 6, 0.4, new THREE.Vector3());
+  const before = game.p.clone(); game.p.lerp(tgt, Math.min(1, dt * 5)); game.v.copy(game.p).sub(before).divideScalar(Math.max(dt, 0.001));
+  if (game.v.lengthSq() < 0.5) game.v.set(-0.8, 0, 0.3);
+  awayFromSun.copy(game.v).negate().normalize();
+}
+
 /* ----------------------------- aiming: pull back and let go ----------------------------- */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
 function toWorld(cx, cy, out) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, out); }
@@ -737,6 +881,7 @@ const PULL = 2.4, VMAX = 24;
 function aimVel(from, to) { const dx = from.x - to.x, dz = from.z - to.z, d = Math.hypot(dx, dz), sp = Math.min(VMAX, d * PULL); return d < 0.01 ? [0, 0] : [dx / d * sp, dz / d * sp]; }
 canvas.addEventListener('pointerdown', (e) => {
   audio();
+  if (game.state === 'song') { tapSong(e.clientX, e.clientY); return; }
   if (game.state !== 'aim') return;
   const w = toWorld(e.clientX, e.clientY, new THREE.Vector3()); if (!w) return;
   game.aim = { id: e.pointerId, from: w.clone(), to: w.clone() };
@@ -766,7 +911,7 @@ function fitCamera() {
   else { camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist * 0.92 + 1); camera.lookAt(0, 0, 1.2); }
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', fitCamera);
+addEventListener('resize', () => { fitCamera(); if (game.state === 'song') buildSong(); });
 
 /* ----------------------------- each frame ----------------------------- */
 let last = performance.now();
@@ -774,7 +919,8 @@ const _a = { x: 0, z: 0 }, _v = new THREE.Vector3(), awayFromSun = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
-  const playing = game.state !== 'title' && game.state !== 'shop';
+  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song';
+  if (game.state === 'song') songFrame(dt, now);
   if (playing && L) {
     // fly: fixed little steps, with the worlds' clock moving exactly with them, so a launch always flies the same
     // path (the one the dotted line showed)
@@ -816,7 +962,7 @@ function frame(now) {
     song(dt);
   }
   // the comet and its tail (which points away from the Sun)
-  comet.visible = playing && game.state !== 'reset';
+  comet.visible = (playing && game.state !== 'reset') || game.state === 'song';
   comet.position.copy(game.p);
   if (L) { if (L.noSun) awayFromSun.copy(game.v).negate().normalize(); else awayFromSun.set(game.p.x - L.sun[0], 0, game.p.z - L.sun[1]).normalize(); }
   // in the shop, Little Comet flies loops so you can see the tail you picked
@@ -827,10 +973,11 @@ function frame(now) {
     game.v.set(-Math.sin(a) * R, 0, Math.cos(a) * R * 0.55).multiplyScalar(1.1);
     awayFromSun.copy(game.v).negate().normalize();
     comet.visible = true; comet.scale.setScalar(2.4);
-  } else comet.scale.setScalar(1.5);
+  } else comet.scale.setScalar(game.state === 'song' ? 1.8 : 1.5);
+  if (game.state === 'song') awayFromSun.copy(game.v).negate().normalize();
   const tc = tailCols(now);
-  const flying = game.state === 'fly' || game.state === 'shop';
-  if ((playing && (game.state === 'fly' || game.state === 'aim')) || game.state === 'shop') {
+  const flying = game.state === 'fly' || game.state === 'shop' || game.state === 'song';
+  if ((playing && (game.state === 'fly' || game.state === 'aim')) || game.state === 'shop' || game.state === 'song') {
     const sp = game.v.length();
     emitTail(game.p, _v.copy(awayFromSun).multiplyScalar(flying ? 3 + sp * 0.1 : 1.2).addScaledVector(game.v, 0.25), flying ? 6 : 2, 0.35, flying ? 1.1 : 0.6, tc.main);
     if (flying) emitTail(game.p, _v.copy(game.v).multiplyScalar(-0.15), 2, 0.25, 0.7, tc.dust);    // a dusty tail along its path
@@ -870,9 +1017,9 @@ function frame(now) {
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
 drawLevels(); wearLook();
-export const BUILD = { n: 3, date: '2026-12-18', note: 'Pip, a pretend star friend who shows you a way, and a helper mode with bigger wake-up rings.' };
+export const BUILD = { n: 4, date: '2026-12-18', note: 'Sky Song: the worlds you wake become an instrument you can play, record and play back.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, pipHelp, PIP, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });
 
 </script>
