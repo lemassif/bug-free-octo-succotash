@@ -14,9 +14,9 @@
    space bar work too. The caves come from ping-engine.js.
    Progress is saved in this browser only (localStorage).
    ================================================================ */
-import { LEVELS, THEMES, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
+import { LEVELS, THEMES, MAT, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
 
-export const BUILD = { n: 1, date: '2026-12-19', note: 'The first build: 8 dark caves, a squeak you can see, echoes you can hear, and lost pups to bring home.' };
+export const BUILD = { n: 2, date: '2026-12-19', note: 'Walls of hard rock, soft moss, singing crystal and mirror water, each with its own glow and echo.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'), ctx = cv.getContext('2d');
@@ -24,7 +24,7 @@ if (!ctx) { $('msg').textContent = 'PING! needs a newer browser. Try Safari or C
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.ping.v1';
-const S = Object.assign({ done: {}, moths: {}, sound: true, last: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ done: {}, moths: {}, sound: true, last: 0, seen: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -40,7 +40,7 @@ function loadLevel(i) {
   // the rock cells that touch air: the cave's walls
   game.edge = new Uint8Array(cave.W * cave.H);
   for (let y = 1; y < cave.H - 1; y++) for (let x = 1; x < cave.W - 1; x++) { const i = y * cave.W + x; if (cave.grid[i] && (!cave.grid[i - 1] || !cave.grid[i + 1] || !cave.grid[i - cave.W] || !cave.grid[i + cave.W])) game.edge[i] = 1; }
-  game.pending = []; game.rings = []; game.calls = []; game.trail = []; game.words = [];
+  game.pending = []; game.ripples = []; game.sips = {}; game.pingN = 0; game.rings = []; game.calls = []; game.trail = []; game.words = [];
   game.bat = { x: cave.home.x + 1.5, y: cave.home.y, vx: 0, vy: 0, face: 1, flap: 0 };
   game.pups = cave.pups.map((p, k) => ({ x: p.x, y: p.y, hx: p.x, hy: p.y, state: 'lost', seen: -1e9, callT: 1.5 + k * 1.3, ph: Math.random() * 6 }));
   game.moths = cave.moths.map(m => ({ x: m.x, y: m.y, hx: m.x, hy: m.y, got: false, seen: -1e9, ph: Math.random() * 6 }));
@@ -52,16 +52,18 @@ function loadLevel(i) {
 function ping(fromX, fromY, quiet) {
   const b = game.bat, x = fromX ?? b.x, y = fromY ?? b.y, cave = game.cave, now = game.t;
   if (!quiet) { if (game.pingCd > 0) return false; game.pingCd = 0.3; }
-  game.rings.push({ x, y, t0: now });
-  const N = 480, sectors = new Array(16).fill(Infinity);
+  game.rings.push({ x, y, t0: now }); const id = ++game.pingN;
+  const N = 480, sectors = new Array(16).fill(Infinity), smat = new Array(16).fill(0);
   for (let k = 0; k < N; k++) {
     const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), h = raycast(cave, x, y, dx, dy, PING_RANGE);
-    if (h.cell >= 0) { game.pending.push({ t: now + h.d / SOUND_SPEED, cell: h.cell }); const s = Math.floor(k / N * 16); sectors[s] = Math.min(sectors[s], h.d); }
+    if (h.cell >= 0) { game.pending.push({ t: now + h.d / SOUND_SPEED, cell: h.cell, d: h.d, id, quiet }); const s = Math.floor(k / N * 16); if (h.d < sectors[s]) { sectors[s] = h.d; smat[s] = cave.mat[h.cell]; } }
   }
+  // calm pools ripple when the sound reaches them
+  cave.pools.forEach(pl => { const px = clamp(x, pl.x0 + 0.5, pl.x1 + 0.5), py = pl.y + 0.6, dx = px - x, dy = py - y, d = Math.hypot(dx, dy); if (d > PING_RANGE || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.3) game.ripples.push({ x: px, pool: pl, t0: now + d / SOUND_SPEED }); });
   // moths and pups light up too, if the sound can reach them
   const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > PING_RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SOUND_SPEED); };
   game.moths.forEach(m => { if (!m.got) see(m); }); game.pups.forEach(p => { if (p.state === 'lost') see(p); });
-  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d); }); }
+  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); }); }
   return true;
 }
 // Dot can feel the rock right next to her, and Mama's roost is always a little lit
@@ -76,13 +78,28 @@ function lightWall(i, t) {
   if (R[i] < t) R[i] = t;
   for (const o of [-1, 1, -Wc, Wc, -Wc - 1, -Wc + 1, Wc - 1, Wc + 1]) { const j = i + o; if (E[j] && R[j] < t - 0.06) R[j] = t - 0.06; }
 }
+// the sound just reached this bit of wall: crystals sing back, and Dot learns what she found
+const NOTES = [1047, 1175, 1319, 1568, 1760, 2093];
+const MAT_NAME = { [MAT.MOSS]: 'moss', [MAT.CRYSTAL]: 'crystal', [MAT.WATER]: 'water' };
+const MAT_SAY = {
+  moss: 'Soft moss! Soft things soak up sound, so the echo is quiet.',
+  crystal: 'Crystals! Hard, smooth rock sends back a bright, clear echo.',
+  water: 'Water! Smooth water bounces sound back like a mirror. Bats find water to drink this way.'
+};
+function touched(p) {
+  const cave = game.cave, m = cave.mat[p.cell]; if (!m) return;
+  if (m === MAT.CRYSTAL && !p.quiet) { const c = cave.crystals[cave.cid[p.cell]]; if (c && c.rung !== p.id) { c.rung = p.id; c.lit = game.t; sfx.chime(c.note, clamp((c.x - game.bat.x) / 14, -1, 1), p.d / SOUND_SPEED); } }
+  const name = MAT_NAME[m], cx = p.cell % cave.W, cy = Math.floor(p.cell / cave.W);
+  if (game.state === 'play' && !p.quiet && !S.seen[name] && Math.hypot(cx - game.bat.x, cy - game.bat.y) < 13) { S.seen[name] = true; save(); tell(MAT_SAY[name], 4500); }
+}
 /* ----------------------------- each step of play ----------------------------- */
 const STEP = 1 / 120, MAXV = 7;
 function update(dt) {
   game.t += dt; game.pingCd -= dt;
   const b = game.bat, cave = game.cave, now = game.t;
   // reveal rock as the sound reaches it
-  if (game.pending.length) { const keep = []; for (const p of game.pending) { if (p.t <= now) lightWall(p.cell, now); else keep.push(p); } game.pending = keep; }
+  if (game.pending.length) { const keep = []; for (const p of game.pending) { if (p.t <= now) { lightWall(p.cell, now); touched(p); } else keep.push(p); } game.pending = keep; }
+  game.ripples = game.ripples.filter(r => now - r.t0 < 1.8);
   game.rings = game.rings.filter(r => (now - r.t0) * SOUND_SPEED < PING_RANGE + 2);
   game.calls = game.calls.filter(c => now - c.t0 < 1.6);
   game.words = game.words.filter(w => now - w.t0 < 1.2);
@@ -109,6 +126,14 @@ function update(dt) {
   // Dot's path, so the pups can follow it
   const last = game.trail[game.trail.length - 1];
   if (!last || Math.hypot(last.x - b.x, last.y - b.y) > 0.2) { game.trail.push({ x: b.x, y: b.y }); if (game.trail.length > 600) game.trail.shift(); }
+  // skimming a pool: bats drink while they fly
+  game.cave.pools.forEach((pl, k) => {
+    if (b.x > pl.x0 && b.x < pl.x1 + 1 && b.y > pl.y + 0.02 && Math.abs(b.vx) > 0.8 && !(now < (game.sips[k] || 0))) {
+      game.sips[k] = now + 2.5; sfx.plip(0); game.ripples.push({ x: b.x, pool: pl, t0: now }); game.words.push({ x: b.x, y: b.y - 0.8, t0: now, text: 'sip!' });
+      lightWall((pl.y + 1) * cave.W + Math.floor(b.x), now);
+      if (!S.seen.sip) { S.seen.sip = true; save(); tell('Sip! Bats drink while they fly. They skim the water as they zoom by.', 4500); }
+    }
+  });
   // moths
   game.moths.forEach(m => {
     if (m.got) return; m.ph += dt * 2;
@@ -167,17 +192,46 @@ function draw() {
   // the rock that sound has touched
   const x0 = Math.max(0, Math.floor(game.cam.x - W / 2 / cs) - 1), x1 = Math.min(cave.W - 1, Math.ceil(game.cam.x + W / 2 / cs) + 1);
   const y0 = Math.max(0, Math.floor(game.cam.y - H / 2 / cs) - 1), y1 = Math.min(cave.H - 1, Math.ceil(game.cam.y + H / 2 / cs) + 1);
-  const D = dot(rgb), Dw = dot([255, 255, 255]), sz = cs * 1.9;
+  const D = dot(rgb), Dw = dot([255, 255, 255]), sz = cs * 1.9, mat = cave.mat;
+  const Dm = dot([110, 190, 110]), Dc = [dot([235, 200, 255]), dot([170, 240, 255]), dot([255, 215, 245])], Dq = dot([120, 220, 255]);
+  const gems = [];
   ctx.globalCompositeOperation = 'lighter';
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * cave.W + x, r = game.reveal[i]; if (r < -1e8) continue;
-    const age = now - r, a = glowAlpha(age, MEM); if (a <= 0.01) continue;
+    const age = now - r, m = mat[i], a = glowAlpha(age, m === MAT.MOSS ? MEM * 0.6 : MEM); if (a <= 0.01) continue;
     const sx = (x + 0.5 - game.cam.x) * cs + W / 2, sy = (y + 0.5 - game.cam.y) * cs + H / 2;
-    ctx.globalAlpha = a * 0.75; ctx.drawImage(age < 0.25 ? Dw : D, sx - sz / 2, sy - sz / 2, sz, sz);
+    if (!m) { ctx.globalAlpha = a * 0.75; ctx.drawImage(age < 0.25 ? Dw : D, sx - sz / 2, sy - sz / 2, sz, sz); }
+    else if (m === MAT.MOSS) { const z = sz * 1.35; ctx.globalAlpha = a * 0.38; ctx.drawImage(Dm, sx - z / 2, sy - z / 2, z, z); }
+    else if (m === MAT.CRYSTAL) { const tw = 0.75 + 0.25 * Math.sin(now * 5 + x * 1.7 + y), z = sz * 1.1; ctx.globalAlpha = Math.min(1, a * tw); ctx.drawImage(age < 0.3 ? Dw : Dc[(x * 7 + y * 3) % 3], sx - z / 2, sy - z / 2, z, z); if (a > 0.15) gems.push([sx, sy, a, x, y]); }
+    else { ctx.globalAlpha = a * 0.9; ctx.drawImage(age < 0.25 ? Dw : Dq, sx - sz / 2, sy - sz / 2, sz, sz); }
   }
+  // little crystals poking out of the wall
+  ctx.globalCompositeOperation = 'source-over';
+  gems.forEach(([sx, sy, a, x, y]) => { const h = cs * (0.35 + ((x * 13 + y * 7) % 5) * 0.06), w = cs * 0.13, ang = ((x * 31 + y * 17) % 7) / 7 * Math.PI * 2;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang); ctx.globalAlpha = a * 0.85; ctx.fillStyle = ['#efe0ff', '#c8f4ff', '#ffe0f4'][(x * 7 + y * 3) % 3];
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(w, -h * 0.25); ctx.lineTo(w * 0.8, h * 0.3); ctx.lineTo(-w * 0.8, h * 0.3); ctx.lineTo(-w, -h * 0.25); ctx.closePath(); ctx.fill(); ctx.restore(); });
+  // pools of calm water, with ripples where the sound touched them
+  cave.pools.forEach(pl => {
+    let a = 0; for (let x = pl.x0; x <= pl.x1; x++) { const r = game.reveal[(pl.y + 1) * cave.W + x]; if (r > -1e8) a = Math.max(a, glowAlpha(now - r, MEM)); }
+    if (a <= 0.02) return;
+    const l = worldToScreen(pl.x0, pl.y), rr = worldToScreen(pl.x1 + 1, pl.y + 1), top = l.y + cs * 0.4;
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(60,150,230,.35)'; ctx.fillRect(l.x, top, rr.x - l.x, rr.y - top);
+    ctx.strokeStyle = 'rgba(180,240,255,.9)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let sx = l.x; sx <= rr.x; sx += 4) { const wy = top + Math.sin(sx * 0.08 + now * 3) * 1.2; sx === l.x ? ctx.moveTo(sx, wy) : ctx.lineTo(sx, wy); } ctx.stroke();
+  });
+  game.ripples.forEach(rp => { const age = now - rp.t0; if (age < 0) return; const pl = rp.pool, p = worldToScreen(rp.x, pl.y), top = p.y + cs * 0.4;
+    ctx.save(); ctx.beginPath(); const l = worldToScreen(pl.x0, pl.y).x, r2 = worldToScreen(pl.x1 + 1, pl.y).x; ctx.rect(l, top - cs, r2 - l, cs * 2); ctx.clip();
+    for (let k = 0; k < 3; k++) { const rad = (age * 2.4 - k * 0.45) * cs; if (rad <= 0) continue; ctx.globalAlpha = Math.max(0, 0.9 - age * 0.55 - k * 0.2); ctx.strokeStyle = '#d8f6ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, top + 2, rad, rad * 0.22, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore(); });
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
   // the sound rings
   ctx.globalAlpha = 1;
   game.rings.forEach(r => { const rad = (now - r.t0) * SOUND_SPEED, p = worldToScreen(r.x, r.y), f = 1 - rad / PING_RANGE; if (f <= 0) return;
+    // a soft band of sound just behind the front of the ring
+    const outer = rad * cs, inner = Math.max(0, outer - cs * 1.8);
+    if (outer > 2) { const gr = ctx.createRadialGradient(p.x, p.y, inner, p.x, p.y, outer); gr.addColorStop(0, `rgba(${rgb},0)`); gr.addColorStop(0.75, `rgba(${rgb},${(0.1 * f).toFixed(3)})`); gr.addColorStop(1, `rgba(255,255,255,${(0.22 * f).toFixed(3)})`);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, outer, 0, Math.PI * 2); ctx.arc(p.x, p.y, inner, 0, Math.PI * 2, true); ctx.fill(); }
     for (let k = 0; k < 3; k++) { const rr = (rad - k * 0.7) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(${rgb},${(f * (0.55 - k * 0.15)).toFixed(3)})`; ctx.lineWidth = 3 - k; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
   // a pup's call: little pink ripples where the sound starts
   game.calls.forEach(c => { const age = now - c.t0, p = worldToScreen(c.x, c.y); for (let k = 0; k < 3; k++) { const rr = (age * 3 - k * 0.5) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(255,140,200,${Math.max(0, 0.7 - age * 0.45 - k * 0.15).toFixed(3)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
@@ -275,7 +329,14 @@ function tone(f, f2, dur, vol, delay, pan, type) {
 const sfx = {
   // the squeak we hear is much lower than a real bat's: most real bat calls are too high for people to hear
   squeak: () => { tone(3400, 1500, 0.11, 0.16); tone(6800, 3000, 0.08, 0.03, 0, 0, 'triangle'); },
-  echo: (delay, pan, d) => tone(2300, 1500, 0.07, 0.16 * Math.pow(Math.max(0, 1 - d / (PING_RANGE + 2)), 1.3) + 0.01, delay, pan),
+  // each kind of wall sends back its own echo: rock is strong, moss is quiet and dull, crystal is bright, water is clean like a mirror
+  echo: (delay, pan, d, m) => { const v = 0.16 * Math.pow(Math.max(0, 1 - d / (PING_RANGE + 2)), 1.3) + 0.01;
+    if (m === MAT.MOSS) tone(1400, 1000, 0.05, v * 0.3, delay, pan);
+    else if (m === MAT.CRYSTAL) { tone(2700, 2000, 0.06, v, delay, pan); tone(4200, 0, 0.18, v * 0.35, delay, pan, 'triangle'); }
+    else if (m === MAT.WATER) tone(2600, 1800, 0.06, v * 1.2, delay, pan);
+    else tone(2300, 1500, 0.07, v, delay, pan); },
+  chime: (n, pan, delay) => { const f = NOTES[n % NOTES.length]; tone(f, 0, 0.9, 0.07, delay, pan); tone(f * 2, 0, 0.5, 0.025, delay + 0.01, pan); },
+  plip: (pan) => { tone(900, 1700, 0.06, 0.08, 0, pan); tone(700, 1300, 0.08, 0.04, 0.07, pan); },
   eep: (pan, d) => { const v = 0.22 * Math.max(0.08, 1 - d / 60); tone(1900, 2700, 0.09, v, 0, pan); tone(2100, 3000, 0.1, v, 0.14, pan); },
   moth: () => { tone(1320, 0, 0.25, 0.1, 0, 0, 'triangle'); tone(1760, 0, 0.3, 0.08, 0.06, 0, 'triangle'); },
   bonk: () => { tone(170, 70, 0.16, 0.25); tone(320, 120, 0.08, 0.08, 0, 0, 'square'); },
@@ -337,8 +398,10 @@ function drawLevels() {
   $('bPlay').textContent = S.done[0] ? '🔊 PLAY Cave ' + (next + 1) : '🔊 PLAY';
   $('bPlay').onclick = () => startLevel(next);
 }
-let sayT = null;
-function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3000); }
+let sayT = null, sayUntil = 0; const sayQ = [];
+function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayUntil = performance.now() + (ms || 3000); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3000); }
+// say it when the last words are done
+function tell(t, ms) { if (performance.now() > sayUntil && !sayQ.length) say(t, ms); else sayQ.push([t, ms]); }
 $('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
@@ -349,6 +412,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - lastT) / 1000); lastT = now;
   update(dt);
+  if (sayQ.length && performance.now() > sayUntil + 300) { if (game.state === 'play') say(...sayQ.shift()); else sayQ.length = 0; }
   if (game.cave) { const b = game.bat, f = Math.min(1, dt * (game.state === 'title' ? 1 : 4)); game.cam.x += (b.x - game.cam.x) * f; game.cam.y += (b.y - game.cam.y) * f; }
   if (game.state === 'play' && ac && S.sound) { dripT -= dt; if (dripT < 0) { dripT = rnd(2.5, 6); sfx.drip(); } }
   draw();

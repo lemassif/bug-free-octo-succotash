@@ -36,7 +36,8 @@ const FLY = `(async (tx, ty, ms) => {
   ok(await page.isVisible('#title'), 'title screen shows');
   ok((await page.$$('#levels .lv')).length === 8, '8 caves on the title');
   ok((await page.$$('#levels .lv.locked')).length === 7, 'only cave 1 is open at the start');
-  ok(/Build 1/.test(await page.textContent('#build')), 'build stamp shows');
+  const bn = await page.evaluate(() => window.PING.BUILD.n);
+  ok(new RegExp('Build ' + bn + ' ').test(await page.textContent('#build')), 'build stamp shows build ' + bn);
 
   await page.click('#bPlay'); await page.waitForTimeout(400);
   ok(await page.isVisible('#pingBtn'), 'the PING button shows');
@@ -72,6 +73,28 @@ const FLY = `(async (tx, ty, ms) => {
   await page.evaluate(() => { const P = window.PING; P.startLevel(1); const m = P.game.moths[0]; P.teleport(m.x - 0.3, m.y); });
   await page.waitForTimeout(400);
   ok(await page.evaluate(() => window.PING.game.got >= 1), 'touching a moth eats it');
+  // build 2: crystals sing, pools ripple, Dot sips, moss is quiet
+  {
+    const r = await page.evaluate(async () => {
+      const P = window.PING, g = P.game; P.startLevel(3); await new Promise(r => setTimeout(r, 100));
+      const c = g.cave.crystals[0]; let near = null; for (let rr = 1; rr < 6 && !near; rr++) for (let a = 0; a < 16 && !near; a++) { const q = { x: c.x + Math.cos(a / 8 * Math.PI) * rr, y: c.y + Math.sin(a / 8 * Math.PI) * rr }; if (!P.solid(q.x, q.y) && P.path(q)) near = q; }
+      P.teleport(near.x, near.y); await new Promise(r => setTimeout(r, 350)); P.ping(); await new Promise(r => setTimeout(r, 700));
+      const sang = g.cave.crystals.some(k => k.rung > 0);
+      const pl = g.cave.pools[0]; P.teleport((pl.x0 + pl.x1 + 1) / 2, pl.y - 1.5); await new Promise(r => setTimeout(r, 350)); P.ping(); await new Promise(r => setTimeout(r, 250));
+      const rip = g.ripples.length;
+      return { sang, rip, seen: Object.assign({}, P.S.seen) };
+    });
+    await page.screenshot({ path: path.join(OUT, '07b-crystal-pool.png') });
+    ok(r.sang, 'a squeak makes the crystals sing back');
+    ok(r.rip > 0, 'a squeak makes a pool ripple (' + r.rip + ')');
+    ok(r.seen.crystal, 'Dot learns what crystal sounds like ' + JSON.stringify(r.seen));
+    const sip = await page.evaluate(async () => {
+      const P = window.PING, g = P.game, pl = g.cave.pools[0]; P.teleport(pl.x0 + 0.6, pl.y + 0.3); g.auto = { x: pl.x1 + 3, y: pl.y + 0.4 };
+      await new Promise(r => setTimeout(r, 900)); g.auto = null; return !!P.S.seen.sip;
+    });
+    ok(sip, 'skimming a pool makes Dot sip');
+    ok(await page.evaluate(() => { const g = window.PING.game; return g.cave.mat.some(v => v === 1) || window.PING.LEVELS[3].moss === 0; }), 'the cave has moss');
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');

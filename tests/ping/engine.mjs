@@ -1,6 +1,6 @@
 // PING! engine test: every cave is the same each time, and Dot can fly from home
 // to every pup and every moth and back. Run: node tests/ping/engine.mjs
-import { LEVELS, makeCave, path, raycast, collide, solid, BAT_R } from '../../ping-engine.js';
+import { LEVELS, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
 let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 const t0 = Date.now();
 LEVELS.forEach((lv, i) => {
@@ -19,6 +19,15 @@ LEVELS.forEach((lv, i) => {
   const p = { x: c.home.x, y: c.home.y, vx: 0, vy: 0 };
   for (let s = 0; s < 400; s++) { p.vx = -8; p.vy = 0; p.x += p.vx / 60; collide(c, p, BAT_R); }
   ok(!solid(c, p.x, p.y) && !solid(c, p.x - BAT_R + 0.05, p.y), tag + ': Dot stays out of the rock');
-  console.log(`${tag}: ${c.W}x${c.H}, ${c.pups.length} pups, ${c.moths.length} moths, farthest pup ${longest} cells away`);
+  // what the walls are made of: the same every time, only on walls, pools lie on a floor and never block the way
+  ok(c.mat.every((v, k) => v === c2.mat[k]), tag + ': the walls are the same every time');
+  let bad = 0, counts = [0, 0, 0, 0];
+  c.mat.forEach((v, k) => { if (!v) return; counts[v]++; if (!c.grid[k]) bad++; });
+  ok(!bad, tag + ': moss, crystal and pool floors are all on rock');
+  ok(c.crystals.length === lv.crystals, tag + `: ${lv.crystals} crystal clusters (${c.crystals.length})`);
+  ok(c.pools.length === lv.pools, tag + `: ${lv.pools} pools (${c.pools.length})`);
+  if (lv.moss) ok(counts[MAT.MOSS] > lv.moss * 3, tag + ': there is moss');
+  c.pools.forEach((p, k) => { for (let x = p.x0; x <= p.x1; x++) ok(!c.grid[p.y * c.W + x] && c.grid[(p.y + 1) * c.W + x], tag + `: pool ${k + 1} lies on a floor`); ok(path(c, c.home, { x: (p.x0 + p.x1 + 1) / 2, y: p.y - 0.5 }), tag + `: Dot can fly to pool ${k + 1}`); });
+  console.log(`${tag}: ${c.W}x${c.H}, ${c.pups.length} pups, ${c.moths.length} moths, ${counts[1]} moss, ${c.crystals.length} crystals, ${c.pools.length} pools, farthest pup ${longest} cells away`);
 });
 console.log(fails ? fails + ' FAILED' : `all checks passed (${Date.now() - t0} ms)`); process.exit(fails ? 1 : 0);

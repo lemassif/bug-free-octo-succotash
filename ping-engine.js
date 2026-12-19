@@ -28,28 +28,28 @@ export const THEMES = {
 };
 
 export const LEVELS = [
-  { name: 'Hello, Dark', icon: '🦇', theme: 'blue', seed: 11, W: 56, H: 34, len: 34, branches: 0, pups: 1, moths: 5, rad: [2.6, 3.4], twist: 0.5,
+  { name: 'Hello, Dark', icon: '🦇', theme: 'blue', seed: 11, moss: 0, crystals: 1, pools: 1, W: 56, H: 34, len: 34, branches: 0, pups: 1, moths: 5, rad: [2.6, 3.4], twist: 0.5,
     teach: 'It is dark! Tap PING. Your squeak bounces off the rock, and the walls light up.',
     fact: 'Bats are the only mammals that can really fly.' },
-  { name: 'Listen!', icon: '👂', theme: 'blue', seed: 27, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
+  { name: 'Listen!', icon: '👂', theme: 'blue', seed: 27, moss: 2, crystals: 1, pools: 1, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
     teach: 'Hear that? A pup is calling eep! Fly toward the sound.',
     fact: 'Most bat squeaks are too high for people to hear. Bats can hear them just fine.' },
-  { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
+  { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, moss: 9, crystals: 1, pools: 1, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
     teach: 'A twisty tunnel! Squeak often so you do not bonk.',
     fact: 'Bats are not blind. Many bats can see, but in the dark they use sound.' },
-  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
+  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
     teach: 'Three pups are lost in the crystals. Find them all, then take them home.',
     fact: 'A bat wing is like a hand. Long finger bones hold up thin, stretchy skin.' },
-  { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
+  { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, moss: 2, crystals: 3, pools: 2, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
     teach: 'Listen to the echo. A fast echo means the rock is close. A slow echo means it is far.',
     fact: 'Sound moves through air at about 343 meters every second. Bats time their echoes to know how far away things are.' },
-  { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
+  { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, moss: 10, crystals: 2, pools: 2, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
     teach: 'So many moths! Bats find their dinner by squeaking, too.',
     fact: 'Some bats can catch more than a thousand tiny bugs in one night.' },
-  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
+  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
     teach: 'A deep, big cave. Four pups are calling. Who is the farthest?',
     fact: 'A mother bat can find her own pup in a crowded cave by its voice and its smell.' },
-  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
+  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
     teach: 'The biggest cave of all. Bring all five pups home to Mama!',
     fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' }
 ];
@@ -104,6 +104,42 @@ export function makeCave(lv) {
     if (cave.moths.some(m => Math.hypot(m.x - x, m.y - y) < 4)) continue;
     cave.moths.push({ x, y });
   }
+  dress(cave, lv);
+  return cave;
+}
+
+/* ----------------------------- what the walls are made of ----------------------------- */
+// Not all rock sounds the same. Hard rock gives a strong echo, soft moss soaks
+// up sound (a quiet echo), smooth crystal gives a bright, clear one, and calm
+// water is like a mirror for sound. Uses its own random numbers, so adding this
+// never changed the shape of a cave.
+export const MAT = { ROCK: 0, MOSS: 1, CRYSTAL: 2, WATER: 3 };
+export function dress(cave, lv) {
+  const { W, H, grid, home } = cave, r = rng(lv.seed * 104729 + 7);
+  const mat = new Uint8Array(W * H), cid = new Int16Array(W * H).fill(-1), edge = new Uint8Array(W * H), edges = [];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (grid[i] && (!grid[i - 1] || !grid[i + 1] || !grid[i - W] || !grid[i + W])) { edge[i] = 1; edges.push(i); } }
+  const far = (i, d) => Math.hypot((i % W) + 0.5 - home.x, Math.floor(i / W) + 0.5 - home.y) > d;
+  const patch = (kind, rad, id) => {
+    let c = -1; for (let t = 0; t < 40 && c < 0; t++) { const k = edges[Math.floor(r() * edges.length)]; if (far(k, 6) && !mat[k]) c = k; }
+    if (c < 0) return null; const cx = c % W, cy = Math.floor(c / W);
+    for (let y = Math.max(1, cy - rad); y <= Math.min(H - 2, cy + rad); y++) for (let x = Math.max(1, cx - rad); x <= Math.min(W - 2, cx + rad); x++) { const i = y * W + x; if (edge[i] && !mat[i] && Math.hypot(x - cx, y - cy) <= rad + 0.3) { mat[i] = kind; if (id != null) cid[i] = id; } }
+    return { x: cx + 0.5, y: cy + 0.5 };
+  };
+  for (let k = 0; k < (lv.moss || 0); k++) patch(MAT.MOSS, 3 + Math.floor(r() * 3));
+  const crystals = [];
+  for (let k = 0; k < (lv.crystals || 0); k++) { const c = patch(MAT.CRYSTAL, 1 + Math.floor(r() * 2), crystals.length); if (c) crystals.push(Object.assign(c, { note: crystals.length % 6 })); }
+  // pools: a calm puddle lying on a flat bit of cave floor
+  const pools = [];
+  for (let k = 0, tries = 0; k < (lv.pools || 0) && tries < 4000; tries++) {
+    const x = 2 + Math.floor(r() * (W - 4)), y = 3 + Math.floor(r() * (H - 5)), i = y * W + x;
+    const floorAt = (xx) => !grid[y * W + xx] && grid[(y + 1) * W + xx] && !grid[(y - 1) * W + xx] && !grid[(y - 2) * W + xx];
+    if (!floorAt(x) || !far(i, 7) || pools.some(p => Math.abs(p.y - y) < 4 && x >= p.x0 - 4 && x <= p.x1 + 4)) continue;
+    let x0 = x, x1 = x; while (x0 > 1 && x1 - x0 < 8 && floorAt(x0 - 1)) x0--; while (x1 < W - 2 && x1 - x0 < 8 && floorAt(x1 + 1)) x1++;
+    if (x1 - x0 < 2) continue;
+    for (let xx = x0; xx <= x1; xx++) mat[(y + 1) * W + xx] = MAT.WATER;
+    pools.push({ x0, x1, y }); k++;
+  }
+  Object.assign(cave, { mat, cid, crystals, pools });
   return cave;
 }
 export function solid(c, x, y) { const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= c.W || j >= c.H) return true; return c.grid[j * c.W + i] === 1; }

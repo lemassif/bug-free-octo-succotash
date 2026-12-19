@@ -8,6 +8,13 @@ back to her ears, sooner from close rock and later from far rock, and from
 the left or the right (try headphones!). The glow fades, but Dot remembers
 a little of the cave.
 
+Not all rock sounds the same. Hard rock glows bright and echoes strong.
+Soft green moss glows dim and fuzzy, and its echo is quiet, because soft
+things soak up sound. Crystals glow in pastel colors, poke out of the wall,
+and sing a little note back when the sound reaches them. Calm pools of water
+shine like a mirror and ripple when the squeak touches them, and Dot can skim
+a pool to sip, the way real bats drink while they fly.
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -49,10 +56,18 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   ray lights the rock it hits at time distance / `SOUND_SPEED` (slowed way
   down so you can watch it), plus the wall cells beside it. The rock's
   glow fades over `FADE` seconds to `MEM` (what Dot remembers).
+- **What walls are made of** (`dress` in `ping-engine.js`): after carving,
+  a second set of random numbers (so the cave shape never changes) paints
+  patches of moss and clusters of crystal on the wall cells and lays calm
+  pools on flat bits of floor (`cave.mat`: 0 rock, 1 moss, 2 crystal, 3 the
+  floor under water). Each level sets how many (`moss`, `crystals`, `pools`).
+  The first time Dot hears each kind, she says what it is (`S.seen`).
 - **Echoes**: the circle is split into 16 parts. The closest rock in each
   part sends back an echo at time 2 × distance / `SOUND_SPEED`, panned left
   or right by its direction, quieter when far. That is real echolocation:
-  the time an echo takes tells you how far away the rock is.
+  the time an echo takes tells you how far away the rock is. The echo
+  sounds like what it hit: quiet and dull from moss, bright from crystal,
+  clean from water.
 - **Pups** call every 3 to 5 seconds from where they are (panned, quieter
   when far), with a pink ripple and an arrow at the screen edge. A found
   pup follows Dot's own path, so it never goes through rock.
@@ -79,7 +94,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   dark is cozy, Dot is cute, a bump is a gentle "bonk", nobody gets hurt.
 - Original work only. No copying another game's levels, art, names or music.
 - Saves are never lost: the key is `arcade.ping.v1`
-  (`{ done, moths, sound, last }`). Add fields; never rename or reset.
+  (`{ done, moths, sound, last, seen }`). Add fields; never rename or reset.
 - Every cave must stay finishable: `tests/ping/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -89,3 +104,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 2 | 2026-12-19 | The sound show: walls are hard rock, soft moss (dim glow, quiet echo), crystal (pastel glow, little crystals, each cluster sings a note back) or calm water (mirror echo, ripples when the squeak touches it); Dot sips from pools as she skims them; a softer, prettier sound ring; Dot says what each new kind of wall is the first time she hears it. |
