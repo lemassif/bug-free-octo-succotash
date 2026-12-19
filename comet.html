@@ -53,6 +53,19 @@
   .lv.locked { opacity: .35; }
   .fact { background: rgba(255,255,255,.08); border-radius: 18px; padding: 14px 16px; font-weight: 700; font-size: 18px; line-height: 1.4; margin: 14px 0; }
   .stars { font-size: 46px; letter-spacing: 6px; margin: 6px 0; }
+  h2 { margin: 0; font-size: clamp(30px, 7vw, 42px); color: #e8fcff; text-shadow: 0 0 18px rgba(120,220,255,.5); }
+  .dustpill { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
+  .screen.low { align-items: flex-end; background: none; }
+  .screen.low .card { background: rgba(10,6,32,.82); border-radius: 26px; padding: 16px 14px 6px; box-shadow: 0 0 40px rgba(0,0,0,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; }
+  .tab { padding: 9px 20px; border-radius: 14px; background: rgba(255,255,255,.1); font-weight: 900; font-size: 17px; }
+  .tab.on { background: #8ff0ff; color: #061032; }
+  #items { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .item { border-radius: 16px; padding: 10px 6px; background: rgba(255,255,255,.08); font-weight: 800; font-size: 14px; line-height: 1.2; border: 3px solid transparent; }
+  .item .sw { display: block; width: 46px; height: 46px; margin: 0 auto 6px; border-radius: 50%; font-size: 28px; line-height: 46px; color: #fff; }
+  .item .pr { display: block; margin-top: 5px; color: var(--gold); font-size: 13px; }
+  .item.on { border-color: #8ff0ff; background: rgba(143,240,255,.16); }
+  .item.poor { opacity: .55; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #070418; }
 </style>
 </head>
@@ -72,6 +85,7 @@
     <h1>LITTLE<br>COMET</h1>
     <div class="sub">Fling a little comet through real gravity.<br>Fly close to the sleeping worlds to wake them up.</div>
     <div class="row"><button class="btn big" id="bPlay">☄️ PLAY</button></div>
+    <div class="row"><button class="btn alt" id="bShop">🛍️ Comet Shop</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
     <div id="levels"></div>
     <div class="row"><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
     <div id="build" style="color:var(--mute);font-size:13px;font-weight:700;margin-top:6px"></div>
@@ -84,6 +98,16 @@
     <div class="stars" id="winS">⭐⭐⭐</div>
     <div class="fact" id="winF"></div>
     <div class="row"><button class="btn alt" id="bAgain">🔄 Again</button><button class="btn big" id="bNext">Next ▶</button></div>
+  </div>
+</div>
+
+<div id="shop" class="screen low hide">
+  <div class="card">
+    <h2>🛍️ Comet Shop</h2>
+    <div class="sub" style="margin:4px 0 10px">You have ✨ <b id="shopDust">0</b> stardust. Catch more on your flights!</div>
+    <div class="tabs"><button class="tab on" data-tab="tails">Tails</button><button class="tab" data-tab="sparks">Sparkles</button></div>
+    <div id="items"></div>
+    <div class="row"><button class="btn big" id="bShopDone">✅ Done</button></div>
   </div>
 </div>
 

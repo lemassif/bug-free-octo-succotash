@@ -27,7 +27,7 @@ renderer.toneMappingExposure = 1.1;
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.comet.v1';
-const S = Object.assign({ stars: {}, dust: 0, sound: true, last: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'] },(() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -225,7 +225,82 @@ function nameSprite(text) {
 // the comet
 const comet = new THREE.Group(); comet.scale.setScalar(1.5); scene.add(comet);
 const cometCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 2), new THREE.MeshBasicMaterial({ color: 0xe8fcff })); comet.add(cometCore);
-comet.add(glow(0x8ff0ff, 2.6, 0.9)); comet.add(glow(0xffffff, 1.0, 1));
+const cometGlow = glow(0x8ff0ff, 2.6, 0.9); comet.add(cometGlow); comet.add(glow(0xffffff, 1.0, 1));
+
+/* ----------------------------- the comet shop: tails and sparkles bought with stardust ----------------------------- */
+// main: the long blue-ish ion tail; dust: the golden dusty tail along the path; glow: the light around the comet
+const TAILS = [
+  { id: 'ice', name: 'Ice Blue', cost: 0, main: [0.55, 0.95, 1], dust: [1, 0.85, 0.55], glow: 0x8ff0ff },
+  { id: 'gold', name: 'Sunny Gold', cost: 10, main: [1, 0.82, 0.35], dust: [1, 0.6, 0.25], glow: 0xffd060 },
+  { id: 'rose', name: 'Rose Pink', cost: 15, main: [1, 0.5, 0.75], dust: [1, 0.8, 0.9], glow: 0xff8ac8 },
+  { id: 'mint', name: 'Mint Green', cost: 20, main: [0.45, 1, 0.65], dust: [0.85, 1, 0.6], glow: 0x7affa8 },
+  { id: 'violet', name: 'Violet', cost: 25, main: [0.7, 0.5, 1], dust: [0.5, 0.75, 1], glow: 0xb48aff },
+  { id: 'fire', name: 'Campfire', cost: 30, main: [1, 0.45, 0.2], dust: [1, 0.85, 0.3], glow: 0xff7a3a },
+  { id: 'rainbow', name: 'Rainbow', cost: 45, rainbow: true, main: [1, 1, 1], dust: [1, 1, 1], glow: 0xffffff }
+];
+const SPARKS = [
+  { id: 'none', name: 'No sparkles', cost: 0, icon: '·' },
+  { id: 'star', name: 'Little Stars', cost: 12, icon: '★', col: 0xfff2a0 },
+  { id: 'heart', name: 'Hearts', cost: 18, icon: '♥', col: 0xff7ab0 },
+  { id: 'snow', name: 'Snowflakes', cost: 22, icon: '❄', col: 0xd8f4ff },
+  { id: 'note', name: 'Music Notes', cost: 28, icon: '♪', col: 0xa8ffcf },
+  { id: 'bubble', name: 'Bubbles', cost: 35, icon: '○', col: 0x9ad8ff }
+];
+const sparkTex = {};
+function sparkTexture(id) {
+  if (sparkTex[id]) return sparkTex[id];
+  return (sparkTex[id] = canvasTex(64, 64, (g) => {
+    g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 6;
+    if (id === 'star') { g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 11 : 26; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.fill(); }
+    if (id === 'heart') { g.beginPath(); g.moveTo(32, 52); g.bezierCurveTo(4, 32, 10, 8, 32, 22); g.bezierCurveTo(54, 8, 60, 32, 32, 52); g.fill(); }
+    if (id === 'snow') { g.lineWidth = 4; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(32 - Math.cos(a) * 24, 32 - Math.sin(a) * 24); g.lineTo(32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24); g.stroke(); } }
+    if (id === 'note') { g.beginPath(); g.ellipse(24, 46, 10, 7, -0.4, 0, 7); g.fill(); g.lineWidth = 5; g.beginPath(); g.moveTo(33, 44); g.lineTo(33, 10); g.lineTo(48, 18); g.stroke(); }
+    if (id === 'bubble') { g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 20, 0, 7); g.stroke(); g.beginPath(); g.arc(25, 24, 5, 0, 7); g.fill(); }
+  }));
+}
+// the sparkles: little shapes the comet leaves behind as it flies
+const NS = 90, sPos = new Float32Array(NS * 3), sLife = new Float32Array(NS);
+for (let i = 0; i < NS; i++) sPos[i * 3 + 1] = -999;
+const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+const sparkPts = new THREE.Points(sGeo, new THREE.PointsMaterial({ size: 1.25, map: sparkTexture('star'), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+sparkPts.frustumCulled = false; scene.add(sparkPts);
+let sNext = 0, sEvery = 0;
+function emitSpark(p) { const i = sNext; sNext = (sNext + 1) % NS; sPos[i * 3] = p.x + rnd(-0.5, 0.5); sPos[i * 3 + 1] = rnd(0, 0.4); sPos[i * 3 + 2] = p.z + rnd(-0.5, 0.5); sLife[i] = rnd(0.9, 1.5); }
+const tailNow = () => TAILS.find(t => t.id === S.tail) || TAILS[0];
+const sparkNow = () => SPARKS.find(s => s.id === S.spark) || SPARKS[0];
+function wearLook() {
+  const t = tailNow(), s = sparkNow();
+  cometGlow.material.color.set(t.glow);
+  if (s.id !== 'none') { sparkPts.material.map = sparkTexture(s.id); sparkPts.material.color.set(s.col); sparkPts.material.needsUpdate = true; }
+}
+const _rb = new THREE.Color();
+function tailCols(now) {
+  const t = tailNow();
+  if (!t.rainbow) return t;
+  _rb.setHSL((now * 0.0016) % 1, 1, 0.55); const m = _rb.toArray(); _rb.setHSL((now * 0.0016 + 0.4) % 1, 1, 0.6);
+  return { main: m, dust: _rb.toArray() };
+}
+
+// Little Comet's face: it blinks, smiles when a world wakes up, and says "oh!" when pulled back hard
+function faceTex(kind) {
+  return canvasTex(128, 128, (g) => {
+    g.fillStyle = '#1a2a5a'; g.strokeStyle = '#1a2a5a'; g.lineCap = 'round'; g.lineWidth = 7;
+    const eye = (x) => {
+      if (kind === 'blink') { g.beginPath(); g.moveTo(x - 10, 56); g.lineTo(x + 10, 56); g.stroke(); }
+      else if (kind === 'happy') { g.beginPath(); g.arc(x, 60, 11, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+      else { g.beginPath(); g.ellipse(x, 54, kind === 'wow' ? 10 : 8, kind === 'wow' ? 13 : 11, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 3, 49, 3.5, 0, 7); g.fill(); g.fillStyle = '#1a2a5a'; }
+    };
+    eye(44); eye(84);
+    g.fillStyle = 'rgba(255,120,160,.45)'; g.beginPath(); g.ellipse(30, 74, 9, 6, 0, 0, 7); g.ellipse(98, 74, 9, 6, 0, 0, 7); g.fill();
+    g.lineWidth = 6;
+    if (kind === 'wow') { g.fillStyle = '#1a2a5a'; g.beginPath(); g.ellipse(64, 86, 7, 9, 0, 0, 7); g.fill(); }
+    else { g.beginPath(); g.arc(64, 74, kind === 'happy' ? 16 : 11, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); }
+  });
+}
+const FACES = { open: faceTex('open'), blink: faceTex('blink'), happy: faceTex('happy'), wow: faceTex('wow') };
+const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: FACES.open, transparent: true, depthTest: false, depthWrite: false }));
+face.scale.setScalar(0.62); face.renderOrder = 10; comet.add(face);
+let happyT = 0;
 // its tail: glowing bits that drift away from the Sun
 const NT = 700, tPos = new Float32Array(NT * 3), tCol = new Float32Array(NT * 3), tVel = [], tLife = new Float32Array(NT), tMax = new Float32Array(NT);
 for (let i = 0; i < NT; i++) { tVel.push(new THREE.Vector3()); tPos[i * 3 + 1] = -999; }
@@ -325,6 +400,7 @@ let winT = null;
 function startLevel(i) {
   audio(); clearTimeout(winT);
   game.li = i; S.last = i; save();
+  level.visible = true; $('shop').classList.add('hide');
   buildLevel(i);
   Object.assign(game, { state: 'aim', t: 0, shots: 0, dust: 0, flyT: 0, aim: null });
   game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
@@ -347,7 +423,7 @@ function launch(vx, vz) {
 }
 function wakeUp(b) {
   if (b.awake || b.star || b.hole) return;
-  b.awake = true; sfx.wake(b); toast((b.name) + ' is awake!');
+  b.awake = true; sfx.wake(b); toast((b.name) + ' is awake!'); happyT = 1.6;
   for (let k = 0; k < 40; k++) { bodyPos(b, game.t, _bp); emitTail(_bp, new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 6)), 1, 0.4, 1.2, new THREE.Color(b.color).toArray()); }
   hud();
   if (bodies.every(x => x.awake || x.star || x.hole)) { clearTimeout(winT); const li = game.li; winT = setTimeout(() => { if (game.li === li && game.state !== 'title') win(); }, 900); }
@@ -363,15 +439,16 @@ function win() {
   S.dust += game.dust; save();
   $('winT').textContent = game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
   $('winS').textContent = '⭐'.repeat(n) + '☆'.repeat(3 - n);
-  $('winF').innerHTML = '💡 ' + L.fact + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust.' : '');
+  $('winF').innerHTML = '💡 ' + L.fact + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust. You have ' + S.dust + ' in all for the Comet Shop.' : '');
   $('bNext').textContent = game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
   const li = game.li; setTimeout(() => { if (game.li === li && game.state === 'won') $('win').classList.remove('hide'); }, 600);
 }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
-function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('hint').classList.add('hide'); $('win').classList.add('hide'); $('title').classList.remove('hide'); drawLevels(); }
+function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('hint').classList.add('hide'); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = true; if (L) sunGroup.visible = !L.noSun; $('title').classList.remove('hide'); drawLevels(); }
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
+  $('dustAll').textContent = S.dust;
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((lv, i) => {
     const b = document.createElement('button'), st = S.stars[i] || 0, open = unlocked(i);
@@ -384,6 +461,50 @@ function drawLevels() {
   $('bPlay').textContent = S.stars[0] ? '☄️ PLAY Level ' + (next + 1) : '☄️ PLAY';
   $('bPlay').onclick = () => startLevel(next);
 }
+/* ----------------------------- the comet shop screen ----------------------------- */
+let shopTab = 'tails';
+function openShop() {
+  audio(); clearTimeout(winT);
+  game.state = 'shop'; game.aim = null; level.visible = false; sunGroup.visible = false;
+  $('title').classList.add('hide'); $('shop').classList.remove('hide');
+  drawShop();
+}
+function closeShop() { level.visible = true; $('shop').classList.add('hide'); if (L) sunGroup.visible = !L.noSun; home(); }
+function swatch(it, kind) {
+  if (kind === 'sparks') return '<span class="sw" style="background:rgba(255,255,255,.08);color:#' + new THREE.Color(it.col || 0xffffff).getHexString() + '">' + it.icon + '</span>';
+  const c = (a) => 'rgb(' + a.map(v => Math.round(v * 255)).join(',') + ')';
+  const bg = it.rainbow ? 'conic-gradient(#ff6a6a,#ffd060,#7aff8a,#6ac8ff,#b48aff,#ff6a6a)' : 'radial-gradient(circle at 35% 35%, #fff 0 18%, ' + c(it.main) + ' 45%, ' + c(it.dust) + ')';
+  return '<span class="sw" style="background:' + bg + '"></span>';
+}
+function drawShop() {
+  $('shopDust').textContent = S.dust;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === shopTab));
+  const list = shopTab === 'tails' ? TAILS : SPARKS, cur = shopTab === 'tails' ? S.tail : S.spark, box = $('items');
+  box.innerHTML = '';
+  list.forEach(it => {
+    const own = S.owned.includes(it.id), b = document.createElement('button');
+    b.className = 'item' + (cur === it.id ? ' on' : '') + (!own && S.dust < it.cost ? ' poor' : ''); b.dataset.id = it.id;
+    b.innerHTML = swatch(it, shopTab) + it.name + '<span class="pr">' + (cur === it.id ? '✓ Wearing' : own ? 'Wear it' : '✨ ' + it.cost) + '</span>';
+    b.addEventListener('click', () => shopPick(it));
+    box.appendChild(b);
+  });
+}
+function shopPick(it) {
+  audio();
+  const own = S.owned.includes(it.id);
+  if (!own) {
+    if (S.dust < it.cost) { toast('You need ' + (it.cost - S.dust) + ' more stardust!'); tone(220, 0.3, 0.08, 'triangle'); return false; }
+    S.dust -= it.cost; S.owned.push(it.id); toast('You got ' + it.name + '!');
+    [0, 2, 4, 7].forEach((k, i) => tone(SCALE[k], 0.6, 0.1, 'triangle', i * 0.08));
+  } else tone(SCALE[4], 0.3, 0.08, 'sine');
+  if (TAILS.includes(it)) S.tail = it.id; else S.spark = it.id;
+  happyT = 1.2; save(); wearLook(); drawShop();
+  return true;
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { shopTab = t.dataset.tab; drawShop(); }));
+$('bShop').addEventListener('click', openShop);
+$('bShopDone').addEventListener('click', closeShop);
+
 $('bRetry').addEventListener('click', (e) => { e.stopPropagation(); startLevel(game.li); });
 $('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
@@ -435,7 +556,7 @@ const _a = { x: 0, z: 0 }, _v = new THREE.Vector3(), awayFromSun = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
-  const playing = game.state !== 'title';
+  const playing = game.state !== 'title' && game.state !== 'shop';
   if (playing && L) {
     // fly: fixed little steps, with the worlds' clock moving exactly with them, so a launch always flies the same
     // path (the one the dotted line showed)
@@ -480,11 +601,29 @@ function frame(now) {
   comet.visible = playing && game.state !== 'reset';
   comet.position.copy(game.p);
   if (L) { if (L.noSun) awayFromSun.copy(game.v).negate().normalize(); else awayFromSun.set(game.p.x - L.sun[0], 0, game.p.z - L.sun[1]).normalize(); }
-  if (playing && (game.state === 'fly' || game.state === 'aim')) {
+  // in the shop, Little Comet flies loops so you can see the tail you picked
+  if (game.state === 'shop') {
+    const a = now * 0.0011, tall = camera.aspect < 1, R = tall ? 7 : 8.5;
+    const cx = tall ? 8 : 0, cz = tall ? 0 : -6.5;
+    game.p.set(cx + Math.cos(a) * R, 0, cz + Math.sin(a) * R * 0.55);
+    game.v.set(-Math.sin(a) * R, 0, Math.cos(a) * R * 0.55).multiplyScalar(1.1);
+    awayFromSun.copy(game.v).negate().normalize();
+    comet.visible = true; comet.scale.setScalar(2.4);
+  } else comet.scale.setScalar(1.5);
+  const tc = tailCols(now);
+  const flying = game.state === 'fly' || game.state === 'shop';
+  if ((playing && (game.state === 'fly' || game.state === 'aim')) || game.state === 'shop') {
     const sp = game.v.length();
-    emitTail(game.p, _v.copy(awayFromSun).multiplyScalar(game.state === 'fly' ? 3 + sp * 0.1 : 1.2).addScaledVector(game.v, 0.25), game.state === 'fly' ? 6 : 2, 0.35, game.state === 'fly' ? 1.1 : 0.6, [0.55, 0.95, 1]);
-    if (game.state === 'fly') emitTail(game.p, _v.copy(game.v).multiplyScalar(-0.15), 2, 0.25, 0.7, [1, 0.85, 0.55]);    // a dusty, golden tail along its path
+    emitTail(game.p, _v.copy(awayFromSun).multiplyScalar(flying ? 3 + sp * 0.1 : 1.2).addScaledVector(game.v, 0.25), flying ? 6 : 2, 0.35, flying ? 1.1 : 0.6, tc.main);
+    if (flying) emitTail(game.p, _v.copy(game.v).multiplyScalar(-0.15), 2, 0.25, 0.7, tc.dust);    // a dusty tail along its path
+    if (flying && S.spark !== 'none' && (sEvery -= dt) <= 0) { sEvery = 0.07; emitSpark(game.p); }
   }
+  for (let i = 0; i < NS; i++) { if (sLife[i] <= 0) continue; sLife[i] -= dt; sPos[i * 3 + 1] += dt * 0.5; if (sLife[i] <= 0) sPos[i * 3 + 1] = -999; }
+  sGeo.attributes.position.needsUpdate = true; sparkPts.visible = S.spark !== 'none';
+  // Little Comet's face
+  happyT -= dt;
+  const pullHard = game.aim && Math.hypot(game.aim.from.x - game.aim.to.x, game.aim.from.z - game.aim.to.z) * PULL > VMAX * 0.7;
+  face.material.map = happyT > 0 ? FACES.happy : pullHard ? FACES.wow : (now % 3600) < 140 ? FACES.blink : FACES.open;
   for (let i = 0; i < NT; i++) {
     if (tLife[i] <= 0) continue;
     tLife[i] -= dt; tPos[i * 3] += tVel[i].x * dt; tPos[i * 3 + 1] += tVel[i].y * dt; tPos[i * 3 + 2] += tVel[i].z * dt;
@@ -508,8 +647,8 @@ function frame(now) {
 
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
-drawLevels();
-export const BUILD = { n: 1, date: '2026-12-18', note: 'The first build: 12 levels from Mercury to a black hole.' };
+drawLevels(); wearLook();
+export const BUILD = { n: 2, date: '2026-12-18', note: 'The Comet Shop: tails and sparkles for stardust, and Little Comet gets a face.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });

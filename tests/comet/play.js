@@ -35,8 +35,22 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bSnd');
     check('🔊 turns the sound off (and it is saved)', await page.evaluate(() => COMET.S.sound === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).sound === false));
     await page.click('#bSnd');
+    // the Comet Shop
+    await page.evaluate(() => COMET.home()); await page.click('#bShop');
+    check('the Comet Shop opens with tails to pick', await page.evaluate(() => COMET.game.state === 'shop' && document.querySelectorAll('#items .item').length === COMET.TAILS.length));
+    check('a tail costs stardust you do not have yet: nothing is spent', await page.evaluate(() => { COMET.S.dust = 3; return COMET.shopPick(COMET.TAILS[1]) === false && COMET.S.dust === 3 && COMET.S.tail === 'ice'; }));
+    check('with enough stardust you buy it, wear it, and it is saved', await page.evaluate(() => { COMET.S.dust = 50; COMET.shopPick(COMET.TAILS[1]); const s = JSON.parse(localStorage.getItem('arcade.comet.v1')); return COMET.S.dust === 40 && s.tail === 'gold' && s.owned.includes('gold'); }));
+    check('wearing a tail you own again costs nothing', await page.evaluate(() => { COMET.shopPick(COMET.TAILS[0]); COMET.shopPick(COMET.TAILS[1]); return COMET.S.dust === 40 && COMET.S.tail === 'gold'; }));
+    await page.click('[data-tab="sparks"]');
+    check('sparkles are on their own tab', await page.evaluate(() => document.querySelectorAll('#items .item').length === COMET.SPARKS.length));
+    await page.click('#bShopDone');
+    check('Done goes back to the title', await page.evaluate(() => COMET.game.state === 'title' && !document.getElementById('title').classList.contains('hide')));
     await page.evaluate(() => COMET.startLevel(11)); await page.evaluate(() => COMET.launch(0.01, -0.01 + 4));
     check('the black hole swallows a comet that falls in (and it comes back)', await until(() => COMET.game.state === 'reset' || COMET.game.state === 'aim' && COMET.game.shots === 1, 30000));
+    // an old save from build 1 (no shop fields) still loads, with its stars and stardust kept
+    await page.evaluate(() => localStorage.setItem('arcade.comet.v1', JSON.stringify({ stars: { 0: 3, 1: 2 }, dust: 7, sound: true, last: 1 })));
+    await page.reload({ waitUntil: 'networkidle' }); await until(() => window.COMET && COMET.ok, 8000);
+    check('an old save keeps its stars and stardust and gets the new things', await page.evaluate(() => COMET.S.stars[1] === 2 && COMET.S.dust === 7 && COMET.S.tail === 'ice' && COMET.S.owned.includes('ice')));
     console.log('  errors: ' + (errs.length ? errs.join(' | ') : 'none')); if (errs.length) fails++;
     await page.close();
   }

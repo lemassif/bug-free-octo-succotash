@@ -44,7 +44,9 @@ node tests/comet/solve.js            # must say: all levels solvable
   the screen and you launch from the bottom.
 - The comet's tail points away from the Sun, like a real comet's.
 - Each world has a note in a five-note scale; awake worlds play together.
-- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level). Never delete or reset it.
+- Little Comet has a face: it blinks, smiles when a world wakes, and says "oh!" when you pull back hard.
+- The Comet Shop (title screen) trades stardust for tails (colors) and sparkles (little shapes left behind). Prices are in `TAILS` and `SPARKS` in `comet.js`.
+- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level, the tail and sparkles worn, and what was bought). Never delete or reset it.
 
 ## Rules for changes
 
@@ -60,3 +62,4 @@ node tests/comet/solve.js            # must say: all levels solvable
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-18 | The first build: 12 levels (Mercury, Mercury and Venus, Earth and the Moon, Mars, the Asteroid Belt, Jupiter, Saturn, Uranus, Neptune, Pluto and Charon, Dancing Stars, the Black Hole), real gravity, waking worlds, a song per solar system, stardust, stars, true facts, a single-file build. |
+| 2 | 2026-12-18 | The Comet Shop: spend stardust on 7 tail colors (up to Rainbow) and 6 kinds of sparkles (stars, hearts, snowflakes, music notes, bubbles), with Little Comet flying loops to show them off. Little Comet gets a face that blinks, smiles when a world wakes up, and says "oh!" when pulled back hard. Old saves keep working. |
