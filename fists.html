@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#120a1e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Speed Fists</title>
+<style>
+  :root { --ink: #fff; --mute: #c9c3dc; --gold: #ffd34d; --hot: #ff3b5c; --glass: rgba(14,8,30,.66); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #120a1e; color: var(--ink);
+    font-family: -apple-system, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  .hide { display: none !important; }
+
+  #lines { position: fixed; inset: -20%; pointer-events: none; z-index: 1; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, rgba(255,255,255,0) 0deg 2.4deg, rgba(255,255,255,.75) 2.4deg 2.8deg);
+    -webkit-mask-image: radial-gradient(circle, transparent 34%, #000 70%); mask-image: radial-gradient(circle, transparent 34%, #000 70%); }
+  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 2; background: #fff; opacity: 0; }
+
+  /* the top bar */
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+  .pill { background: var(--glass); border-radius: 18px; padding: 8px 14px; font-weight: 900; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #coins { font-size: 20px; color: var(--gold); }
+  #speed { text-align: center; min-width: 200px; padding: 8px 16px 10px; }
+  #mph { font-size: 34px; line-height: 1; letter-spacing: -1px; }
+  #mph small { font-size: 14px; color: var(--mute); margin-left: 4px; letter-spacing: 0; }
+  #lvl { font-size: 15px; color: var(--gold); margin-top: 3px; }
+  #bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); margin-top: 6px; overflow: hidden; }
+  #barIn { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #ffd34d, #ff3b5c, #9a5bff, #3ed6ff); transition: width .12s; }
+  #btns { display: flex; gap: 8px; pointer-events: auto; }
+  .ib { width: 48px; height: 48px; border-radius: 14px; background: var(--glass); font-size: 22px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #combo { position: fixed; left: 50%; top: 31%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none; font-weight: 900; font-size: clamp(22px, 5vw, 34px);
+    color: #fff; text-shadow: 0 3px 0 #5a1030, 0 0 16px rgba(255,59,92,.7); opacity: 0; transition: opacity .2s; }
+  #help { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; pointer-events: none; text-align: center;
+    font-weight: 800; font-size: 15px; color: #fff; background: var(--glass); padding: 8px 16px; border-radius: 14px; width: max-content; max-width: 92vw; transition: opacity .6s; }
+  #toast { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.6); z-index: 4; pointer-events: none; opacity: 0; text-align: center; font-weight: 900;
+    font-size: clamp(26px, 6vw, 46px); color: #fff; text-shadow: 0 4px 0 #3b1250, 0 0 24px rgba(0,0,0,.5); transition: opacity .25s, transform .25s; width: 92vw; }
+  #toast small { display: block; font-size: .42em; color: #ffe9a8; margin-top: 8px; text-shadow: 0 2px 0 #3b1250; }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  /* the start screen */
+  #title { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(ellipse at 50% 35%, rgba(70,20,90,.25), rgba(10,5,20,.82) 70%); }
+  .card { width: min(520px, 94vw); text-align: center; }
+  h1 { margin: 0; font-size: clamp(44px, 12vw, 74px); line-height: .95; font-style: italic; letter-spacing: 1px;
+    background: linear-gradient(180deg, #fff6c8, #ffd34d 45%, #ff7a1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 0 #6a1030) drop-shadow(0 0 22px rgba(255,120,40,.45)); }
+  .sub { color: var(--mute); font-weight: 700; margin: 10px 0 16px; font-size: 17px; }
+  .how { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; margin: 0 0 18px; }
+  .how div { background: rgba(255,255,255,.08); border-radius: 12px; padding: 8px 10px; font-weight: 700; font-size: 14px; line-height: 1.2; }
+  .how b { font-size: 20px; margin-right: 6px; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .btn { padding: 14px 22px; border-radius: 18px; font-weight: 900; font-size: 19px; background: linear-gradient(180deg, #ff5a76, #d81e46); box-shadow: 0 6px 0 #7a0d28; }
+  .btn.big { font-size: 26px; padding: 16px 40px; }
+  .btn.alt { background: linear-gradient(180deg, #ffe17a, #f0a91a); color: #3a2200; box-shadow: 0 6px 0 #8a5a00; }
+  .btn.dim { background: rgba(255,255,255,.14); box-shadow: none; font-size: 16px; padding: 10px 16px; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  #best { color: var(--gold); font-weight: 800; margin-top: 6px; font-size: 15px; }
+
+  /* the Fist Shop */
+  #shop { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 58vh; display: flex; flex-direction: column;
+    background: rgba(16,8,32,.94); border-radius: 24px 24px 0 0; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0,0,0,.5); }
+  #shop h2 { margin: 0; font-size: 24px; }
+  .shopTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  #shopCoins { color: var(--gold); font-weight: 900; font-size: 20px; }
+  #skins { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; padding-bottom: 6px; }
+  .skin { border-radius: 16px; padding: 8px 6px 9px; text-align: center; background: rgba(255,255,255,.07); border: 3px solid transparent; font-weight: 800; font-size: 13px; }
+  .skin.sel { border-color: #fff; background: rgba(255,255,255,.16); }
+  .skin .sw { width: 58px; height: 58px; margin: 0 auto 6px; border-radius: 50% 50% 46% 46%; box-shadow: inset -6px -8px 12px rgba(0,0,0,.35), inset 6px 6px 10px rgba(255,255,255,.35); }
+  .skin .pr { display: block; margin-top: 3px; color: var(--gold); font-size: 13px; }
+  .skin .pr.own { color: #8fe36a; }
+  #shopAct { margin-top: 10px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+  #shopMsg { font-weight: 800; color: var(--mute); font-size: 14px; text-align: center; margin-top: 6px; min-height: 18px; }
+
+  #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #120a1e; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="lines"></div>
+<div id="flash"></div>
+
+<div id="hud" class="hide">
+  <div class="pill" id="coins">🪙 0</div>
+  <div class="pill" id="speed">
+    <div id="mph">0<small>mph</small></div>
+    <div id="lvl">🐌 Sleepy fists</div>
+    <div id="bar"><div id="barIn"></div></div>
+  </div>
+  <div id="btns"><button class="ib" id="bShop2" aria-label="Fist Shop">🛒</button><button class="ib" id="bSnd" aria-label="Sound">🔊</button><button class="ib" id="bHome" aria-label="Menu">🏠</button></div>
+</div>
+<div id="combo"></div>
+<div id="help" class="hide">Tap left or right to punch. Hold to punch super fast!</div>
+<div id="toast"></div>
+
+<div id="title">
+  <div class="card">
+    <h1>SPEED<br>FISTS</h1>
+    <div class="sub">Shadow box with fists that start slow and get faster than light.</div>
+    <div class="how">
+      <div><b>👆</b>Tap left or right to punch</div>
+      <div><b>✊</b>Hold to punch super fast</div>
+      <div><b>⬆️</b>Swipe up for an uppercut</div>
+      <div><b>↔️</b>Swipe sideways for a hook</div>
+      <div><b>🎯</b>Hit the pads to earn coins</div>
+      <div><b>🛒</b>Buy gold, lightning and fire fists</div>
+    </div>
+    <div class="row"><button class="btn big" id="bGo">🥊 BOX!</button></div>
+    <div class="row"><button class="btn alt" id="bShop">🛒 Fist Shop</button><a class="btn dim" href="index.html" style="text-decoration:none;color:#fff">🏠 Arcade</a></div>
+    <div id="best"></div>
+  </div>
+</div>
+
+<div id="shop" class="hide">
+  <div class="shopTop"><h2>🛒 Fist Shop</h2><div id="shopCoins">🪙 0</div><button class="btn dim" id="bShut">✕ Done</button></div>
+  <div id="skins"></div>
+  <div id="shopAct"><button class="btn" id="bBuy">Buy</button></div>
+  <div id="shopMsg"></div>
+</div>
+
+<div id="msg" class="hide"></div>
+<script>setTimeout(function () { if (!window.FISTS || !window.FISTS.ok) { var m = document.getElementById('msg'); m.textContent = 'Speed Fists needs a browser with 3D graphics (WebGL). Try Safari or Chrome.'; m.classList.remove('hide'); } }, 7000);</script>
+<script type="module" src="fists3d.js"></script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }</script>
+</body>
+</html>
