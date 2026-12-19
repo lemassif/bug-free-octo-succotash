@@ -1,6 +1,6 @@
 // PING! engine test: every cave is the same each time, and Dot can fly from home
 // to every pup and every moth and back. Run: node tests/ping/engine.mjs
-import { LEVELS, BATS, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
+import { LEVELS, BATS, closedGrid, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
 let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 const t0 = Date.now();
 LEVELS.forEach((lv, i) => {
@@ -28,6 +28,18 @@ LEVELS.forEach((lv, i) => {
   ok(c.pools.length === lv.pools, tag + `: ${lv.pools} pools (${c.pools.length})`);
   if (lv.moss) ok(counts[MAT.MOSS] > lv.moss * 3, tag + ': there is moss');
   c.pools.forEach((p, k) => { for (let x = p.x0; x <= p.x1; x++) ok(!c.grid[p.y * c.W + x] && c.grid[(p.y + 1) * c.W + x], tag + `: pool ${k + 1} lies on a floor`); ok(path(c, c.home, { x: (p.x0 + p.x1 + 1) / 2, y: p.y - 0.5 }), tag + `: Dot can fly to pool ${k + 1}`); });
+  // a Song Door: shut, it really blocks a pup, but Dot can always fly to its front to sing; open, everything is reachable (above)
+  if (lv.door) {
+    ok(c.door && c.door.notes.length === lv.door, tag + `: a Song Door with ${lv.door} notes`);
+    if (c.door) {
+      const shut = { W: c.W, H: c.H, grid: closedGrid(c) };
+      ok(c.door.cells.every(k => !c.grid[k]), tag + ': the door fills open tunnel');
+      ok(path(shut, c.home, c.door.front), tag + ': Dot can reach the door with it shut');
+      ok(Math.hypot(c.door.front.x - c.door.x, c.door.front.y - c.door.y) < 7, tag + ': the door front is close to the door');
+      ok(c.pups.some(p => !path(shut, c.home, p)), tag + ': the shut door really blocks a pup');
+      ok(c.door.notes.every(n => n >= 0 && n < 4) && c.door.notes.join() === c2.door.notes.join(), tag + ': the song is the same every time');
+    }
+  } else ok(!c.door, tag + ': no door');
   // the hidden bat friend: a real species, asleep somewhere Dot can fly to
   ok(c.friend && BATS.some(b => b.id === c.friend.id), tag + ': a bat friend hides here');
   if (c.friend) { ok(path(c, c.home, c.friend), tag + ': Dot can fly to the bat friend'); ok(c.friend.x === c2.friend.x && c.friend.y === c2.friend.y, tag + ': the friend is in the same place every time'); }

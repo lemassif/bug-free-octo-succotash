@@ -37,7 +37,7 @@ export const LEVELS = [
   { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, friend: 'white', moss: 9, crystals: 1, pools: 1, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
     teach: 'A twisty tunnel! Squeak often so you do not bonk.',
     fact: 'Bats are not blind. Many bats can see, but in the dark they use sound.' },
-  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, friend: 'bumblebee', moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
+  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, door: 3, friend: 'bumblebee', moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
     teach: 'Three pups are lost in the crystals. Find them all, then take them home.',
     fact: 'A bat wing is like a hand. Long finger bones hold up thin, stretchy skin.' },
   { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, friend: 'spotted', moss: 2, crystals: 3, pools: 2, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
@@ -46,10 +46,10 @@ export const LEVELS = [
   { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, friend: 'freetail', moss: 10, crystals: 2, pools: 2, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
     teach: 'So many moths! Bats find their dinner by squeaking, too.',
     fact: 'Some bats can catch more than a thousand tiny bugs in one night.' },
-  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, friend: 'bulldog', moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
+  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, door: 4, friend: 'bulldog', moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
     teach: 'A deep, big cave. Four pups are calling. Who is the farthest?',
     fact: 'A mother bat can find her own pup in a crowded cave by its voice and its smell.' },
-  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, friend: 'longnose', moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
+  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, door: 4, friend: 'longnose', moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
     teach: 'The biggest cave of all. Bring all five pups home to Mama!',
     fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' }
 ];
@@ -121,6 +121,7 @@ export function makeCave(lv) {
     cave.moths.push({ x, y });
   }
   dress(cave, lv);
+  if (lv.door) placeDoor(cave, lv, main);
   return cave;
 }
 
@@ -129,7 +130,7 @@ export function makeCave(lv) {
 // up sound (a quiet echo), smooth crystal gives a bright, clear one, and calm
 // water is like a mirror for sound. Uses its own random numbers, so adding this
 // never changed the shape of a cave.
-export const MAT = { ROCK: 0, MOSS: 1, CRYSTAL: 2, WATER: 3 };
+export const MAT = { ROCK: 0, MOSS: 1, CRYSTAL: 2, WATER: 3, DOOR: 4 };
 export function dress(cave, lv) {
   const { W, H, grid, home } = cave, r = rng(lv.seed * 104729 + 7);
   const mat = new Uint8Array(W * H), cid = new Int16Array(W * H).fill(-1), edge = new Uint8Array(W * H), edges = [];
@@ -166,6 +167,35 @@ export function dress(cave, lv) {
   }
   return cave;
 }
+/* ----------------------------- a Song Door ----------------------------- */
+// A wall of crystal across the main tunnel. It sings a little tune; copy it and
+// it opens. The door is kept apart from the grid (cave.door.cells), so the cave
+// itself is still open: the game closes it when the level starts.
+// It goes where it really blocks the farthest pup, and Dot can always reach its front.
+export function closedGrid(cave) { const g = cave.grid.slice(); if (cave.door) for (const c of cave.door.cells) g[c] = 1; return g; }
+function placeDoor(cave, lv, main) {
+  const { W, home } = cave, r = rng(lv.seed * 31 + 5);
+  const notes = []; for (let k = 0; k < lv.door; k++) { let n; do { n = Math.floor(r() * 4); } while (k && n === notes[k - 1] && r() < 0.8); notes.push(n); }
+  for (let f = 0.7; f >= 0.3; f -= 0.04) {
+    const k = Math.floor(main.length * f), p = main[k], q = main[Math.min(main.length - 1, k + 2)], o = main[Math.max(0, k - 2)];
+    let dx = q.x - o.x, dy = q.y - o.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const set = new Set();
+    for (const s of [-0.7, -0.35, 0, 0.35, 0.7]) for (const side of [1, -1]) for (let t = 0; t < 12; t += 0.4) {
+      const x = p.x + dx * s - dy * t * side, y = p.y + dy * s + dx * t * side; if (solid(cave, x, y)) break; set.add(Math.floor(y) * W + Math.floor(x));
+    }
+    const cells = [...set]; if (!cells.length) continue;
+    const near = (o2, d) => cells.some(c => Math.hypot((c % W) + 0.5 - o2.x, Math.floor(c / W) + 0.5 - o2.y) < d);
+    if (cave.pups.some(pp => near(pp, 2.5)) || cave.moths.some(m => near(m, 1.6)) || (cave.friend && near(cave.friend, 2)) || near(home, 6)) continue;
+    const front = main[Math.max(0, k - 5)];
+    const test = { W: cave.W, H: cave.H, grid: cave.grid.slice() }; for (const c of cells) test.grid[c] = 1;
+    if (near(front, 1.5) || solid(test, front.x, front.y) || !path(test, home, front)) continue;
+    if (cave.pups.every(pp => path(test, home, pp))) continue;
+    let cx = 0, cy = 0; cells.forEach(c => { cx += (c % W) + 0.5; cy += Math.floor(c / W) + 0.5; });
+    cave.door = { cells, x: cx / cells.length, y: cy / cells.length, dx, dy, front: { x: front.x, y: front.y }, notes };
+    return;
+  }
+  cave.door = null;
+}
 export function solid(c, x, y) { const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= c.W || j >= c.H) return true; return c.grid[j * c.W + i] === 1; }
 export function roomy(c, x, y, rr) { for (let a = 0; a < 8; a++) if (solid(c, x + Math.cos(a * Math.PI / 4) * rr, y + Math.sin(a * Math.PI / 4) * rr)) return false; return !solid(c, x, y); }
 function openNear(c, x, y) { for (let rr = 0; rr < 8; rr += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a * Math.PI / 8) * rr, py = y + Math.sin(a * Math.PI / 8) * rr; if (roomy(c, px, py, 1.0)) return { x: px, y: py }; } return { x, y }; }
@@ -194,7 +224,9 @@ export function collide(c, p, r) {
       if (!solid(c, i + 0.5, j + 0.5)) continue;
       const qx = Math.max(i, Math.min(i + 1, p.x)), qy = Math.max(j, Math.min(j + 1, p.y)), dx = p.x - qx, dy = p.y - qy, d = Math.hypot(dx, dy);
       if (d < r) {
-        const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1, pen = r - d;
+        // exactly on the rock's edge: push away from the middle of the rock cell
+        let nx, ny; if (d > 1e-6) { nx = dx / d; ny = dy / d; } else { const ox = p.x - i - 0.5, oy = p.y - j - 0.5, ol = Math.hypot(ox, oy) || 1; nx = ox / ol; ny = oy / ol; }
+        const pen = r - d;
         p.x += nx * pen; p.y += ny * pen;
         const vn = p.vx * nx + p.vy * ny; if (vn < 0) { bump = Math.max(bump, -vn); p.vx -= 1.6 * vn * nx; p.vy -= 1.6 * vn * ny; }
         moved = true;

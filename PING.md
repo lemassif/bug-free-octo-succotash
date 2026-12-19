@@ -27,6 +27,11 @@ goes in the **Bat Album** (on the title screen) with a true fact. Two more
 cards are earned: eat every moth in a cave (Pallid Bat) and finish all 8
 caves (Flying Fox).
 
+In caves 4, 7 and 8 a **Song Door** of glowing crystal blocks the way to a
+pup. Fly close and it sings a little tune (3 or 4 notes) while its crystals
+light up. Copy the tune on the four crystal pads and the door opens. A wrong
+note is fine: the door just sings again (🔁 also sings it again).
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -86,6 +91,13 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 - **The Echo Picture** (`echoPicture()`): each of the 16 echoes from the last
   squeak becomes a bar at time 2 × distance / `SOUND_SPEED` on a line from
   "near" to "far", taller when louder, colored by what it hit.
+- **Song Doors** (`placeDoor` in the engine): tries spots along the main
+  tunnel and keeps the first one where a 2-cell-thick wall across the tunnel
+  really blocks a pup, while home can still reach the door's front. The
+  door is kept apart (`cave.door.cells`), so the cave itself stays open; the
+  game fills those cells when the level starts and clears them, from the
+  middle out, when the song is copied. `closedGrid()` gives the shut grid
+  for the tests. The song comes from the level's seed.
 - **Bat friends** (`BATS` in `ping-engine.js`): ten real species with facts
   checked against good sources. Each level names its `friend`; the engine
   puts it in a dead-end pocket away from home and the pups, only where Dot
@@ -127,6 +139,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 5 | 2026-12-19 | Song Doors: in caves 4, 7 and 8 a crystal door blocks the way to a pup; it sings a tune and opens when you copy it on four crystal pads (a listening memory game, wrong notes just replay the song); the tests prove each shut door really blocks a pup and its front is reachable; a fix for a rare bump that could push Dot into rock when she sat exactly on a rock's edge. |
 | 4 | 2026-12-19 | The Bat Album: a real bat sleeps hidden in each cave (Little Brown, Egyptian Fruit, Honduran White, Bumblebee, Spotted, Mexican Free-tailed, Fishing and Long-nosed bats); squeak to see it, touch it to keep its card and true fact; Pallid Bat and Flying Fox cards are earned; bats drawn with their own colors, ears, spots and noses. |
 | 3 | 2026-12-19 | New ways to listen: a LISTEN button (Dot holds still, every lost pup calls in turn and sound waves point to each; Mama answers when all are found), the Echo Picture (each echo pops up as a bar when it comes back, close rock fast and far rock slow), L key, a headphones tip on the title. |
 | 2 | 2026-12-19 | The sound show: walls are hard rock, soft moss (dim glow, quiet echo), crystal (pastel glow, little crystals, each cluster sings a note back) or calm water (mirror echo, ripples when the squeak touches it); Dot sips from pools as she skims them; a softer, prettier sound ring; Dot says what each new kind of wall is the first time she hears it. |

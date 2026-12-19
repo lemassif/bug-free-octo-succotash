@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#050a18">
+<title>PING! The Bat Who Sees With Sound</title>
+<style>
+  :root { --ink: #e8f6ff; --glow: #5adcff; --warm: #ffc85a; --pink: #ff8cc8; --panel: rgba(10, 20, 44, .82); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050a18; color: var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+  .hide { display: none !important; }
+
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+  .chip { background: var(--panel); border: 1px solid rgba(120, 200, 255, .25); border-radius: 16px; padding: 7px 14px; font-weight: 900; font-size: 18px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+  .chip small { display: block; font-size: 12px; font-weight: 700; opacity: .7; }
+  #counts { display: flex; gap: 8px; }
+  #counts .chip { font-size: 20px; min-width: 76px; text-align: center; }
+  #counts .chip.got { color: var(--warm); }
+  #btns { display: flex; gap: 8px; pointer-events: auto; }
+  #btns button { width: 46px; height: 46px; border-radius: 14px; background: var(--panel); border: 1px solid rgba(120,200,255,.25); font-size: 22px; }
+
+  #say { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 70px); transform: translateX(-50%); z-index: 3; pointer-events: none; text-align: center;
+    background: var(--panel); border: 1px solid rgba(120,200,255,.3); border-radius: 18px; padding: 10px 18px; font-weight: 800; font-size: clamp(16px, 2.6vw, 21px); width: max-content; max-width: 88vw; transition: opacity .5s; }
+
+  #pingBtn { position: fixed; z-index: 4; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #8ff0ff, #1e9ad8 60%, #0b4a7a); color: #fff; font-weight: 900; font-size: 28px; letter-spacing: 1px;
+    box-shadow: 0 0 0 6px rgba(90,220,255,.18), 0 0 40px rgba(90,220,255,.55), 0 6px 0 #073058; text-shadow: 0 2px 0 rgba(0,40,80,.5); }
+  #pingBtn b { display: block; font-size: 34px; line-height: 1; }
+  #pingBtn:active, #pingBtn.hit { transform: translateY(4px) scale(.97); box-shadow: 0 0 0 14px rgba(90,220,255,.1), 0 0 60px rgba(90,220,255,.8), 0 2px 0 #073058; }
+  #listenBtn { position: fixed; z-index: 4; right: calc(max(18px, env(safe-area-inset-right)) + 22px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 142px); width: 84px; height: 84px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #ffc4e6, #e0559e 62%, #8a2a62); color: #fff; font-weight: 900; font-size: 15px; box-shadow: 0 0 0 5px rgba(255,140,200,.16), 0 0 28px rgba(255,140,200,.45), 0 5px 0 #5a1840; text-shadow: 0 2px 0 rgba(80,0,40,.5); }
+  #listenBtn b { display: block; font-size: 28px; line-height: 1.05; }
+  #listenBtn:active, #listenBtn.hit { transform: translateY(3px) scale(.97); }
+  #listenBtn.wait { opacity: .45; }
+  #songPad { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 104px); text-align: center; background: var(--panel); border: 1px solid rgba(255,210,120,.4); border-radius: 22px; padding: 8px 12px 12px; }
+  .padT { font-weight: 900; font-size: 16px; color: var(--warm); margin-bottom: 6px; }
+  .pads { display: flex; gap: 10px; }
+  .pads button { width: 62px; height: 62px; border-radius: 16px; transform: rotate(45deg) scale(.82); box-shadow: 0 4px 0 rgba(0,0,0,.35); transition: transform .08s, filter .08s; }
+  #pad0 { background: linear-gradient(135deg, #ffb0c0, #ff6b8a); } #pad1 { background: linear-gradient(135deg, #fff0a0, #ffc21a); } #pad2 { background: linear-gradient(135deg, #b8f2ff, #3ab8f0); } #pad3 { background: linear-gradient(135deg, #e2d0ff, #9b6bff); }
+  .pads button.lit { filter: brightness(1.5) drop-shadow(0 0 14px #fff); transform: rotate(45deg) scale(1); }
+  #padAgain { background: rgba(255,255,255,.12) !important; transform: none !important; border-radius: 50% !important; font-size: 26px; }
+  #songPad.busy .pads button:not(#padAgain) { pointer-events: none; }
+  #hint { position: fixed; z-index: 3; left: max(14px, env(safe-area-inset-left)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 96px); pointer-events: none; font-weight: 800; font-size: 15px; opacity: .65; max-width: 50vw; }
+
+  .screen { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: min(560px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(180deg, rgba(14, 26, 58, .92), rgba(8, 14, 34, .95)); border: 1px solid rgba(120,200,255,.3);
+    border-radius: 28px; padding: 22px 20px 18px; text-align: center; box-shadow: 0 20px 70px rgba(0,0,0,.6), 0 0 60px rgba(90,220,255,.12); }
+  h1 { margin: 0; font-size: clamp(56px, 14vw, 96px); line-height: .95; font-weight: 900; letter-spacing: 4px; color: #e8fbff;
+    text-shadow: 0 0 18px rgba(90,220,255,.9), 0 0 50px rgba(90,220,255,.5), 0 4px 0 #0b4a7a; }
+  .sub { margin: 10px 0 16px; font-weight: 800; font-size: 17px; opacity: .9; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+  .btn { padding: 14px 24px; border-radius: 18px; font-weight: 900; font-size: 20px; background: linear-gradient(180deg, #5adcff, #1e8ad0); color: #04203a; box-shadow: 0 6px 0 #0b4a7a, 0 0 24px rgba(90,220,255,.35); }
+  .btn.big { font-size: 26px; padding: 16px 44px; }
+  .btn.alt { background: rgba(255,255,255,.1); color: var(--ink); box-shadow: 0 4px 0 rgba(0,0,0,.35); font-size: 17px; padding: 11px 18px; }
+  .btn.go { background: linear-gradient(180deg, #ffe08a, #ffb43a); color: #3a2000; box-shadow: 0 6px 0 #a8641a, 0 0 24px rgba(255,200,90,.4); }
+  .btn:active { transform: translateY(4px); }
+  #levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 6px; }
+  .lv { border-radius: 16px; padding: 10px 4px; background: rgba(255,255,255,.07); border: 1px solid rgba(120,200,255,.2); font-weight: 800; font-size: 13px; line-height: 1.25; }
+  .lv b { display: block; font-size: 26px; margin-bottom: 2px; }
+  .lv .st { display: block; color: var(--warm); margin-top: 3px; font-size: 12px; }
+  .lv.locked { opacity: .35; }
+  #build { font-size: 12px; opacity: .55; margin-top: 8px; font-weight: 700; }
+  #resT { font-size: clamp(28px, 6vw, 40px); font-weight: 900; color: var(--warm); text-shadow: 0 0 20px rgba(255,200,90,.5); }
+  #resS { font-size: 30px; margin: 8px 0; }
+  #resF { font-size: 17px; font-weight: 700; line-height: 1.4; background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; margin: 10px 0; }
+  .card.wide { width: min(760px, 100%); }
+  #albT { font-size: clamp(26px, 5vw, 36px); font-weight: 900; color: var(--warm); }
+  #albT small { font-size: 16px; opacity: .75; margin-left: 6px; }
+  #albG { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; text-align: left; }
+  .acard { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.07); border: 1px solid rgba(255,200,90,.3); border-radius: 16px; padding: 8px 10px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+  .acard canvas { width: 100px; height: 70px; flex: none; }
+  .acard b { display: block; font-size: 16px; color: var(--warm); }
+  .acard small { display: block; font-size: 12px; opacity: .7; margin-bottom: 3px; }
+  .acard.none { border-color: rgba(120,200,255,.15); opacity: .8; }
+  .acard.none b { color: var(--ink); }
+  @media (max-width: 620px) { #albG { grid-template-columns: 1fr; } }
+  #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 20px; font-weight: 800; background: #050a18; }
+  @media (max-width: 560px) { #levels { grid-template-columns: repeat(2, 1fr); } #pingBtn { width: 108px; height: 108px; font-size: 24px; } #listenBtn { width: 72px; height: 72px; font-size: 13px; right: calc(max(18px, env(safe-area-inset-right)) + 18px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 120px); } #listenBtn b { font-size: 24px; } #hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); } #counts .chip { min-width: 60px; font-size: 17px; padding: 6px 9px; } #lvlName { font-size: 15px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #lvlName small { display: none; } #songPad { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 210px); padding: 6px 8px 10px; } .pads { gap: 6px; } .pads button { width: 52px; height: 52px; } #say { top: calc(max(10px, env(safe-area-inset-top)) + 62px); font-size: 15px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hide">
+  <div class="chip" id="lvlName"></div>
+  <div id="counts"><div class="chip" id="pups">🦇 0/1</div><div class="chip" id="moths">🦋 0</div></div>
+  <div id="btns"><button id="bSnd" aria-label="Sound">🔊</button><button id="bHome" aria-label="Menu">🏠</button></div>
+</div>
+<div id="say" class="hide"></div>
+<div id="hint" class="hide">Touch and hold to fly. Tap PING to see. Tap LISTEN to hear the pups.</div>
+<button id="listenBtn" class="hide" aria-label="Listen"><b>👂</b>LISTEN</button>
+<button id="pingBtn" class="hide" aria-label="Ping"><b>🔊</b>PING</button>
+
+<div id="songPad" class="hide">
+  <div class="padT">🎵 Copy the door's song!</div>
+  <div class="pads"><button id="pad0" aria-label="Pink crystal"></button><button id="pad1" aria-label="Yellow crystal"></button><button id="pad2" aria-label="Blue crystal"></button><button id="pad3" aria-label="Purple crystal"></button><button id="padAgain" aria-label="Sing again">🔁</button></div>
+</div>
+
+<div id="title" class="screen">
+  <div class="card">
+    <h1>PING!</h1>
+    <div class="sub">🦇 Dot is a little bat. She sees with sound.<br>Squeak, listen for the echo, and bring the lost pups home.<br><small style="opacity:.75">🎧 Best with headphones!</small></div>
+    <div class="row"><button class="btn big" id="bPlay">🔊 PLAY</button></div>
+    <div id="levels"></div>
+    <div class="row"><button class="btn alt" id="bAlbum">📖 Bat Album</button><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
+    <div id="build"></div>
+  </div>
+</div>
+
+<div id="result" class="screen hide">
+  <div class="card">
+    <div id="resT"></div>
+    <div id="resS"></div>
+    <div id="resF"></div>
+    <div class="row" id="resB"></div>
+  </div>
+</div>
+
+<div id="album" class="screen hide">
+  <div class="card wide">
+    <div id="albT">📖 Bat Album <small id="albN"></small></div>
+    <div class="sub">Real bats from around the world. Each cave hides one, fast asleep.</div>
+    <div id="albG"></div>
+    <div class="row"><button class="btn" id="albBack">◀ Back</button></div>
+  </div>
+</div>
+
+<div id="msg" class="hide"></div>
+
+<script type="importmap">{"imports":{"./ping-engine.js":"data:text/javascript;base64,LyogPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQogICBQSU5HISBUaGUgY2F2ZSBlbmdpbmUgKG5vIGdyYXBoaWNzLCBubyBpbXBvcnRzLCBydW5zIGluIE5vZGUgdG9vKS4KCiAgIEEgY2F2ZSBpcyBhIGdyaWQgb2YgY2VsbHM6IDEgaXMgcm9jaywgMCBpcyBhaXIuIEVhY2ggbGV2ZWwncyBjYXZlIGlzCiAgIGNhcnZlZCBmcm9tIGl0cyBzZWVkLCBzbyB0aGUgc2FtZSBsZXZlbCBpcyB0aGUgc2FtZSBjYXZlIGV2ZXJ5IHRpbWU6CiAgIGEgbWFpbiB0dW5uZWwgd2FuZGVycyBhd2F5IGZyb20gaG9tZSwgc2lkZSB0dW5uZWxzIGJyYW5jaCBvZmYgaXQsIGFuZCBhCiAgIGxvc3QgcHVwIHdhaXRzIGF0IHRoZSBlbmQgb2YgZWFjaC4gTW90aHMgZmx1dHRlciBpbiB0aGUgb3BlbiBhaXIuCgogICByYXljYXN0KCkgaXMgaG93IGEgc3F1ZWFrIHRyYXZlbHM6IGluIGEgc3RyYWlnaHQgbGluZSB1bnRpbCBpdCBtZWV0cwogICByb2NrLiBUaGUgZ2FtZSBzZW5kcyBodW5kcmVkcyBvZiB0aGVzZSByYXlzIG91dCBpbiBhIHJpbmcgd2hlbiBEb3QKICAgc3F1ZWFrcywgYW5kIGxpZ2h0cyB1cCB0aGUgcm9jayBlYWNoIG9uZSBoaXRzLCBhdCB0aGUgbW9tZW50IHRoZSBzb3VuZAogICB3b3VsZCBnZXQgdGhlcmUuCiAgID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0gKi8KCmV4cG9ydCBjb25zdCBTT1VORF9TUEVFRCA9IDMwOyAgICAgLy8gY2VsbHMgcGVyIHNlY29uZCBmb3IgdGhlIHJpbmcgeW91IHNlZSAoc2xvd2VkIHdheSBkb3duIHNvIHlvdSBjYW4gd2F0Y2ggaXQpCmV4cG9ydCBjb25zdCBQSU5HX1JBTkdFID0gMjY7ICAgICAgLy8gaG93IGZhciBhIHNxdWVhayBjYW4gcmVhY2gsIGluIGNlbGxzCmV4cG9ydCBjb25zdCBCQVRfUiA9IDAuNjsgICAgICAgICAgLy8gRG90J3Mgc2l6ZSwgaW4gY2VsbHMKCmV4cG9ydCBmdW5jdGlvbiBybmcoc2VlZCkgeyBsZXQgYSA9IHNlZWQgPj4+IDA7IHJldHVybiAoKSA9PiB7IGEgPSAoYSArIDB4NkQyQjc5RjUpID4+PiAwOyBsZXQgdCA9IGE7IHQgPSBNYXRoLmltdWwodCBeICh0ID4+PiAxNSksIHQgfCAxKTsgdCBePSB0ICsgTWF0aC5pbXVsKHQgXiAodCA+Pj4gNyksIHQgfCA2MSk7IHJldHVybiAoKHQgXiAodCA+Pj4gMTQpKSA+Pj4gMCkgLyA0Mjk0OTY3Mjk2OyB9OyB9CgovLyB0aGVtZTogdGhlIGNvbG9ycyBvZiB0aGUgZ2xvdy4gQWxsIHRydWUgZmFjdHMgYmVsb3cgd2VyZSBjaGVja2VkLgpleHBvcnQgY29uc3QgVEhFTUVTID0gewogIGJsdWU6ICAgeyBuYW1lOiAnQmx1ZSBDYXZlJywgICAgd2FsbDogWzkwLCAyMjAsIDI1NV0sICBiZzA6ICcjMDUwYTE4JywgYmcxOiAnIzBiMTYzMCcgfSwKICBwdXJwbGU6IHsgbmFtZTogJ0NyeXN0YWwgQ2F2ZScsIHdhbGw6IFsyMDAsIDE0MCwgMjU1XSwgYmcwOiAnIzBiMDYxOCcsIGJnMTogJyMxYTBlMzAnIH0sCiAgZ3JlZW46ICB7IG5hbWU6ICdNb3NzeSBDYXZlJywgICB3YWxsOiBbMTIwLCAyNTUsIDE2MF0sIGJnMDogJyMwNDEwMGEnLCBiZzE6ICcjMGEyMDE2JyB9LAogIGFtYmVyOiAgeyBuYW1lOiAnV2FybSBDYXZlJywgICAgd2FsbDogWzI1NSwgMTkwLCA5MF0sICBiZzA6ICcjMTQwYTA0JywgYmcxOiAnIzI0MTQwYScgfSwKICBwaW5rOiAgIHsgbmFtZTogJ1Jvc2UgQ2F2ZScsICAgIHdhbGw6IFsyNTUsIDE0MCwgMjAwXSwgYmcwOiAnIzE0MDUwZScsIGJnMTogJyMyNjBjMWMnIH0KfTsKCmV4cG9ydCBjb25zdCBMRVZFTFMgPSBbCiAgeyBuYW1lOiAnSGVsbG8sIERhcmsnLCBpY29uOiAn8J+mhycsIHRoZW1lOiAnYmx1ZScsIHNlZWQ6IDExLCBmcmllbmQ6ICdsaXR0bGVicm93bicsIG1vc3M6IDAsIGNyeXN0YWxzOiAxLCBwb29sczogMSwgVzogNTYsIEg6IDM0LCBsZW46IDM0LCBicmFuY2hlczogMCwgcHVwczogMSwgbW90aHM6IDUsIHJhZDogWzIuNiwgMy40XSwgdHdpc3Q6IDAuNSwKICAgIHRlYWNoOiAnSXQgaXMgZGFyayEgVGFwIFBJTkcuIFlvdXIgc3F1ZWFrIGJvdW5jZXMgb2ZmIHRoZSByb2NrLCBhbmQgdGhlIHdhbGxzIGxpZ2h0IHVwLicsCiAgICBmYWN0OiAnQmF0cyBhcmUgdGhlIG9ubHkgbWFtbWFscyB0aGF0IGNhbiByZWFsbHkgZmx5LicgfSwKICB7IG5hbWU6ICdMaXN0ZW4hJywgaWNvbjogJ/CfkYInLCB0aGVtZTogJ2JsdWUnLCBzZWVkOiAyNywgZnJpZW5kOiAnZnJ1aXQnLCBtb3NzOiAyLCBjcnlzdGFsczogMSwgcG9vbHM6IDEsIFc6IDY0LCBIOiA0MCwgbGVuOiA0MCwgYnJhbmNoZXM6IDEsIHB1cHM6IDIsIG1vdGhzOiA3LCByYWQ6IFsyLjQsIDMuMl0sIHR3aXN0OiAwLjcsCiAgICB0ZWFjaDogJ0hlYXIgdGhhdD8gQSBwdXAgaXMgY2FsbGluZyBlZXAhIEZseSB0b3dhcmQgdGhlIHNvdW5kLicsCiAgICBmYWN0OiAnTW9zdCBiYXQgc3F1ZWFrcyBhcmUgdG9vIGhpZ2ggZm9yIHBlb3BsZSB0byBoZWFyLiBCYXRzIGNhbiBoZWFyIHRoZW0ganVzdCBmaW5lLicgfSwKICB7IG5hbWU6ICdUd2lzdHkgVHVubmVsJywgaWNvbjogJ/CfjIAnLCB0aGVtZTogJ2dyZWVuJywgc2VlZDogNSwgZnJpZW5kOiAnd2hpdGUnLCBtb3NzOiA5LCBjcnlzdGFsczogMSwgcG9vbHM6IDEsIFc6IDcyLCBIOiA0NiwgbGVuOiA2MCwgYnJhbmNoZXM6IDEsIHB1cHM6IDIsIG1vdGhzOiA5LCByYWQ6IFsyLjEsIDIuOV0sIHR3aXN0OiAxLjIsCiAgICB0ZWFjaDogJ0EgdHdpc3R5IHR1bm5lbCEgU3F1ZWFrIG9mdGVuIHNvIHlvdSBkbyBub3QgYm9uay4nLAogICAgZmFjdDogJ0JhdHMgYXJlIG5vdCBibGluZC4gTWFueSBiYXRzIGNhbiBzZWUsIGJ1dCBpbiB0aGUgZGFyayB0aGV5IHVzZSBzb3VuZC4nIH0sCiAgeyBuYW1lOiAnQ3J5c3RhbCBDYXZlJywgaWNvbjogJ/Cfko4nLCB0aGVtZTogJ3B1cnBsZScsIHNlZWQ6IDQyLCBkb29yOiAzLCBmcmllbmQ6ICdidW1ibGViZWUnLCBtb3NzOiAxLCBjcnlzdGFsczogOSwgcG9vbHM6IDIsIFc6IDgwLCBIOiA1MCwgbGVuOiA1NiwgYnJhbmNoZXM6IDIsIHB1cHM6IDMsIG1vdGhzOiAxMCwgcmFkOiBbMi4yLCAzLjJdLCB0d2lzdDogMC45LAogICAgdGVhY2g6ICdUaHJlZSBwdXBzIGFyZSBsb3N0IGluIHRoZSBjcnlzdGFscy4gRmluZCB0aGVtIGFsbCwgdGhlbiB0YWtlIHRoZW0gaG9tZS4nLAogICAgZmFjdDogJ0EgYmF0IHdpbmcgaXMgbGlrZSBhIGhhbmQuIExvbmcgZmluZ2VyIGJvbmVzIGhvbGQgdXAgdGhpbiwgc3RyZXRjaHkgc2tpbi4nIH0sCiAgeyBuYW1lOiAnRmFyIEVjaG8nLCBpY29uOiAn8J+ToycsIHRoZW1lOiAnYW1iZXInLCBzZWVkOiA3NywgZnJpZW5kOiAnc3BvdHRlZCcsIG1vc3M6IDIsIGNyeXN0YWxzOiAzLCBwb29sczogMiwgVzogOTAsIEg6IDU2LCBsZW46IDcyLCBicmFuY2hlczogMiwgcHVwczogMywgbW90aHM6IDEyLCByYWQ6IFsyLjAsIDMuMF0sIHR3aXN0OiAwLjgsCiAgICB0ZWFjaDogJ0xpc3RlbiB0byB0aGUgZWNoby4gQSBmYXN0IGVjaG8gbWVhbnMgdGhlIHJvY2sgaXMgY2xvc2UuIEEgc2xvdyBlY2hvIG1lYW5zIGl0IGlzIGZhci4nLAogICAgZmFjdDogJ1NvdW5kIG1vdmVzIHRocm91Z2ggYWlyIGF0IGFib3V0IDM0MyBtZXRlcnMgZXZlcnkgc2Vjb25kLiBCYXRzIHRpbWUgdGhlaXIgZWNob2VzIHRvIGtub3cgaG93IGZhciBhd2F5IHRoaW5ncyBhcmUuJyB9LAogIHsgbmFtZTogJ01vdGggUGFydHknLCBpY29uOiAn8J+miycsIHRoZW1lOiAnZ3JlZW4nLCBzZWVkOiA5LCBmcmllbmQ6ICdmcmVldGFpbCcsIG1vc3M6IDEwLCBjcnlzdGFsczogMiwgcG9vbHM6IDIsIFc6IDkwLCBIOiA2MCwgbGVuOiA2NCwgYnJhbmNoZXM6IDMsIHB1cHM6IDMsIG1vdGhzOiAyNCwgcmFkOiBbMi4zLCAzLjNdLCB0d2lzdDogMS4wLAogICAgdGVhY2g6ICdTbyBtYW55IG1vdGhzISBCYXRzIGZpbmQgdGhlaXIgZGlubmVyIGJ5IHNxdWVha2luZywgdG9vLicsCiAgICBmYWN0OiAnU29tZSBiYXRzIGNhbiBjYXRjaCBtb3JlIHRoYW4gYSB0aG91c2FuZCB0aW55IGJ1Z3MgaW4gb25lIG5pZ2h0LicgfSwKICB7IG5hbWU6ICdEZWVwIERvd24nLCBpY29uOiAn4qyH77iPJywgdGhlbWU6ICdwaW5rJywgc2VlZDogMTIzLCBkb29yOiA0LCBmcmllbmQ6ICdidWxsZG9nJywgbW9zczogMywgY3J5c3RhbHM6IDUsIHBvb2xzOiAzLCBXOiAxMDAsIEg6IDY2LCBsZW46IDg2LCBicmFuY2hlczogMywgcHVwczogNCwgbW90aHM6IDE2LCByYWQ6IFsxLjksIDIuOF0sIHR3aXN0OiAxLjEsCiAgICB0ZWFjaDogJ0EgZGVlcCwgYmlnIGNhdmUuIEZvdXIgcHVwcyBhcmUgY2FsbGluZy4gV2hvIGlzIHRoZSBmYXJ0aGVzdD8nLAogICAgZmFjdDogJ0EgbW90aGVyIGJhdCBjYW4gZmluZCBoZXIgb3duIHB1cCBpbiBhIGNyb3dkZWQgY2F2ZSBieSBpdHMgdm9pY2UgYW5kIGl0cyBzbWVsbC4nIH0sCiAgeyBuYW1lOiAnQmlnIEJhdCBIb21lJywgaWNvbjogJ/Cfj6AnLCB0aGVtZTogJ2FtYmVyJywgc2VlZDogMjAyNCwgZG9vcjogNCwgZnJpZW5kOiAnbG9uZ25vc2UnLCBtb3NzOiA2LCBjcnlzdGFsczogNiwgcG9vbHM6IDQsIFc6IDExMiwgSDogNzIsIGxlbjogMTAwLCBicmFuY2hlczogNCwgcHVwczogNSwgbW90aHM6IDIwLCByYWQ6IFsxLjksIDMuMF0sIHR3aXN0OiAxLjAsCiAgICB0ZWFjaDogJ1RoZSBiaWdnZXN0IGNhdmUgb2YgYWxsLiBCcmluZyBhbGwgZml2ZSBwdXBzIGhvbWUgdG8gTWFtYSEnLAogICAgZmFjdDogJ0JyYWNrZW4gQ2F2ZSBpbiBUZXhhcyBpcyBob21lIHRvIG1pbGxpb25zIG9mIGJhdHMgaW4gdGhlIHN1bW1lci4gQXQgc3Vuc2V0IHRoZXkgZmx5IG91dCBpbiBhIGxvbmcsIHN3aXJseSBjbG91ZC4nIH0KXTsKCi8vIFRoZSBCYXQgQWxidW06IHJlYWwgYmF0cyBmcm9tIGFyb3VuZCB0aGUgd29ybGQsIHdpdGggdHJ1ZSBmYWN0cyAoY2hlY2tlZCkuCi8vIEVhY2ggY2F2ZSBoaWRlcyBvbmUsIGFzbGVlcCBpbiBhIHF1aWV0IGNvcm5lci4gVHdvIG1vcmUgYXJlIGVhcm5lZC4KZXhwb3J0IGNvbnN0IEJBVFMgPSBbCiAgeyBpZDogJ2xpdHRsZWJyb3duJywgbmFtZTogJ0xpdHRsZSBCcm93biBCYXQnLCB3aGVyZTogJ05vcnRoIEFtZXJpY2EnLCBjb2xvcjogJyM4YTZhNGEnLCBlYXI6IDEsIGZhY3Q6ICdBIGxpdHRsZSBicm93biBiYXQgY2FuIGxpdmUgbW9yZSB0aGFuIDMwIHllYXJzLiBUaGF0IGlzIGEgbG9uZyBsaWZlIGZvciBhIHRpbnkgYW5pbWFsIScgfSwKICB7IGlkOiAnZnJ1aXQnLCBuYW1lOiAnRWd5cHRpYW4gRnJ1aXQgQmF0Jywgd2hlcmU6ICdBZnJpY2EgYW5kIHRoZSBNaWRkbGUgRWFzdCcsIGNvbG9yOiAnIzdhNjg1OCcsIGVhcjogMC44LCBmYWN0OiAnSXQgZWF0cyBmcnVpdC4gVG8gZmluZCBpdHMgd2F5IGluIGEgZGFyayBjYXZlLCBpdCBtYWtlcyBjbGlja3Mgd2l0aCBpdHMgdG9uZ3VlIGFuZCBsaXN0ZW5zIGZvciB0aGUgZWNoby4nIH0sCiAgeyBpZDogJ3doaXRlJywgbmFtZTogJ0hvbmR1cmFuIFdoaXRlIEJhdCcsIHdoZXJlOiAnQ2VudHJhbCBBbWVyaWNhJywgY29sb3I6ICcjZjJmMGVhJywgZWFyOiAxLCBub3NlOiAnI2ZmZDIzYScsIGZhY3Q6ICdUaGlzIGZsdWZmeSB3aGl0ZSBiYXQgbmliYmxlcyBhIGJpZyBsZWFmIHNvIGl0IGZvbGRzIGRvd24gbGlrZSBhIHRlbnQuIFRoZW4gaXQgc2xlZXBzIHVuZGVyIGl0LicgfSwKICB7IGlkOiAnYnVtYmxlYmVlJywgbmFtZTogJ0J1bWJsZWJlZSBCYXQnLCB3aGVyZTogJ1RoYWlsYW5kIGFuZCBNeWFubWFyJywgY29sb3I6ICcjYTA4MDcwJywgZWFyOiAxLjEsIHNtYWxsOiB0cnVlLCBmYWN0OiAnT25lIG9mIHRoZSBzbWFsbGVzdCBtYW1tYWxzIGluIHRoZSB3b3JsZC4gSXQgd2VpZ2hzIGFib3V0IGFzIG11Y2ggYXMgYSBwZW5ueSEnIH0sCiAgeyBpZDogJ3Nwb3R0ZWQnLCBuYW1lOiAnU3BvdHRlZCBCYXQnLCB3aGVyZTogJ05vcnRoIEFtZXJpY2EnLCBjb2xvcjogJyMyYTIyMzAnLCBlYXI6IDEuOSwgc3BvdHM6IHRydWUsIGZhY3Q6ICdJdCBoYXMgZ2lhbnQgcGluayBlYXJzIGFuZCB3aGl0ZSBzcG90cy4gSXRzIHNxdWVhayBpcyBsb3cgZW5vdWdoIGZvciBwZW9wbGUgdG8gaGVhciEnIH0sCiAgeyBpZDogJ2ZyZWV0YWlsJywgbmFtZTogJ01leGljYW4gRnJlZS10YWlsZWQgQmF0Jywgd2hlcmU6ICdOb3J0aCBhbmQgU291dGggQW1lcmljYScsIGNvbG9yOiAnIzZhNWE1MCcsIGVhcjogMSwgZmFjdDogJ0l0IGZsaWVzIHZlcnksIHZlcnkgZmFzdC4gTWlsbGlvbnMgb2YgdGhlbSBsaXZlIHRvZ2V0aGVyIGluIEJyYWNrZW4gQ2F2ZSBpbiBUZXhhcy4nIH0sCiAgeyBpZDogJ2J1bGxkb2cnLCBuYW1lOiAnRmlzaGluZyBCYXQnLCB3aGVyZTogJ0NlbnRyYWwgYW5kIFNvdXRoIEFtZXJpY2EnLCBjb2xvcjogJyNjODhhNTAnLCBlYXI6IDEsIGZhY3Q6ICdUaGUgZ3JlYXRlciBidWxsZG9nIGJhdCBsaXN0ZW5zIGZvciByaXBwbGVzIG9uIHRoZSB3YXRlci4gVGhlbiBpdCBncmFicyBhIGZpc2ggd2l0aCBpdHMgYmlnIGZlZXQhJyB9LAogIHsgaWQ6ICdsb25nbm9zZScsIG5hbWU6ICdMb25nLW5vc2VkIEJhdCcsIHdoZXJlOiAnTWV4aWNvIGFuZCB0aGUgc291dGh3ZXN0IFVuaXRlZCBTdGF0ZXMnLCBjb2xvcjogJyNhMDg4NzAnLCBlYXI6IDAuOCwgbm9zZTogJyNkMGEwODAnLCBmYWN0OiAnSXQgZHJpbmtzIHN3ZWV0IG5lY3RhciBmcm9tIGNhY3R1cyBmbG93ZXJzIGFuZCBjYXJyaWVzIHBvbGxlbiBmcm9tIGZsb3dlciB0byBmbG93ZXIuJyB9LAogIHsgaWQ6ICdwYWxsaWQnLCBuYW1lOiAnUGFsbGlkIEJhdCcsIHdoZXJlOiAnTm9ydGggQW1lcmljYScsIGNvbG9yOiAnI2UyYzg5OCcsIGVhcjogMS42LCBib251czogJ0VhdCBldmVyeSBtb3RoIGluIGEgY2F2ZS4nLCBmYWN0OiAnSXQgY2FuIGhlYXIgYSBidWcgd2Fsa2luZyBvbiB0aGUgZ3JvdW5kLiBUaGVuIGl0IGxhbmRzIGFuZCBjYXRjaGVzIGl0IScgfSwKICB7IGlkOiAnZmx5aW5nZm94JywgbmFtZTogJ0ZseWluZyBGb3gnLCB3aGVyZTogJ0FzaWEgYW5kIEF1c3RyYWxpYScsIGNvbG9yOiAnIzVhM2EyYScsIGVhcjogMC43LCBiaWc6IHRydWUsIGJvbnVzOiAnQnJpbmcgZXZlcnkgcHVwIGhvbWUgaW4gYWxsIDggY2F2ZXMuJywgZmFjdDogJ09uZSBvZiB0aGUgYmlnZ2VzdCBiYXRzLiBJdCBlYXRzIGZydWl0IGFuZCBmbG93ZXJzIGFuZCBmaW5kcyB0aGVtIHdpdGggaXRzIGJpZyBleWVzIGFuZCBnb29kIG5vc2UuJyB9Cl07CgovKiAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSBjYXJ2aW5nIGEgY2F2ZSAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSAqLwpleHBvcnQgZnVuY3Rpb24gbWFrZUNhdmUobHYpIHsKICBjb25zdCB7IFcsIEggfSA9IGx2LCByID0gcm5nKGx2LnNlZWQgKiA3OTE5ICsgMSksIGdyaWQgPSBuZXcgVWludDhBcnJheShXICogSCkuZmlsbCgxKTsKICBjb25zdCBjYXJ2ZSA9IChjeCwgY3ksIHJhZCkgPT4geyBmb3IgKGxldCB5ID0gTWF0aC5tYXgoMSwgTWF0aC5mbG9vcihjeSAtIHJhZCkpOyB5IDw9IE1hdGgubWluKEggLSAyLCBNYXRoLmNlaWwoY3kgKyByYWQpKTsgeSsrKSBmb3IgKGxldCB4ID0gTWF0aC5tYXgoMSwgTWF0aC5mbG9vcihjeCAtIHJhZCkpOyB4IDw9IE1hdGgubWluKFcgLSAyLCBNYXRoLmNlaWwoY3ggKyByYWQpKTsgeCsrKSBpZiAoKHggKyAwLjUgLSBjeCkgKiogMiArICh5ICsgMC41IC0gY3kpICoqIDIgPD0gcmFkICogcmFkKSBncmlkW3kgKiBXICsgeF0gPSAwOyB9OwogIGNvbnN0IE0gPSA1LCBpbnNpZGUgPSAoeCwgeSkgPT4geCA+IE0gJiYgeCA8IFcgLSBNICYmIHkgPiBNICYmIHkgPCBIIC0gTTsKICAvLyBvbmUgd2FuZGVyaW5nIHR1bm5lbDogZHJpZnRzIGl0cyBoZWFkaW5nIGEgbGl0dGxlIGVhY2ggc3RlcCwgYW5kIHR1cm5zIGF3YXkgZnJvbSB0aGUgY2F2ZSdzIGVkZ2VzCiAgZnVuY3Rpb24gd2Fsayh4LCB5LCBhbmcsIHN0ZXBzLCByYWRMbywgcmFkSGksIGJpYXMpIHsKICAgIGNvbnN0IHB0cyA9IFtdOyBsZXQgcGhhc2UgPSByKCkgKiA2OwogICAgZm9yIChsZXQgcyA9IDA7IHMgPCBzdGVwczsgcysrKSB7CiAgICAgIGFuZyArPSAocigpIC0gMC41KSAqIGx2LnR3aXN0OwogICAgICBpZiAoYmlhcyAhPSBudWxsKSBhbmcgKz0gTWF0aC5hdGFuMihNYXRoLnNpbihiaWFzIC0gYW5nKSwgTWF0aC5jb3MoYmlhcyAtIGFuZykpICogMC4wODsKICAgICAgbGV0IG54ID0geCArIE1hdGguY29zKGFuZyksIG55ID0geSArIE1hdGguc2luKGFuZyk7CiAgICAgIGlmICghaW5zaWRlKG54LCBueSkpIHsgYW5nICs9IE1hdGguUEkgKiAoMC41ICsgcigpICogMC41KTsgbnggPSB4ICsgTWF0aC5jb3MoYW5nKTsgbnkgPSB5ICsgTWF0aC5zaW4oYW5nKTsgaWYgKCFpbnNpZGUobngsIG55KSkgeyBueCA9IE1hdGgubWF4KE0gKyAxLCBNYXRoLm1pbihXIC0gTSAtIDEsIG54KSk7IG55ID0gTWF0aC5tYXgoTSArIDEsIE1hdGgubWluKEggLSBNIC0gMSwgbnkpKTsgfSB9CiAgICAgIHggPSBueDsgeSA9IG55OyBwaGFzZSArPSAwLjE1ICsgcigpICogMC4xOwogICAgICBjb25zdCByYWQgPSByYWRMbyArIChyYWRIaSAtIHJhZExvKSAqICgwLjUgKyAwLjUgKiBNYXRoLnNpbihwaGFzZSkpOwogICAgICBjYXJ2ZSh4LCB5LCByYWQpOyBwdHMucHVzaCh7IHgsIHkgfSk7CiAgICB9CiAgICByZXR1cm4gcHRzOwogIH0KICBjb25zdCBob21lID0geyB4OiA3LjUsIHk6IEggLyAyIH07CiAgY2FydmUoaG9tZS54LCBob21lLnksIDQuMik7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAvLyB0aGUgcm9vc3Qgd2hlcmUgTWFtYSB3YWl0cwogIGNvbnN0IG1haW4gPSB3YWxrKGhvbWUueCwgaG9tZS55LCAocigpIC0gMC41KSAqIDAuNiwgbHYubGVuLCBsdi5yYWRbMF0sIGx2LnJhZFsxXSwgMCk7CiAgY29uc3QgZW5kcyA9IFtdOwogIGNvbnN0IGxhc3QgPSBtYWluW21haW4ubGVuZ3RoIC0gMV07IGNhcnZlKGxhc3QueCwgbGFzdC55LCBsdi5yYWRbMV0gKyAwLjYpOyBlbmRzLnB1c2gobGFzdCk7CiAgZm9yIChsZXQgYiA9IDA7IGIgPCBsdi5icmFuY2hlczsgYisrKSB7CiAgICBjb25zdCBmcm9tID0gbWFpbltNYXRoLmZsb29yKG1haW4ubGVuZ3RoICogKDAuMyArIDAuNTUgKiAoYiArIHIoKSAqIDAuNikgLyBNYXRoLm1heCgxLCBsdi5icmFuY2hlcykpKV0gfHwgbWFpblttYWluLmxlbmd0aCA+PiAxXTsKICAgIGNvbnN0IHNpZGUgPSAoYiAlIDIgPyAxIDogLTEpICogKE1hdGguUEkgLyAyICsgKHIoKSAtIDAuNSkgKiAwLjgpOwogICAgY29uc3QgcHRzID0gd2Fsayhmcm9tLngsIGZyb20ueSwgc2lkZSwgTWF0aC5mbG9vcihsdi5sZW4gKiAoMC4zNSArIHIoKSAqIDAuMjUpKSwgbHYucmFkWzBdICogMC44NSwgbHYucmFkWzFdICogMC44NSwgc2lkZSk7CiAgICBjb25zdCBlID0gcHRzW3B0cy5sZW5ndGggLSAxXTsgY2FydmUoZS54LCBlLnksIGx2LnJhZFsxXSk7IGVuZHMucHVzaChlKTsKICB9CiAgLy8gYSBmZXcgZGVhZC1lbmQgcG9ja2V0cyBqdXN0IGZvciBleHBsb3JpbmcKICBjb25zdCBwb2NrZXRzID0gW107CiAgZm9yIChsZXQgayA9IDA7IGsgPCBNYXRoLmZsb29yKGx2LmxlbiAvIDI1KTsgaysrKSB7IGNvbnN0IGYgPSBtYWluW01hdGguZmxvb3IocigpICogbWFpbi5sZW5ndGgpXTsgY29uc3QgcGsgPSB3YWxrKGYueCwgZi55LCByKCkgKiBNYXRoLlBJICogMiwgOCArIE1hdGguZmxvb3IocigpICogMTApLCBsdi5yYWRbMF0gKiAwLjgsIGx2LnJhZFsxXSAqIDAuOCk7IGlmIChway5sZW5ndGgpIHBvY2tldHMucHVzaChwa1tway5sZW5ndGggLSAxXSk7IH0KICAvLyByb3VuZCBvZmYgdGhlIGNvcm5lcnM6IHJvY2sgd2l0aCBsb3RzIG9mIGFpciBhcm91bmQgaXQgY3J1bWJsZXMgYXdheQogIGZvciAobGV0IHBhc3MgPSAwOyBwYXNzIDwgMjsgcGFzcysrKSB7CiAgICBjb25zdCBnMiA9IGdyaWQuc2xpY2UoKTsKICAgIGZvciAobGV0IHkgPSAxOyB5IDwgSCAtIDE7IHkrKykgZm9yIChsZXQgeCA9IDE7IHggPCBXIC0gMTsgeCsrKSB7IGlmICghZ3JpZFt5ICogVyArIHhdKSBjb250aW51ZTsgbGV0IGFpciA9IDA7IGZvciAobGV0IGogPSAtMTsgaiA8PSAxOyBqKyspIGZvciAobGV0IGkgPSAtMTsgaSA8PSAxOyBpKyspIGlmICghZ3JpZFsoeSArIGopICogVyArIHggKyBpXSkgYWlyKys7IGlmIChhaXIgPj0gNSkgZzJbeSAqIFcgKyB4XSA9IDA7IH0KICAgIGdyaWQuc2V0KGcyKTsKICB9CiAgY29uc3QgY2F2ZSA9IHsgVywgSCwgZ3JpZCwgaG9tZSwgcHVwczogW10sIG1vdGhzOiBbXSwgcG9ja2V0cyB9OwogIC8vIHRoZSBwdXBzIHdhaXQgYXQgdGhlIGZhciBlbmRzOiBmYXJ0aGVzdCBmcm9tIGhvbWUgZmlyc3QKICBlbmRzLnNvcnQoKGEsIGIpID0+IE1hdGguaHlwb3QoYi54IC0gaG9tZS54LCBiLnkgLSBob21lLnkpIC0gTWF0aC5oeXBvdChhLnggLSBob21lLngsIGEueSAtIGhvbWUueSkpOwogIGZvciAobGV0IGkgPSAwOyBpIDwgbHYucHVwczsgaSsrKSB7IGNvbnN0IGUgPSBlbmRzW2kgJSBlbmRzLmxlbmd0aF07IGNvbnN0IG9mZiA9IGkgPj0gZW5kcy5sZW5ndGggPyAxLjIgOiAwOyBjYXZlLnB1cHMucHVzaChvcGVuTmVhcihjYXZlLCBlLnggKyBvZmYsIGUueSkpOyB9CiAgLy8gbW90aHM6IGluIHJvb215IGFpciwgbm90IHRvbyBjbG9zZSB0byBob21lIG9yIHRvIGVhY2ggb3RoZXIKICBsZXQgdHJpZXMgPSAwOwogIHdoaWxlIChjYXZlLm1vdGhzLmxlbmd0aCA8IGx2Lm1vdGhzICYmIHRyaWVzKysgPCA1MDAwKSB7CiAgICBjb25zdCB4ID0gMiArIHIoKSAqIChXIC0gNCksIHkgPSAyICsgcigpICogKEggLSA0KTsKICAgIGlmICghcm9vbXkoY2F2ZSwgeCwgeSwgMS4zKSB8fCBNYXRoLmh5cG90KHggLSBob21lLngsIHkgLSBob21lLnkpIDwgNykgY29udGludWU7CiAgICBpZiAoY2F2ZS5tb3Rocy5zb21lKG0gPT4gTWF0aC5oeXBvdChtLnggLSB4LCBtLnkgLSB5KSA8IDQpKSBjb250aW51ZTsKICAgIGNhdmUubW90aHMucHVzaCh7IHgsIHkgfSk7CiAgfQogIGRyZXNzKGNhdmUsIGx2KTsKICBpZiAobHYuZG9vcikgcGxhY2VEb29yKGNhdmUsIGx2LCBtYWluKTsKICByZXR1cm4gY2F2ZTsKfQoKLyogLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gd2hhdCB0aGUgd2FsbHMgYXJlIG1hZGUgb2YgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gKi8KLy8gTm90IGFsbCByb2NrIHNvdW5kcyB0aGUgc2FtZS4gSGFyZCByb2NrIGdpdmVzIGEgc3Ryb25nIGVjaG8sIHNvZnQgbW9zcyBzb2FrcwovLyB1cCBzb3VuZCAoYSBxdWlldCBlY2hvKSwgc21vb3RoIGNyeXN0YWwgZ2l2ZXMgYSBicmlnaHQsIGNsZWFyIG9uZSwgYW5kIGNhbG0KLy8gd2F0ZXIgaXMgbGlrZSBhIG1pcnJvciBmb3Igc291bmQuIFVzZXMgaXRzIG93biByYW5kb20gbnVtYmVycywgc28gYWRkaW5nIHRoaXMKLy8gbmV2ZXIgY2hhbmdlZCB0aGUgc2hhcGUgb2YgYSBjYXZlLgpleHBvcnQgY29uc3QgTUFUID0geyBST0NLOiAwLCBNT1NTOiAxLCBDUllTVEFMOiAyLCBXQVRFUjogMywgRE9PUjogNCB9OwpleHBvcnQgZnVuY3Rpb24gZHJlc3MoY2F2ZSwgbHYpIHsKICBjb25zdCB7IFcsIEgsIGdyaWQsIGhvbWUgfSA9IGNhdmUsIHIgPSBybmcobHYuc2VlZCAqIDEwNDcyOSArIDcpOwogIGNvbnN0IG1hdCA9IG5ldyBVaW50OEFycmF5KFcgKiBIKSwgY2lkID0gbmV3IEludDE2QXJyYXkoVyAqIEgpLmZpbGwoLTEpLCBlZGdlID0gbmV3IFVpbnQ4QXJyYXkoVyAqIEgpLCBlZGdlcyA9IFtdOwogIGZvciAobGV0IHkgPSAxOyB5IDwgSCAtIDE7IHkrKykgZm9yIChsZXQgeCA9IDE7IHggPCBXIC0gMTsgeCsrKSB7IGNvbnN0IGkgPSB5ICogVyArIHg7IGlmIChncmlkW2ldICYmICghZ3JpZFtpIC0gMV0gfHwgIWdyaWRbaSArIDFdIHx8ICFncmlkW2kgLSBXXSB8fCAhZ3JpZFtpICsgV10pKSB7IGVkZ2VbaV0gPSAxOyBlZGdlcy5wdXNoKGkpOyB9IH0KICBjb25zdCBmYXIgPSAoaSwgZCkgPT4gTWF0aC5oeXBvdCgoaSAlIFcpICsgMC41IC0gaG9tZS54LCBNYXRoLmZsb29yKGkgLyBXKSArIDAuNSAtIGhvbWUueSkgPiBkOwogIGNvbnN0IHBhdGNoID0gKGtpbmQsIHJhZCwgaWQpID0+IHsKICAgIGxldCBjID0gLTE7IGZvciAobGV0IHQgPSAwOyB0IDwgNDAgJiYgYyA8IDA7IHQrKykgeyBjb25zdCBrID0gZWRnZXNbTWF0aC5mbG9vcihyKCkgKiBlZGdlcy5sZW5ndGgpXTsgaWYgKGZhcihrLCA2KSAmJiAhbWF0W2tdKSBjID0gazsgfQogICAgaWYgKGMgPCAwKSByZXR1cm4gbnVsbDsgY29uc3QgY3ggPSBjICUgVywgY3kgPSBNYXRoLmZsb29yKGMgLyBXKTsKICAgIGZvciAobGV0IHkgPSBNYXRoLm1heCgxLCBjeSAtIHJhZCk7IHkgPD0gTWF0aC5taW4oSCAtIDIsIGN5ICsgcmFkKTsgeSsrKSBmb3IgKGxldCB4ID0gTWF0aC5tYXgoMSwgY3ggLSByYWQpOyB4IDw9IE1hdGgubWluKFcgLSAyLCBjeCArIHJhZCk7IHgrKykgeyBjb25zdCBpID0geSAqIFcgKyB4OyBpZiAoZWRnZVtpXSAmJiAhbWF0W2ldICYmIE1hdGguaHlwb3QoeCAtIGN4LCB5IC0gY3kpIDw9IHJhZCArIDAuMykgeyBtYXRbaV0gPSBraW5kOyBpZiAoaWQgIT0gbnVsbCkgY2lkW2ldID0gaWQ7IH0gfQogICAgcmV0dXJuIHsgeDogY3ggKyAwLjUsIHk6IGN5ICsgMC41IH07CiAgfTsKICBmb3IgKGxldCBrID0gMDsgayA8IChsdi5tb3NzIHx8IDApOyBrKyspIHBhdGNoKE1BVC5NT1NTLCAzICsgTWF0aC5mbG9vcihyKCkgKiAzKSk7CiAgY29uc3QgY3J5c3RhbHMgPSBbXTsKICBmb3IgKGxldCBrID0gMDsgayA8IChsdi5jcnlzdGFscyB8fCAwKTsgaysrKSB7IGNvbnN0IGMgPSBwYXRjaChNQVQuQ1JZU1RBTCwgMSArIE1hdGguZmxvb3IocigpICogMiksIGNyeXN0YWxzLmxlbmd0aCk7IGlmIChjKSBjcnlzdGFscy5wdXNoKE9iamVjdC5hc3NpZ24oYywgeyBub3RlOiBjcnlzdGFscy5sZW5ndGggJSA2IH0pKTsgfQogIC8vIHBvb2xzOiBhIGNhbG0gcHVkZGxlIGx5aW5nIG9uIGEgZmxhdCBiaXQgb2YgY2F2ZSBmbG9vcgogIGNvbnN0IHBvb2xzID0gW107CiAgZm9yIChsZXQgayA9IDAsIHRyaWVzID0gMDsgayA8IChsdi5wb29scyB8fCAwKSAmJiB0cmllcyA8IDQwMDA7IHRyaWVzKyspIHsKICAgIGNvbnN0IHggPSAyICsgTWF0aC5mbG9vcihyKCkgKiAoVyAtIDQpKSwgeSA9IDMgKyBNYXRoLmZsb29yKHIoKSAqIChIIC0gNSkpLCBpID0geSAqIFcgKyB4OwogICAgY29uc3QgZmxvb3JBdCA9ICh4eCkgPT4gIWdyaWRbeSAqIFcgKyB4eF0gJiYgZ3JpZFsoeSArIDEpICogVyArIHh4XSAmJiAhZ3JpZFsoeSAtIDEpICogVyArIHh4XSAmJiAhZ3JpZFsoeSAtIDIpICogVyArIHh4XTsKICAgIGlmICghZmxvb3JBdCh4KSB8fCAhZmFyKGksIDcpIHx8IHBvb2xzLnNvbWUocCA9PiBNYXRoLmFicyhwLnkgLSB5KSA8IDQgJiYgeCA+PSBwLngwIC0gNCAmJiB4IDw9IHAueDEgKyA0KSkgY29udGludWU7CiAgICBsZXQgeDAgPSB4LCB4MSA9IHg7IHdoaWxlICh4MCA+IDEgJiYgeDEgLSB4MCA8IDggJiYgZmxvb3JBdCh4MCAtIDEpKSB4MC0tOyB3aGlsZSAoeDEgPCBXIC0gMiAmJiB4MSAtIHgwIDwgOCAmJiBmbG9vckF0KHgxICsgMSkpIHgxKys7CiAgICBpZiAoeDEgLSB4MCA8IDIpIGNvbnRpbnVlOwogICAgZm9yIChsZXQgeHggPSB4MDsgeHggPD0geDE7IHh4KyspIG1hdFsoeSArIDEpICogVyArIHh4XSA9IE1BVC5XQVRFUjsKICAgIHBvb2xzLnB1c2goeyB4MCwgeDEsIHkgfSk7IGsrKzsKICB9CiAgT2JqZWN0LmFzc2lnbihjYXZlLCB7IG1hdCwgY2lkLCBjcnlzdGFscywgcG9vbHMgfSk7CiAgLy8gYSBiYXQgZnJpZW5kIHNsZWVwcyBpbiBhIHF1aWV0IGNvcm5lcjogYSBkZWFkLWVuZCBwb2NrZXQgaWYgdGhlcmUgaXMgb25lLCBhd2F5IGZyb20gaG9tZSBhbmQgdGhlIHB1cHMKICBpZiAobHYuZnJpZW5kKSB7CiAgICBjb25zdCBva1Nwb3QgPSAocCkgPT4gcCAmJiAhc29saWQoY2F2ZSwgcC54LCBwLnkpICYmIE1hdGguaHlwb3QocC54IC0gaG9tZS54LCBwLnkgLSBob21lLnkpID4gMTAgJiYgY2F2ZS5wdXBzLmV2ZXJ5KHEgPT4gTWF0aC5oeXBvdChxLnggLSBwLngsIHEueSAtIHAueSkgPiA1KSAmJiAhIXBhdGgoY2F2ZSwgaG9tZSwgcCk7CiAgICBsZXQgZiA9IG51bGw7CiAgICBmb3IgKGNvbnN0IHBrIG9mIChjYXZlLnBvY2tldHMgfHwgW10pKSB7IGNvbnN0IHAgPSBvcGVuTmVhcihjYXZlLCBway54LCBway55KTsgaWYgKG9rU3BvdChwKSkgeyBmID0gcDsgYnJlYWs7IH0gfQogICAgZm9yIChsZXQgdCA9IDA7ICFmICYmIHQgPCAzMDAwOyB0KyspIHsgY29uc3QgcCA9IHsgeDogMiArIHIoKSAqIChXIC0gNCksIHk6IDIgKyByKCkgKiAoSCAtIDQpIH07IGlmIChyb29teShjYXZlLCBwLngsIHAueSwgMS4xKSAmJiBva1Nwb3QocCkpIGYgPSBwOyB9CiAgICBjYXZlLmZyaWVuZCA9IGYgPyB7IHg6IGYueCwgeTogZi55LCBpZDogbHYuZnJpZW5kIH0gOiBudWxsOwogIH0KICByZXR1cm4gY2F2ZTsKfQovKiAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSBhIFNvbmcgRG9vciAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSAqLwovLyBBIHdhbGwgb2YgY3J5c3RhbCBhY3Jvc3MgdGhlIG1haW4gdHVubmVsLiBJdCBzaW5ncyBhIGxpdHRsZSB0dW5lOyBjb3B5IGl0IGFuZAovLyBpdCBvcGVucy4gVGhlIGRvb3IgaXMga2VwdCBhcGFydCBmcm9tIHRoZSBncmlkIChjYXZlLmRvb3IuY2VsbHMpLCBzbyB0aGUgY2F2ZQovLyBpdHNlbGYgaXMgc3RpbGwgb3BlbjogdGhlIGdhbWUgY2xvc2VzIGl0IHdoZW4gdGhlIGxldmVsIHN0YXJ0cy4KLy8gSXQgZ29lcyB3aGVyZSBpdCByZWFsbHkgYmxvY2tzIHRoZSBmYXJ0aGVzdCBwdXAsIGFuZCBEb3QgY2FuIGFsd2F5cyByZWFjaCBpdHMgZnJvbnQuCmV4cG9ydCBmdW5jdGlvbiBjbG9zZWRHcmlkKGNhdmUpIHsgY29uc3QgZyA9IGNhdmUuZ3JpZC5zbGljZSgpOyBpZiAoY2F2ZS5kb29yKSBmb3IgKGNvbnN0IGMgb2YgY2F2ZS5kb29yLmNlbGxzKSBnW2NdID0gMTsgcmV0dXJuIGc7IH0KZnVuY3Rpb24gcGxhY2VEb29yKGNhdmUsIGx2LCBtYWluKSB7CiAgY29uc3QgeyBXLCBob21lIH0gPSBjYXZlLCByID0gcm5nKGx2LnNlZWQgKiAzMSArIDUpOwogIGNvbnN0IG5vdGVzID0gW107IGZvciAobGV0IGsgPSAwOyBrIDwgbHYuZG9vcjsgaysrKSB7IGxldCBuOyBkbyB7IG4gPSBNYXRoLmZsb29yKHIoKSAqIDQpOyB9IHdoaWxlIChrICYmIG4gPT09IG5vdGVzW2sgLSAxXSAmJiByKCkgPCAwLjgpOyBub3Rlcy5wdXNoKG4pOyB9CiAgZm9yIChsZXQgZiA9IDAuNzsgZiA+PSAwLjM7IGYgLT0gMC4wNCkgewogICAgY29uc3QgayA9IE1hdGguZmxvb3IobWFpbi5sZW5ndGggKiBmKSwgcCA9IG1haW5ba10sIHEgPSBtYWluW01hdGgubWluKG1haW4ubGVuZ3RoIC0gMSwgayArIDIpXSwgbyA9IG1haW5bTWF0aC5tYXgoMCwgayAtIDIpXTsKICAgIGxldCBkeCA9IHEueCAtIG8ueCwgZHkgPSBxLnkgLSBvLnk7IGNvbnN0IGwgPSBNYXRoLmh5cG90KGR4LCBkeSkgfHwgMTsgZHggLz0gbDsgZHkgLz0gbDsKICAgIGNvbnN0IHNldCA9IG5ldyBTZXQoKTsKICAgIGZvciAoY29uc3QgcyBvZiBbLTAuNywgLTAuMzUsIDAsIDAuMzUsIDAuN10pIGZvciAoY29uc3Qgc2lkZSBvZiBbMSwgLTFdKSBmb3IgKGxldCB0ID0gMDsgdCA8IDEyOyB0ICs9IDAuNCkgewogICAgICBjb25zdCB4ID0gcC54ICsgZHggKiBzIC0gZHkgKiB0ICogc2lkZSwgeSA9IHAueSArIGR5ICogcyArIGR4ICogdCAqIHNpZGU7IGlmIChzb2xpZChjYXZlLCB4LCB5KSkgYnJlYWs7IHNldC5hZGQoTWF0aC5mbG9vcih5KSAqIFcgKyBNYXRoLmZsb29yKHgpKTsKICAgIH0KICAgIGNvbnN0IGNlbGxzID0gWy4uLnNldF07IGlmICghY2VsbHMubGVuZ3RoKSBjb250aW51ZTsKICAgIGNvbnN0IG5lYXIgPSAobzIsIGQpID0+IGNlbGxzLnNvbWUoYyA9PiBNYXRoLmh5cG90KChjICUgVykgKyAwLjUgLSBvMi54LCBNYXRoLmZsb29yKGMgLyBXKSArIDAuNSAtIG8yLnkpIDwgZCk7CiAgICBpZiAoY2F2ZS5wdXBzLnNvbWUocHAgPT4gbmVhcihwcCwgMi41KSkgfHwgY2F2ZS5tb3Rocy5zb21lKG0gPT4gbmVhcihtLCAxLjYpKSB8fCAoY2F2ZS5mcmllbmQgJiYgbmVhcihjYXZlLmZyaWVuZCwgMikpIHx8IG5lYXIoaG9tZSwgNikpIGNvbnRpbnVlOwogICAgY29uc3QgZnJvbnQgPSBtYWluW01hdGgubWF4KDAsIGsgLSA1KV07CiAgICBjb25zdCB0ZXN0ID0geyBXOiBjYXZlLlcsIEg6IGNhdmUuSCwgZ3JpZDogY2F2ZS5ncmlkLnNsaWNlKCkgfTsgZm9yIChjb25zdCBjIG9mIGNlbGxzKSB0ZXN0LmdyaWRbY10gPSAxOwogICAgaWYgKG5lYXIoZnJvbnQsIDEuNSkgfHwgc29saWQodGVzdCwgZnJvbnQueCwgZnJvbnQueSkgfHwgIXBhdGgodGVzdCwgaG9tZSwgZnJvbnQpKSBjb250aW51ZTsKICAgIGlmIChjYXZlLnB1cHMuZXZlcnkocHAgPT4gcGF0aCh0ZXN0LCBob21lLCBwcCkpKSBjb250aW51ZTsKICAgIGxldCBjeCA9IDAsIGN5ID0gMDsgY2VsbHMuZm9yRWFjaChjID0+IHsgY3ggKz0gKGMgJSBXKSArIDAuNTsgY3kgKz0gTWF0aC5mbG9vcihjIC8gVykgKyAwLjU7IH0pOwogICAgY2F2ZS5kb29yID0geyBjZWxscywgeDogY3ggLyBjZWxscy5sZW5ndGgsIHk6IGN5IC8gY2VsbHMubGVuZ3RoLCBkeCwgZHksIGZyb250OiB7IHg6IGZyb250LngsIHk6IGZyb250LnkgfSwgbm90ZXMgfTsKICAgIHJldHVybjsKICB9CiAgY2F2ZS5kb29yID0gbnVsbDsKfQpleHBvcnQgZnVuY3Rpb24gc29saWQoYywgeCwgeSkgeyBjb25zdCBpID0gTWF0aC5mbG9vcih4KSwgaiA9IE1hdGguZmxvb3IoeSk7IGlmIChpIDwgMCB8fCBqIDwgMCB8fCBpID49IGMuVyB8fCBqID49IGMuSCkgcmV0dXJuIHRydWU7IHJldHVybiBjLmdyaWRbaiAqIGMuVyArIGldID09PSAxOyB9CmV4cG9ydCBmdW5jdGlvbiByb29teShjLCB4LCB5LCBycikgeyBmb3IgKGxldCBhID0gMDsgYSA8IDg7IGErKykgaWYgKHNvbGlkKGMsIHggKyBNYXRoLmNvcyhhICogTWF0aC5QSSAvIDQpICogcnIsIHkgKyBNYXRoLnNpbihhICogTWF0aC5QSSAvIDQpICogcnIpKSByZXR1cm4gZmFsc2U7IHJldHVybiAhc29saWQoYywgeCwgeSk7IH0KZnVuY3Rpb24gb3Blbk5lYXIoYywgeCwgeSkgeyBmb3IgKGxldCByciA9IDA7IHJyIDwgODsgcnIgKz0gMC41KSBmb3IgKGxldCBhID0gMDsgYSA8IDE2OyBhKyspIHsgY29uc3QgcHggPSB4ICsgTWF0aC5jb3MoYSAqIE1hdGguUEkgLyA4KSAqIHJyLCBweSA9IHkgKyBNYXRoLnNpbihhICogTWF0aC5QSSAvIDgpICogcnI7IGlmIChyb29teShjLCBweCwgcHksIDEuMCkpIHJldHVybiB7IHg6IHB4LCB5OiBweSB9OyB9IHJldHVybiB7IHgsIHkgfTsgfQoKLyogLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gYSBzcXVlYWsgaW4gYSBzdHJhaWdodCBsaW5lIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tICovCi8vIHdhbGtzIHRoZSBncmlkIGNlbGwgYnkgY2VsbCBmcm9tICh4LCB5KSBpbiBkaXJlY3Rpb24gKGR4LCBkeSkgdW50aWwgaXQgbWVldHMgcm9jazogcmV0dXJucyBob3cgZmFyLCBhbmQgd2hpY2ggcm9jayBjZWxsCmV4cG9ydCBmdW5jdGlvbiByYXljYXN0KGMsIHgsIHksIGR4LCBkeSwgbWF4RCkgewogIGxldCBpID0gTWF0aC5mbG9vcih4KSwgaiA9IE1hdGguZmxvb3IoeSk7CiAgY29uc3Qgc3ggPSBkeCA+IDAgPyAxIDogLTEsIHN5ID0gZHkgPiAwID8gMSA6IC0xLCB0ZHggPSBNYXRoLmFicygxIC8gKGR4IHx8IDFlLTkpKSwgdGR5ID0gTWF0aC5hYnMoMSAvIChkeSB8fCAxZS05KSk7CiAgbGV0IHR4ID0gKGR4ID4gMCA/IGkgKyAxIC0geCA6IHggLSBpKSAqIHRkeCwgdHkgPSAoZHkgPiAwID8gaiArIDEgLSB5IDogeSAtIGopICogdGR5LCBkID0gMDsKICB3aGlsZSAoZCA8PSBtYXhEKSB7CiAgICBpZiAodHggPCB0eSkgeyBkID0gdHg7IHR4ICs9IHRkeDsgaSArPSBzeDsgfSBlbHNlIHsgZCA9IHR5OyB0eSArPSB0ZHk7IGogKz0gc3k7IH0KICAgIGlmIChpIDwgMCB8fCBqIDwgMCB8fCBpID49IGMuVyB8fCBqID49IGMuSCkgcmV0dXJuIHsgZCwgY2VsbDogLTEgfTsKICAgIGlmIChjLmdyaWRbaiAqIGMuVyArIGldKSByZXR1cm4geyBkLCBjZWxsOiBqICogYy5XICsgaSB9OwogIH0KICByZXR1cm4geyBkOiBtYXhELCBjZWxsOiAtMSB9Owp9CgovKiAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSBtb3ZpbmcgRG90IHdpdGhvdXQgZ29pbmcgdGhyb3VnaCByb2NrIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tICovCi8vIHB1c2hlcyBhIGNpcmNsZSBvdXQgb2YgYW55IHJvY2sgaXQgb3ZlcmxhcHM7IHJldHVybnMgaG93IGhhcmQgaXQgYnVtcGVkICgwID0gbm8gYnVtcCkKZXhwb3J0IGZ1bmN0aW9uIGNvbGxpZGUoYywgcCwgcikgewogIGxldCBidW1wID0gMDsKICBmb3IgKGxldCBrID0gMDsgayA8IDM7IGsrKykgewogICAgbGV0IG1vdmVkID0gZmFsc2U7CiAgICBmb3IgKGxldCBqID0gTWF0aC5mbG9vcihwLnkgLSByKSAtIDE7IGogPD0gTWF0aC5mbG9vcihwLnkgKyByKSArIDE7IGorKykgZm9yIChsZXQgaSA9IE1hdGguZmxvb3IocC54IC0gcikgLSAxOyBpIDw9IE1hdGguZmxvb3IocC54ICsgcikgKyAxOyBpKyspIHsKICAgICAgaWYgKCFzb2xpZChjLCBpICsgMC41LCBqICsgMC41KSkgY29udGludWU7CiAgICAgIGNvbnN0IHF4ID0gTWF0aC5tYXgoaSwgTWF0aC5taW4oaSArIDEsIHAueCkpLCBxeSA9IE1hdGgubWF4KGosIE1hdGgubWluKGogKyAxLCBwLnkpKSwgZHggPSBwLnggLSBxeCwgZHkgPSBwLnkgLSBxeSwgZCA9IE1hdGguaHlwb3QoZHgsIGR5KTsKICAgICAgaWYgKGQgPCByKSB7CiAgICAgICAgLy8gZXhhY3RseSBvbiB0aGUgcm9jaydzIGVkZ2U6IHB1c2ggYXdheSBmcm9tIHRoZSBtaWRkbGUgb2YgdGhlIHJvY2sgY2VsbAogICAgICAgIGxldCBueCwgbnk7IGlmIChkID4gMWUtNikgeyBueCA9IGR4IC8gZDsgbnkgPSBkeSAvIGQ7IH0gZWxzZSB7IGNvbnN0IG94ID0gcC54IC0gaSAtIDAuNSwgb3kgPSBwLnkgLSBqIC0gMC41LCBvbCA9IE1hdGguaHlwb3Qob3gsIG95KSB8fCAxOyBueCA9IG94IC8gb2w7IG55ID0gb3kgLyBvbDsgfQogICAgICAgIGNvbnN0IHBlbiA9IHIgLSBkOwogICAgICAgIHAueCArPSBueCAqIHBlbjsgcC55ICs9IG55ICogcGVuOwogICAgICAgIGNvbnN0IHZuID0gcC52eCAqIG54ICsgcC52eSAqIG55OyBpZiAodm4gPCAwKSB7IGJ1bXAgPSBNYXRoLm1heChidW1wLCAtdm4pOyBwLnZ4IC09IDEuNiAqIHZuICogbng7IHAudnkgLT0gMS42ICogdm4gKiBueTsgfQogICAgICAgIG1vdmVkID0gdHJ1ZTsKICAgICAgfQogICAgfQogICAgaWYgKCFtb3ZlZCkgYnJlYWs7CiAgfQogIHJldHVybiBidW1wOwp9CgovKiAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSBjYW4gRG90IGZseSB0aGVyZT8gKGZvciB0ZXN0cyBhbmQgaGludHMpIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tICovCi8vIGEgcGF0aCB0aHJvdWdoIGNlbGxzIHJvb215IGVub3VnaCBmb3IgRG90LCBmcm9tIGEgdG8gYiAobnVsbCBpZiB0aGVyZSBpcyBub25lKQpleHBvcnQgZnVuY3Rpb24gcGF0aChjLCBhLCBiKSB7CiAgY29uc3QgVyA9IGMuVywgb2sgPSAoaSkgPT4gIWMuZ3JpZFtpXSAmJiByb29teShjLCAoaSAlIFcpICsgMC41LCBNYXRoLmZsb29yKGkgLyBXKSArIDAuNSwgQkFUX1IgKyAwLjEpOwogIGNvbnN0IHMgPSBNYXRoLmZsb29yKGEueSkgKiBXICsgTWF0aC5mbG9vcihhLngpLCB0ID0gTWF0aC5mbG9vcihiLnkpICogVyArIE1hdGguZmxvb3IoYi54KTsKICBjb25zdCBwcmV2ID0gbmV3IEludDMyQXJyYXkoVyAqIGMuSCkuZmlsbCgtMSk7IHByZXZbc10gPSBzOyBjb25zdCBxID0gW3NdOwogIGZvciAobGV0IGggPSAwOyBoIDwgcS5sZW5ndGg7IGgrKykgewogICAgY29uc3QgdSA9IHFbaF07IGlmICh1ID09PSB0KSBicmVhazsKICAgIGNvbnN0IHV4ID0gdSAlIFcsIHV5ID0gKHUgLSB1eCkgLyBXOwogICAgZm9yIChjb25zdCBbZHgsIGR5XSBvZiBbWzEsIDBdLCBbLTEsIDBdLCBbMCwgMV0sIFswLCAtMV1dKSB7IGNvbnN0IHYgPSAodXkgKyBkeSkgKiBXICsgdXggKyBkeDsgaWYgKHByZXZbdl0gPCAwICYmIChvayh2KSB8fCB2ID09PSB0KSkgeyBwcmV2W3ZdID0gdTsgcS5wdXNoKHYpOyB9IH0KICB9CiAgaWYgKHByZXZbdF0gPCAwKSByZXR1cm4gbnVsbDsKICBjb25zdCBvdXQgPSBbXTsgZm9yIChsZXQgdSA9IHQ7IHUgIT09IHM7IHUgPSBwcmV2W3VdKSBvdXQucHVzaCh7IHg6ICh1ICUgVykgKyAwLjUsIHk6IE1hdGguZmxvb3IodSAvIFcpICsgMC41IH0pOyBvdXQucHVzaCh7IHg6IGEueCwgeTogYS55IH0pOwogIHJldHVybiBvdXQucmV2ZXJzZSgpOwp9Cg=="}}</script>
+<script type="module">
+/* ================================================================
+   PING! The bat who sees with sound. The game (2D canvas, touch).
+
+   The cave is dark. Tap PING and Dot squeaks: a ring of sound spreads
+   out, and the rock lights up where the sound hits it, at the moment the
+   sound gets there. Then the echo comes back to Dot's ears: sooner from
+   close rock, later from far rock, and from the left or the right (play
+   it with headphones!). The glow fades, but Dot remembers a little.
+
+   Lost pups call "eep!" now and then. Follow the sound, touch a pup, and
+   it follows you. Bring every pup home to Mama. Moths are snacks.
+
+   Hold a finger on the screen and Dot flies toward it. Arrow keys and the
+   space bar work too. The caves come from ping-engine.js.
+   Progress is saved in this browser only (localStorage).
+   ================================================================ */
+import { LEVELS, THEMES, MAT, BATS, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
+
+export const BUILD = { n: 5, date: '2026-12-19', note: 'Song Doors: a crystal door sings a little tune. Listen, copy it, and it opens.' };
+
+const $ = (id) => document.getElementById(id);
+const cv = $('c'); let ctx = cv.getContext('2d');
+if (!ctx) { $('msg').textContent = 'PING! needs a newer browser. Try Safari or Chrome.'; $('msg').classList.remove('hide'); throw new Error('no canvas'); }
+
+/* ----------------------------- save ----------------------------- */
+const KEY = 'arcade.ping.v1';
+const S = Object.assign({ done: {}, moths: {}, sound: true, last: 0, seen: {}, album: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ----------------------------- the game state ----------------------------- */
+const game = { state: 'title', li: 0, lv: null, cave: null, theme: THEMES.blue, t: 0, bat: null, steer: null, auto: null, keys: {}, reveal: null, pending: [], rings: [], calls: [], pups: [], moths: [], trail: [], got: 0, bumps: 0, pingCd: 0, winT: 0, words: [], cam: { x: 0, y: 0 }, cs: 32, homeSaid: false };
+const MEM = 0.17;                       // how much of the cave Dot remembers after the glow fades
+const FADE = 3.6;                       // seconds for a glow to fade
+
+function loadLevel(i) {
+  const lv = LEVELS[i], cave = makeCave(lv);
+  game.li = i; game.lv = lv; game.cave = cave; game.theme = THEMES[lv.theme];
+  // a Song Door starts shut: its cells become crystal rock until the song is copied
+  game.door = null;
+  if (cave.door) { const d = cave.door; d.cells.forEach(c => { cave.grid[c] = 1; cave.mat[c] = MAT.DOOR; });
+    game.door = { ...d, open: false, openT: 0, input: [], seq: null, lights: [0, 0, 0, 0], near: false, order: d.cells.map(c => Math.hypot((c % cave.W) + 0.5 - d.x, Math.floor(c / cave.W) + 0.5 - d.y)) }; }
+  game.reveal = new Float32Array(cave.W * cave.H).fill(-1e9);
+  // the rock cells that touch air: the cave's walls
+  game.edge = new Uint8Array(cave.W * cave.H);
+  for (let y = 1; y < cave.H - 1; y++) for (let x = 1; x < cave.W - 1; x++) { const i = y * cave.W + x; if (cave.grid[i] && (!cave.grid[i - 1] || !cave.grid[i + 1] || !cave.grid[i - cave.W] || !cave.grid[i + cave.W])) game.edge[i] = 1; }
+  game.pending = []; game.echoes = []; game.echoT0 = -9; game.listenT = -9; game.listenCd = 0; game.hears = []; game.ripples = []; game.sips = {}; game.pingN = 0; game.rings = []; game.calls = []; game.trail = []; game.words = [];
+  game.bat = { x: cave.home.x + 1.5, y: cave.home.y, vx: 0, vy: 0, face: 1, flap: 0 };
+  game.pups = cave.pups.map((p, k) => ({ x: p.x, y: p.y, hx: p.x, hy: p.y, state: 'lost', seen: -1e9, callT: 1.5 + k * 1.3, ph: Math.random() * 6 }));
+  game.moths = cave.moths.map(m => ({ x: m.x, y: m.y, hx: m.x, hy: m.y, got: false, seen: -1e9, ph: Math.random() * 6 }));
+  game.friend = cave.friend ? { x: cave.friend.x, y: cave.friend.y, id: cave.friend.id, bat: BATS.find(b => b.id === cave.friend.id), seen: -1e9, met: false, ph: Math.random() * 6, zT: 2 } : null;
+  game.newFriend = null; game.bonus = [];
+  game.got = 0; game.bumps = 0; game.winT = 0; game.homeSaid = false; game.t = 0;
+  game.cam.x = game.bat.x; game.cam.y = game.bat.y;
+}
+
+/* ----------------------------- squeaking ----------------------------- */
+function ping(fromX, fromY, quiet) {
+  const b = game.bat, x = fromX ?? b.x, y = fromY ?? b.y, cave = game.cave, now = game.t;
+  if (!quiet) { if (game.pingCd > 0) return false; game.pingCd = 0.3; }
+  game.rings.push({ x, y, t0: now }); const id = ++game.pingN;
+  const N = 480, sectors = new Array(16).fill(Infinity), smat = new Array(16).fill(0);
+  for (let k = 0; k < N; k++) {
+    const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), h = raycast(cave, x, y, dx, dy, PING_RANGE);
+    if (h.cell >= 0) { game.pending.push({ t: now + h.d / SOUND_SPEED, cell: h.cell, d: h.d, id, quiet }); const s = Math.floor(k / N * 16); if (h.d < sectors[s]) { sectors[s] = h.d; smat[s] = cave.mat[h.cell]; } }
+  }
+  // calm pools ripple when the sound reaches them
+  cave.pools.forEach(pl => { const px = clamp(x, pl.x0 + 0.5, pl.x1 + 0.5), py = pl.y + 0.6, dx = px - x, dy = py - y, d = Math.hypot(dx, dy); if (d > PING_RANGE || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.3) game.ripples.push({ x: px, pool: pl, t0: now + d / SOUND_SPEED }); });
+  // moths and pups light up too, if the sound can reach them
+  const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > PING_RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SOUND_SPEED); };
+  game.moths.forEach(m => { if (!m.got) see(m); }); game.pups.forEach(p => { if (p.state === 'lost') see(p); }); if (game.friend) see(game.friend);
+  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); });
+    // the Echo Picture: every echo, placed by when it comes back
+    game.echoT0 = now; game.echoes = sectors.map((d, s) => d < Infinity ? { t: now + 2 * d / SOUND_SPEED, d, m: smat[s] } : null).filter(Boolean); }
+  return true;
+}
+// LISTEN: Dot holds still, and every lost pup calls one after another (or Mama, once they are all found)
+function listen() {
+  if (game.state !== 'play' || game.listenCd > 0) return false;
+  const now = game.t, lost = game.pups.filter(p => p.state === 'lost');
+  game.listenT = now; game.listenCd = 2.6; game.hears = [];
+  sfx.shh();
+  if (lost.length) lost.forEach((p, k) => { p.callT = now + 0.35 + k * 0.55; p.heard = true; });
+  else game.hears.push({ x: game.cave.home.x, y: game.cave.home.y, t0: now + 0.35, mama: true });
+  if (!lost.length) setTimeout(() => { const b = game.bat, h = game.cave.home; sfx.mama(clamp((h.x - b.x) / 14, -1, 1), Math.hypot(h.x - b.x, h.y - b.y)); }, 350);
+  if (!S.seen.listen) { S.seen.listen = true; save(); tell('Shh! Listen. Two ears tell Dot which way a sound comes from. It is louder in the ear that is closer.', 5000); }
+  return true;
+}
+// Dot can feel the rock right next to her, and Mama's roost is always a little lit
+function sense(x, y, r, n, age) {
+  const now = game.t;
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + now; const h = raycast(game.cave, x, y, Math.cos(a), Math.sin(a), r); if (h.cell >= 0 && game.reveal[h.cell] < now - age) game.reveal[h.cell] = now - age; }
+}
+
+// light a bit of wall, and the wall cells right beside it, so walls show as lines and not dots
+function lightWall(i, t) {
+  const R = game.reveal, E = game.edge, Wc = game.cave.W;
+  if (R[i] < t) R[i] = t;
+  for (const o of [-1, 1, -Wc, Wc, -Wc - 1, -Wc + 1, Wc - 1, Wc + 1]) { const j = i + o; if (E[j] && R[j] < t - 0.06) R[j] = t - 0.06; }
+}
+// the sound just reached this bit of wall: crystals sing back, and Dot learns what she found
+const NOTES = [1047, 1175, 1319, 1568, 1760, 2093];
+const MAT_NAME = { [MAT.MOSS]: 'moss', [MAT.CRYSTAL]: 'crystal', [MAT.WATER]: 'water' };
+const MAT_SAY = {
+  moss: 'Soft moss! Soft things soak up sound, so the echo is quiet.',
+  crystal: 'Crystals! Hard, smooth rock sends back a bright, clear echo.',
+  water: 'Water! Smooth water bounces sound back like a mirror. Bats find water to drink this way.'
+};
+function touched(p) {
+  const cave = game.cave, m = cave.mat[p.cell]; if (!m) return;
+  if (m === MAT.CRYSTAL && !p.quiet) { const c = cave.crystals[cave.cid[p.cell]]; if (c && c.rung !== p.id) { c.rung = p.id; c.lit = game.t; sfx.chime(c.note, clamp((c.x - game.bat.x) / 14, -1, 1), p.d / SOUND_SPEED); } }
+  const name = MAT_NAME[m], cx = p.cell % cave.W, cy = Math.floor(p.cell / cave.W);
+  if (game.state === 'play' && !p.quiet && !S.seen[name] && Math.hypot(cx - game.bat.x, cy - game.bat.y) < 13) { S.seen[name] = true; save(); tell(MAT_SAY[name], 4500); }
+}
+/* ----------------------------- each step of play ----------------------------- */
+const STEP = 1 / 120, MAXV = 7;
+function update(dt) {
+  game.t += dt; game.pingCd -= dt; game.listenCd -= dt;
+  game.hears = game.hears.filter(h => game.t - h.t0 < 2.2);
+  const b = game.bat, cave = game.cave, now = game.t;
+  // reveal rock as the sound reaches it
+  if (game.pending.length) { const keep = []; for (const p of game.pending) { if (p.t <= now) { lightWall(p.cell, now); touched(p); } else keep.push(p); } game.pending = keep; }
+  game.ripples = game.ripples.filter(r => now - r.t0 < 1.8);
+  game.rings = game.rings.filter(r => (now - r.t0) * SOUND_SPEED < PING_RANGE + 2);
+  game.calls = game.calls.filter(c => now - c.t0 < 1.6);
+  game.words = game.words.filter(w => now - w.t0 < 1.2);
+  if (game.state === 'title') { if (game.rings.length === 0 && Math.random() < dt * 0.9) ping(b.x, b.y, true); b.flap += dt * 9; sense(cave.home.x, cave.home.y, 5, 24, 1.2); return; }
+  if (game.state !== 'play' && game.state !== 'won') return;
+  // where Dot wants to go
+  let tx = 0, ty = 0, want = false;
+  const target = game.auto || (game.steer && screenToWorld(game.steer.sx, game.steer.sy));
+  if (target) { const dx = target.x - b.x, dy = target.y - b.y, d = Math.hypot(dx, dy); if (d > 0.15) { const sp = Math.min(MAXV, d * 2.4); tx = dx / d * sp; ty = dy / d * sp; want = true; } }
+  const k = game.keys, kx = (k.ArrowRight || k.d ? 1 : 0) - (k.ArrowLeft || k.a ? 1 : 0), ky = (k.ArrowDown || k.s ? 1 : 0) - (k.ArrowUp || k.w ? 1 : 0);
+  if (kx || ky) { const l = Math.hypot(kx, ky); tx = kx / l * MAXV * 0.85; ty = ky / l * MAXV * 0.85; want = true; }
+  if (game.state === 'won') want = false;
+  const still = now - game.listenT < 1.8; if (still) want = false;
+  let bump = 0;
+  for (let s = 0; s < Math.ceil(dt / STEP); s++) {
+    const h = Math.min(STEP, dt);
+    if (want) { const f = Math.min(1, h * 4); b.vx += (tx - b.vx) * f; b.vy += (ty - b.vy) * f; } else { const damp = still ? 6 : 1.6; b.vx *= 1 - h * damp; b.vy *= 1 - h * damp; if (!still) b.vy += Math.sin(now * 3) * 0.6 * h; }
+    b.x += b.vx * h; b.y += b.vy * h;
+    bump = Math.max(bump, collide(cave, b, BAT_R));
+  }
+  if (bump > 2.2) { game.bumps++; sfx.bonk(); game.words.push({ x: b.x, y: b.y - 0.8, t0: now, text: 'bonk!' }); sense(b.x, b.y, 2.5, 24, 0.2); }
+  if (Math.abs(b.vx) > 0.3) b.face = b.vx > 0 ? 1 : -1;
+  b.flap += dt * (want ? 16 : 9);
+  sense(b.x, b.y, 2.2, 20, 2.3); sense(cave.home.x, cave.home.y, 5, 16, 1.2);
+  // Dot's path, so the pups can follow it
+  const last = game.trail[game.trail.length - 1];
+  if (!last || Math.hypot(last.x - b.x, last.y - b.y) > 0.2) { game.trail.push({ x: b.x, y: b.y }); if (game.trail.length > 600) game.trail.shift(); }
+  // skimming a pool: bats drink while they fly
+  game.cave.pools.forEach((pl, k) => {
+    if (b.x > pl.x0 && b.x < pl.x1 + 1 && b.y > pl.y + 0.02 && Math.abs(b.vx) > 0.8 && !(now < (game.sips[k] || 0))) {
+      game.sips[k] = now + 2.5; sfx.plip(0); game.ripples.push({ x: b.x, pool: pl, t0: now }); game.words.push({ x: b.x, y: b.y - 0.8, t0: now, text: 'sip!' });
+      lightWall((pl.y + 1) * cave.W + Math.floor(b.x), now);
+      if (!S.seen.sip) { S.seen.sip = true; save(); tell('Sip! Bats drink while they fly. They skim the water as they zoom by.', 4500); }
+    }
+  });
+  // moths
+  game.moths.forEach(m => {
+    if (m.got) return; m.ph += dt * 2;
+    m.x = m.hx + Math.sin(m.ph * 0.7) * 0.6; m.y = m.hy + Math.sin(m.ph * 1.1) * 0.4;
+    if (Math.hypot(m.x - b.x, m.y - b.y) < 0.95) { m.got = true; game.got++; sfx.moth(); game.words.push({ x: m.x, y: m.y - 0.6, t0: now, text: 'yum!' }); hud(); }
+    if (Math.hypot(m.x - b.x, m.y - b.y) < 2.8) m.seen = Math.max(m.seen, now - 2.3);
+  });
+  // the Song Door
+  doorStep(dt);
+  // the sleeping bat friend: touch it to say hello and keep its album card
+  const fr = game.friend;
+  if (fr && game.state === 'play') {
+    fr.ph += dt; const d = Math.hypot(fr.x - b.x, fr.y - b.y);
+    if (d < 2.8) fr.seen = Math.max(fr.seen, now - 2.3);
+    if (!fr.met && now - fr.seen < 3 && (fr.zT -= dt) < 0) { fr.zT = 1.6; game.words.push({ x: fr.x + 0.5, y: fr.y - 0.9, t0: now, text: 'z' }); }
+    if (!fr.met && d < 1.4) {
+      fr.met = true; sfx.friend(); game.words.push({ x: fr.x, y: fr.y - 1, t0: now, text: 'hello!' });
+      if (!S.album[fr.id]) { S.album[fr.id] = true; game.newFriend = fr.bat; save(); say('📖 New bat friend! ' + fr.bat.name + '. ' + fr.bat.fact, 7000); }
+      else say('Hello again, ' + fr.bat.name + '!', 2500);
+    }
+  }
+  // pups
+  let following = 0;
+  game.pups.forEach((p, i) => {
+    p.ph += dt * 6;
+    if (p.state === 'lost') {
+      p.y = p.hy + Math.sin(p.ph * 0.5) * 0.15;
+      if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); sfx.eep(clamp(dx / 14, -1, 1), d); if (p.heard) { p.heard = false; game.hears.push({ x: p.x, y: p.y, t0: now }); } }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a pup! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < 2.8) p.seen = Math.max(p.seen, now - 2.3);
+    } else if (p.state === 'follow') {
+      following++;
+      const tr = game.trail, idx = Math.max(0, tr.length - 1 - (following) * 6), q = tr[idx] || b;
+      p.x += (q.x - p.x) * Math.min(1, dt * 7); p.y += (q.y - p.y) * Math.min(1, dt * 7);
+    } else if (p.state === 'home') {
+      const a = (i / game.pups.length) * Math.PI - Math.PI, hx = cave.home.x + Math.cos(a) * 1.8, hy = cave.home.y - 1.2 + Math.sin(a) * 0.5;
+      p.x += (hx - p.x) * Math.min(1, dt * 3); p.y += (hy - p.y) * Math.min(1, dt * 3);
+    }
+  });
+  // home again?
+  const all = game.pups.every(p => p.state !== 'lost');
+  if (all && !game.homeSaid) { game.homeSaid = true; }
+  if (game.state === 'play' && all && Math.hypot(b.x - cave.home.x, b.y - cave.home.y) < 3.2) {
+    game.state = 'won'; game.winT = now; game.pups.forEach(p => { p.state = 'home'; }); sfx.win(); recordWin();
+    game.words.push({ x: cave.home.x, y: cave.home.y - 3, t0: now, text: 'Welcome home!' });
+  }
+  if (game.state === 'won' && now - game.winT > 2.2 && $('result').classList.contains('hide')) showResult();
+}
+// SONG DOORS: come close and the door sings; copy the tune on the crystal pads and it opens
+const PAD_NOTES = [523, 659, 784, 1047], PAD_COL = ['#ff6b8a', '#ffd23a', '#5adcff', '#b48cff'];
+function doorStep(dt) {
+  const d = game.door, now = game.t; if (!d) return;
+  d.lights = d.lights.map(v => Math.max(0, v - dt * 2.2));
+  if (d.open) { const cave = game.cave; d.cells.forEach((c, k) => { if (cave.grid[c] && now - d.openT > d.order[k] * 0.12) { cave.grid[c] = 0; cave.mat[c] = 0; } }); return; }
+  const b = game.bat, near = game.state === 'play' && Math.hypot(b.x - d.x, b.y - d.y) < 6.5;
+  if (near !== d.near) { d.near = near; $('songPad').classList.toggle('hide', !near);
+    if (near) { [0, 1, 2, 3].forEach(i => { $('pad' + i).classList.remove('hide'); }); d.input = []; if (!S.seen.door) { S.seen.door = true; save(); say('A Song Door! Listen to its song, then copy it on the crystals.', 4500); } singDoor(0.6); } }
+  if (d.seq) { while (d.seq.i < d.notes.length && now >= d.seq.t0 + d.seq.i * 0.62) { const n = d.notes[d.seq.i]; d.lights[n] = 1; sfx.pad(n); padFlash(n); d.seq.i++; }
+    if (d.seq.i >= d.notes.length && now > d.seq.t0 + d.notes.length * 0.62) { d.seq = null; $('songPad').classList.remove('busy'); } }
+}
+function singDoor(wait) { const d = game.door; if (!d || d.open) return; d.input = []; d.seq = { t0: game.t + (wait || 0.4), i: 0 }; $('songPad').classList.add('busy'); }
+function padFlash(n) { const el = $('pad' + n); el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 300); }
+function padTap(n) {
+  const d = game.door; if (!d || d.open || d.seq || game.state !== 'play') return;
+  sfx.pad(n); d.lights[n] = 1; padFlash(n); d.input.push(n);
+  if (d.notes[d.input.length - 1] !== n) { d.input = []; sfx.oops(); say('Oops! Listen again.', 2000); singDoor(1.1); return; }
+  if (d.input.length === d.notes.length) openDoor();
+}
+function openDoor() {
+  const d = game.door; if (!d || d.open) return; d.open = true; d.openT = game.t; d.seq = null; $('songPad').classList.add('hide');
+  sfx.doorOpen(); game.words.push({ x: d.x, y: d.y - 1.5, t0: game.t, text: 'You did it!' });
+  say('The door opens! Bats learn sounds by listening, too. Young bats learn their calls from the bats around them.', 6000);
+}
+function recordWin() { const i = game.li; S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; game.bonus = bonuses(); save(); }
+// the two album bats you earn: every moth in a cave, and every cave done (works for old saves too)
+function bonuses() {
+  const got = [];
+  if (!S.album.pallid && LEVELS.some((lv, i) => S.done[i] && (S.moths[i] || 0) >= lv.moths)) { S.album.pallid = true; got.push(BATS.find(b => b.id === 'pallid')); }
+  if (!S.album.flyingfox && LEVELS.every((lv, i) => S.done[i])) { S.album.flyingfox = true; got.push(BATS.find(b => b.id === 'flyingfox')); }
+  return got;
+}
+
+/* ----------------------------- drawing ----------------------------- */
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); game.cs = clamp(Math.min(W, H) / 18, 20, 46); }
+addEventListener('resize', resize); resize();
+const worldToScreen = (x, y) => ({ x: (x - game.cam.x) * game.cs + W / 2, y: (y - game.cam.y) * game.cs + H / 2 });
+function screenToWorld(sx, sy) { return { x: (sx - W / 2) / game.cs + game.cam.x, y: (sy - H / 2) / game.cs + game.cam.y }; }
+// a soft glowing dot, made once per color
+const dots = {};
+function dot(rgb) { const k = rgb.join(); if (dots[k]) return dots[k]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, `rgba(${rgb},1)`); rg.addColorStop(0.35, `rgba(${rgb},.55)`); rg.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); return (dots[k] = c); }
+const glowAlpha = (age, mem) => age < 0 ? 0 : age < 0.12 ? 1 : Math.max(mem, 1 - (age - 0.12) / FADE);
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const th = game.theme, cave = game.cave, cs = game.cs, now = game.t, rgb = th.wall;
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, th.bg1); bg.addColorStop(1, th.bg0); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (!cave) return;
+  // Mama's roost glows warm
+  const hm = worldToScreen(cave.home.x, cave.home.y), hg = ctx.createRadialGradient(hm.x, hm.y, 0, hm.x, hm.y, cs * 6);
+  hg.addColorStop(0, 'rgba(255,190,90,.28)'); hg.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = hg; ctx.fillRect(hm.x - cs * 6, hm.y - cs * 6, cs * 12, cs * 12);
+  // the rock that sound has touched
+  const x0 = Math.max(0, Math.floor(game.cam.x - W / 2 / cs) - 1), x1 = Math.min(cave.W - 1, Math.ceil(game.cam.x + W / 2 / cs) + 1);
+  const y0 = Math.max(0, Math.floor(game.cam.y - H / 2 / cs) - 1), y1 = Math.min(cave.H - 1, Math.ceil(game.cam.y + H / 2 / cs) + 1);
+  const D = dot(rgb), Dw = dot([255, 255, 255]), sz = cs * 1.9, mat = cave.mat;
+  const Dm = dot([110, 190, 110]), Dc = [dot([235, 200, 255]), dot([170, 240, 255]), dot([255, 215, 245])], Dq = dot([120, 220, 255]);
+  const gems = [];
+  ctx.globalCompositeOperation = 'lighter';
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * cave.W + x, r = game.reveal[i]; if (r < -1e8) continue;
+    const age = now - r, m = mat[i], a = glowAlpha(age, m === MAT.MOSS ? MEM * 0.6 : MEM); if (a <= 0.01) continue;
+    const sx = (x + 0.5 - game.cam.x) * cs + W / 2, sy = (y + 0.5 - game.cam.y) * cs + H / 2;
+    if (!m) { ctx.globalAlpha = a * 0.75; ctx.drawImage(age < 0.25 ? Dw : D, sx - sz / 2, sy - sz / 2, sz, sz); }
+    else if (m === MAT.MOSS) { const z = sz * 1.35; ctx.globalAlpha = a * 0.38; ctx.drawImage(Dm, sx - z / 2, sy - z / 2, z, z); }
+    else if (m === MAT.CRYSTAL) { const tw = 0.75 + 0.25 * Math.sin(now * 5 + x * 1.7 + y), z = sz * 1.1; ctx.globalAlpha = Math.min(1, a * tw); ctx.drawImage(age < 0.3 ? Dw : Dc[(x * 7 + y * 3) % 3], sx - z / 2, sy - z / 2, z, z); if (a > 0.15) gems.push([sx, sy, a, x, y]); }
+    else { ctx.globalAlpha = a * 0.9; ctx.drawImage(age < 0.25 ? Dw : Dq, sx - sz / 2, sy - sz / 2, sz, sz); }
+  }
+  // little crystals poking out of the wall
+  ctx.globalCompositeOperation = 'source-over';
+  gems.forEach(([sx, sy, a, x, y]) => { const h = cs * (0.35 + ((x * 13 + y * 7) % 5) * 0.06), w = cs * 0.13, ang = ((x * 31 + y * 17) % 7) / 7 * Math.PI * 2;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang); ctx.globalAlpha = a * 0.85; ctx.fillStyle = ['#efe0ff', '#c8f4ff', '#ffe0f4'][(x * 7 + y * 3) % 3];
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(w, -h * 0.25); ctx.lineTo(w * 0.8, h * 0.3); ctx.lineTo(-w * 0.8, h * 0.3); ctx.lineTo(-w, -h * 0.25); ctx.closePath(); ctx.fill(); ctx.restore(); });
+  // the Song Door: always glows a little, and its crystals light up as it sings
+  const dr = game.door;
+  if (dr && !dr.open) {
+    ctx.globalCompositeOperation = 'lighter'; const Dg = dot([255, 210, 120]);
+    dr.cells.forEach(c => { const x = c % cave.W, y = Math.floor(c / cave.W), r = game.reveal[c], a = Math.max(0.3 + 0.1 * Math.sin(now * 2 + x), r > -1e8 ? glowAlpha(now - r, 0) : 0), s = worldToScreen(x + 0.5, y + 0.5), z = sz * 1.15; ctx.globalAlpha = a * 0.7; ctx.drawImage(Dg, s.x - z / 2, s.y - z / 2, z, z); });
+    ctx.globalCompositeOperation = 'source-over';
+    const n = 4, px = -dr.dy, py = dr.dx;
+    for (let k = 0; k < n; k++) { const t = (k - (n - 1) / 2) * 1.3, s = worldToScreen(dr.x + px * t, dr.y + py * t), L = dr.lights[k];
+      ctx.globalAlpha = 1; ctx.fillStyle = PAD_COL[k]; ctx.shadowColor = PAD_COL[k]; ctx.shadowBlur = 8 + L * 30;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y - cs * (0.45 + L * 0.2)); ctx.lineTo(s.x + cs * 0.3, s.y); ctx.lineTo(s.x, s.y + cs * (0.45 + L * 0.2)); ctx.lineTo(s.x - cs * 0.3, s.y); ctx.closePath(); ctx.globalAlpha = 0.55 + L * 0.45; ctx.fill(); }
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+  // pools of calm water, with ripples where the sound touched them
+  cave.pools.forEach(pl => {
+    let a = 0; for (let x = pl.x0; x <= pl.x1; x++) { const r = game.reveal[(pl.y + 1) * cave.W + x]; if (r > -1e8) a = Math.max(a, glowAlpha(now - r, MEM)); }
+    if (a <= 0.02) return;
+    const l = worldToScreen(pl.x0, pl.y), rr = worldToScreen(pl.x1 + 1, pl.y + 1), top = l.y + cs * 0.4;
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(60,150,230,.35)'; ctx.fillRect(l.x, top, rr.x - l.x, rr.y - top);
+    ctx.strokeStyle = 'rgba(180,240,255,.9)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let sx = l.x; sx <= rr.x; sx += 4) { const wy = top + Math.sin(sx * 0.08 + now * 3) * 1.2; sx === l.x ? ctx.moveTo(sx, wy) : ctx.lineTo(sx, wy); } ctx.stroke();
+  });
+  game.ripples.forEach(rp => { const age = now - rp.t0; if (age < 0) return; const pl = rp.pool, p = worldToScreen(rp.x, pl.y), top = p.y + cs * 0.4;
+    ctx.save(); ctx.beginPath(); const l = worldToScreen(pl.x0, pl.y).x, r2 = worldToScreen(pl.x1 + 1, pl.y).x; ctx.rect(l, top - cs, r2 - l, cs * 2); ctx.clip();
+    for (let k = 0; k < 3; k++) { const rad = (age * 2.4 - k * 0.45) * cs; if (rad <= 0) continue; ctx.globalAlpha = Math.max(0, 0.9 - age * 0.55 - k * 0.2); ctx.strokeStyle = '#d8f6ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, top + 2, rad, rad * 0.22, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore(); });
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
+  // the sound rings
+  ctx.globalAlpha = 1;
+  game.rings.forEach(r => { const rad = (now - r.t0) * SOUND_SPEED, p = worldToScreen(r.x, r.y), f = 1 - rad / PING_RANGE; if (f <= 0) return;
+    // a soft band of sound just behind the front of the ring
+    const outer = rad * cs, inner = Math.max(0, outer - cs * 1.8);
+    if (outer > 2) { const gr = ctx.createRadialGradient(p.x, p.y, inner, p.x, p.y, outer); gr.addColorStop(0, `rgba(${rgb},0)`); gr.addColorStop(0.75, `rgba(${rgb},${(0.1 * f).toFixed(3)})`); gr.addColorStop(1, `rgba(255,255,255,${(0.22 * f).toFixed(3)})`);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, outer, 0, Math.PI * 2); ctx.arc(p.x, p.y, inner, 0, Math.PI * 2, true); ctx.fill(); }
+    for (let k = 0; k < 3; k++) { const rr = (rad - k * 0.7) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(${rgb},${(f * (0.55 - k * 0.15)).toFixed(3)})`; ctx.lineWidth = 3 - k; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
+  // a pup's call: little pink ripples where the sound starts
+  game.calls.forEach(c => { const age = now - c.t0, p = worldToScreen(c.x, c.y); for (let k = 0; k < 3; k++) { const rr = (age * 3 - k * 0.5) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(255,140,200,${Math.max(0, 0.7 - age * 0.45 - k * 0.15).toFixed(3)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
+  ctx.globalCompositeOperation = 'source-over';
+  // moths
+  game.moths.forEach(m => { if (m.got) return; const a = glowAlpha(now - m.seen, 0); if (a <= 0.02) return; const p = worldToScreen(m.x, m.y); ctx.globalAlpha = a; drawMoth(p.x, p.y, cs * 0.5, m.ph); });
+  ctx.globalAlpha = 1;
+  // Mama, hanging upside down at the roost
+  drawBat(hm.x, hm.y - cs * 1.6, cs * 1.25, now * 2, 1, true, '#7a5a9a');
+  // the sleeping bat friend, hanging upside down
+  const fr = game.friend;
+  if (fr) { const a = glowAlpha(now - fr.seen, 0); if (a > 0.02) { const s = worldToScreen(fr.x, fr.y), B = fr.bat, sz = cs * (B.small ? 0.6 : B.big ? 1.25 : 0.85);
+    ctx.globalAlpha = a; const gl = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, cs * 1.6); gl.addColorStop(0, 'rgba(255,240,200,.35)'); gl.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = gl; ctx.fillRect(s.x - cs * 1.6, s.y - cs * 1.6, cs * 3.2, cs * 3.2);
+    drawBat(s.x, s.y + Math.sin(fr.ph) * cs * 0.05, sz, 0, 1, true, B.color, null, { ear: B.ear, spots: B.spots, nose: B.nose, sleep: !fr.met }); ctx.globalAlpha = 1; } }
+  // pups
+  game.pups.forEach(p => { const lost = p.state === 'lost', a = lost ? glowAlpha(now - p.seen, 0.0) : 1; if (a <= 0.02) return; const s = worldToScreen(p.x, p.y); ctx.globalAlpha = a; drawBat(s.x, s.y, cs * 0.75, p.ph * 2, p.x < game.bat.x ? 1 : -1, false, '#b08ad0'); });
+  ctx.globalAlpha = 1;
+  // Dot, with a little light of her own
+  const b = game.bat, bp = worldToScreen(b.x, b.y), bg2 = ctx.createRadialGradient(bp.x, bp.y, 0, bp.x, bp.y, cs * 2.2);
+  bg2.addColorStop(0, `rgba(${rgb},.22)`); bg2.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = bg2; ctx.fillRect(bp.x - cs * 2.2, bp.y - cs * 2.2, cs * 4.4, cs * 4.4);
+  drawBat(bp.x, bp.y, cs * 1.1, b.flap, b.face, false, '#8a64b8', b);
+  // words that float up
+  ctx.textAlign = 'center'; ctx.font = `900 ${Math.round(cs * 0.55)}px ui-rounded, system-ui, sans-serif`;
+  game.words.forEach(w => { const age = now - w.t0, p = worldToScreen(w.x, w.y - age * 1.2); ctx.globalAlpha = Math.max(0, 1 - age / 1.2); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.strokeText(w.text, p.x, p.y); ctx.fillText(w.text, p.x, p.y); });
+  ctx.globalAlpha = 1;
+  // LISTEN: little sound waves around Dot point to each call she hears (bigger when it is close)
+  game.hears.forEach(h => { const age = now - h.t0; if (age < 0) return; const dx = h.x - b.x, dy = h.y - b.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), loud = clamp(1 - d / 60, 0.25, 1);
+    const col = h.mama ? '255,200,90' : '255,140,200';
+    for (let k = 0; k < 3; k++) { const rr = cs * (1.5 + k * 0.45 + (age * 1.5) % 0.45); ctx.strokeStyle = `rgba(${col},${(Math.max(0, 1 - age / 2.2) * loud * (1 - k * 0.25)).toFixed(3)})`; ctx.lineWidth = 3 + loud * 3 - k; ctx.beginPath(); ctx.arc(bp.x, bp.y, rr, ang - 0.32, ang + 0.32); ctx.stroke(); }
+    const tx = bp.x + Math.cos(ang) * cs * 3.2, ty = bp.y + Math.sin(ang) * cs * 3.2; ctx.globalAlpha = Math.max(0, 1 - age / 2.2); ctx.font = `${Math.round(cs * (0.55 + loud * 0.4))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.mama ? '🏠' : '🦇', tx, ty); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; });
+  if (game.state === 'play') edgeArrows();
+  if (game.state === 'play' || game.state === 'won') echoPicture();
+}
+// the Echo Picture: the squeak starts at the left, and each echo pops up when it comes back.
+// Close rock answers fast (near the left), far rock answers slow (near the right).
+const MAT_RGB = { [MAT.MOSS]: [110, 190, 110], [MAT.CRYSTAL]: [235, 200, 255], [MAT.WATER]: [120, 220, 255] };
+function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function echoPicture() {
+  const now = game.t, small = W < 560, w = Math.min(small ? 230 : 320, W - (small ? 150 : 190)), h = small ? 62 : 74, x = 14, y = H - 14 - h, T = 2 * PING_RANGE / SOUND_SPEED;
+  if (w < 120) return;
+  ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,20,44,.78)'; rrect(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = 'rgba(120,200,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
+  const ax = x + 30, aw = w - 44, base = y + h - 18, top = y + 20;
+  ctx.font = `800 ${small ? 11 : 12}px ui-rounded, system-ui, sans-serif`; ctx.fillStyle = 'rgba(232,246,255,.75)'; ctx.textAlign = 'left'; ctx.fillText('ECHO', x + 10, y + 15);
+  ctx.textAlign = 'right'; ctx.fillText('near', ax + 34, base + 14); ctx.fillText('far', ax + aw, base + 14); ctx.textAlign = 'left';
+  ctx.strokeStyle = 'rgba(232,246,255,.35)'; ctx.beginPath(); ctx.moveTo(ax, base); ctx.lineTo(ax + aw, base); ctx.stroke();
+  ctx.font = `${small ? 16 : 18}px system-ui`; ctx.fillText('🦇', x + 6, base + 2);
+  const since = now - game.echoT0, fade = since < T + 0.5 ? 1 : Math.max(0.35, 1 - (since - T - 0.5) / 3);
+  game.echoes.forEach(e => { if (now < e.t) return; const px = ax + (e.t - game.echoT0) / T * aw, loud = Math.max(0.15, 1 - e.d / PING_RANGE), bh = (base - top) * loud, fresh = now - e.t < 0.25;
+    const c = MAT_RGB[e.m] || game.theme.wall; ctx.fillStyle = fresh ? '#fff' : `rgba(${c},${fade.toFixed(3)})`; ctx.fillRect(px - 2.5, base - bh, 5, bh); });
+  if (since < T) { const cx = ax + since / T * aw; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, top - 4); ctx.lineTo(cx, base); ctx.stroke(); }
+  if (!game.echoes.length && since > T) { ctx.fillStyle = 'rgba(232,246,255,.55)'; ctx.fillText('Tap PING!', ax + 8, base - 14); }
+}
+// arrows at the edge of the screen: toward a calling pup, or toward home once everyone is found
+function edgeArrows() {
+  const now = game.t, cs = game.cs;
+  const arrow = (wx, wy, color, label) => {
+    const p = worldToScreen(wx, wy), m = 46; if (p.x > m && p.x < W - m && p.y > m + 60 && p.y < H - m) return;
+    const cx = W / 2, cy = H / 2, dx = p.x - cx, dy = p.y - cy, s = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m - 30) / Math.abs(dy || 1e-6)), ax = cx + dx * s, ay = cy + dy * s, ang = Math.atan2(dy, dx);
+    ctx.save(); ctx.translate(ax, ay); ctx.fillStyle = color; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(ang); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(16, -9); ctx.lineTo(16, 9); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.font = '900 20px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, ax, ay + 1); ctx.textBaseline = 'alphabetic';
+  };
+  game.calls.forEach(c => { if (now - c.t0 < 1.4) arrow(c.x, c.y, 'rgba(255,120,190,1)', '🦇'); });
+  if (game.pups.every(p => p.state !== 'lost')) arrow(game.cave.home.x, game.cave.home.y, `rgba(255,${Math.round(170 + 40 * Math.sin(now * 5))},70,1)`, '🏠');
+}
+// a cute bat: round body, big ears, big eyes, scalloped wings
+function drawBat(x, y, s, flap, face, upside, color, me, o) {
+  o = o || {}; const ear = o.ear || 1;
+  ctx.save(); ctx.translate(x, y); ctx.scale(face, upside ? -1 : 1);
+  const w = Math.sin(flap) * 0.55;
+  ctx.fillStyle = shade(color, -0.18);
+  [-1, 1].forEach(side => {
+    ctx.save(); ctx.scale(side, 1); ctx.rotate(-w * 0.9 * (upside ? 0.2 : 1));
+    ctx.beginPath(); ctx.moveTo(s * 0.18, -s * 0.12);
+    ctx.quadraticCurveTo(s * 0.7, -s * 0.62, s * 1.15, -s * 0.28);
+    ctx.quadraticCurveTo(s * 1.0, -s * 0.02, s * 0.9, s * 0.08); ctx.quadraticCurveTo(s * 0.78, -s * 0.06, s * 0.64, s * 0.12);
+    ctx.quadraticCurveTo(s * 0.5, -s * 0.02, s * 0.38, s * 0.14); ctx.quadraticCurveTo(s * 0.28, 0, s * 0.18, s * 0.1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(color, -0.35); ctx.lineWidth = Math.max(1, s * 0.03); ctx.beginPath(); ctx.moveTo(s * 0.2, -s * 0.1); ctx.lineTo(s * 0.9, s * 0.08); ctx.moveTo(s * 0.4, -s * 0.25); ctx.lineTo(s * 0.64, s * 0.12); ctx.stroke();
+    ctx.restore();
+  });
+  // ears
+  [-1, 1].forEach(side => { const ex = (v) => side * s * (0.1 + (v - 0.1) * ear), ey = (v) => -s * (0.38 + (v - 0.38) * ear);
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(side * s * 0.1, -s * 0.38); ctx.lineTo(ex(0.34), ey(0.74)); ctx.lineTo(ex(0.36), -s * 0.28); ctx.fill();
+    ctx.fillStyle = '#ff9ccc'; ctx.beginPath(); ctx.moveTo(ex(0.18), -s * 0.38); ctx.lineTo(ex(0.32), ey(0.62)); ctx.lineTo(ex(0.32), -s * 0.34); ctx.fill(); });
+  // body and head
+  ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, s * 0.02, s * 0.3, s * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = shade(color, 0.15); ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.18, s * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, -s * 0.24, s * 0.26, 0, Math.PI * 2); ctx.fill();
+  if (o.spots) { ctx.fillStyle = '#fff'; [[0, -0.02], [-0.14, 0.14], [0.14, 0.14]].forEach(([a, c]) => { ctx.beginPath(); ctx.arc(a * s, c * s, s * 0.06, 0, Math.PI * 2); ctx.fill(); }); }
+  if (o.nose) { ctx.fillStyle = o.nose; ctx.beginPath(); ctx.ellipse(0, -s * 0.15, s * 0.07, s * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (o.sleep) { ctx.strokeStyle = '#1a1030'; ctx.lineWidth = Math.max(1, s * 0.03); [-1, 1].forEach(side => { ctx.beginPath(); ctx.arc(side * s * 0.11, -s * 0.29, s * 0.06, 0.3, Math.PI - 0.3); ctx.stroke(); }); ctx.restore(); return; }
+  // eyes look where Dot is going
+  const lx = me ? clamp(me.vx * face / 14, -0.3, 0.6) : 0.2, ly = me ? clamp(me.vy / 14, -0.4, 0.4) : 0;
+  [-1, 1].forEach(side => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(side * s * 0.11, -s * 0.27, s * 0.095, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1a1030'; ctx.beginPath(); ctx.arc(side * s * 0.11 + lx * s * 0.04, -s * 0.27 + ly * s * 0.04, s * 0.055, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(side * s * 0.11 + s * 0.02, -s * 0.29, s * 0.018, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = 'rgba(255,130,180,.55)'; [-1, 1].forEach(side => { ctx.beginPath(); ctx.arc(side * s * 0.19, -s * 0.17, s * 0.045, 0, Math.PI * 2); ctx.fill(); });
+  ctx.strokeStyle = '#2a1840'; ctx.lineWidth = Math.max(1, s * 0.025); ctx.beginPath(); ctx.arc(0, -s * 0.17, s * 0.05, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.restore();
+}
+function drawMoth(x, y, s, ph) {
+  const f = 0.55 + 0.45 * Math.abs(Math.sin(ph * 6));
+  const g = ctx.createRadialGradient(x, y, 0, x, y, s * 1.6); g.addColorStop(0, 'rgba(255,240,170,.45)'); g.addColorStop(1, 'rgba(255,240,170,0)'); ctx.fillStyle = g; ctx.fillRect(x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
+  ctx.fillStyle = '#fff3c4'; [-1, 1].forEach(side => { ctx.beginPath(); ctx.ellipse(x + side * s * 0.42 * f, y - s * 0.12, s * 0.42 * f, s * 0.32, side * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + side * s * 0.3 * f, y + s * 0.22, s * 0.26 * f, s * 0.2, -side * 0.3, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = '#c8a060'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.1, s * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+}
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return `rgb(${r},${g},${b})`; }
+
+/* ----------------------------- sound ----------------------------- */
+const AC = window.AudioContext || window.webkitAudioContext;
+let ac = null, dripT = 2;
+function audio() {
+  if (!AC) return;
+  if (!ac) { ac = new AC(); const m = ac.createGain(); m.gain.value = 0.9; m.connect(ac.destination); ac.master = m;
+    // a soft hum of the cave
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180; const g = ac.createGain(); g.gain.value = 0.035; lp.connect(g); g.connect(m); ac.hum = g;
+    [55, 55.7, 82.4].forEach(f => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(lp); o.start(); }); }
+  if (ac.state === 'suspended') ac.resume();
+  ac.hum.gain.value = S.sound ? 0.035 : 0;
+}
+function tone(f, f2, dur, vol, delay, pan, type) {
+  if (!ac || !S.sound || vol < 0.004) return;
+  const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0003, t + dur);
+  o.connect(g);
+  if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(ac.master); } else g.connect(ac.master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+const sfx = {
+  // the squeak we hear is much lower than a real bat's: most real bat calls are too high for people to hear
+  squeak: () => { tone(3400, 1500, 0.11, 0.16); tone(6800, 3000, 0.08, 0.03, 0, 0, 'triangle'); },
+  // each kind of wall sends back its own echo: rock is strong, moss is quiet and dull, crystal is bright, water is clean like a mirror
+  echo: (delay, pan, d, m) => { const v = 0.16 * Math.pow(Math.max(0, 1 - d / (PING_RANGE + 2)), 1.3) + 0.01;
+    if (m === MAT.MOSS) tone(1400, 1000, 0.05, v * 0.3, delay, pan);
+    else if (m === MAT.CRYSTAL) { tone(2700, 2000, 0.06, v, delay, pan); tone(4200, 0, 0.18, v * 0.35, delay, pan, 'triangle'); }
+    else if (m === MAT.WATER) tone(2600, 1800, 0.06, v * 1.2, delay, pan);
+    else tone(2300, 1500, 0.07, v, delay, pan); },
+  chime: (n, pan, delay) => { const f = NOTES[n % NOTES.length]; tone(f, 0, 0.9, 0.07, delay, pan); tone(f * 2, 0, 0.5, 0.025, delay + 0.01, pan); },
+  shh: () => tone(500, 300, 0.25, 0.03, 0, 0, 'triangle'),
+  mama: (pan, d) => { const v = 0.2 * Math.max(0.1, 1 - d / 70); tone(1300, 1700, 0.12, v, 0, pan); tone(1500, 1100, 0.14, v, 0.18, pan); },
+  plip: (pan) => { tone(900, 1700, 0.06, 0.08, 0, pan); tone(700, 1300, 0.08, 0.04, 0.07, pan); },
+  eep: (pan, d) => { const v = 0.22 * Math.max(0.08, 1 - d / 60); tone(1900, 2700, 0.09, v, 0, pan); tone(2100, 3000, 0.1, v, 0.14, pan); },
+  moth: () => { tone(1320, 0, 0.25, 0.1, 0, 0, 'triangle'); tone(1760, 0, 0.3, 0.08, 0.06, 0, 'triangle'); },
+  friend: () => [660, 880, 990, 1320].forEach((f, i) => tone(f, 0, 0.3, 0.08, i * 0.1, 0, 'sine')),
+  pad: (n) => { const f = PAD_NOTES[n]; tone(f, 0, 0.5, 0.12, 0, 0, 'triangle'); tone(f * 2, 0, 0.3, 0.03, 0.01); },
+  oops: () => tone(330, 260, 0.3, 0.07, 0, 0, 'triangle'),
+  doorOpen: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.5, 0.09, i * 0.09, 0, 'triangle')); tone(200, 90, 0.8, 0.08, 0.3); },
+  bonk: () => { tone(170, 70, 0.16, 0.25); tone(320, 120, 0.08, 0.08, 0, 0, 'square'); },
+  join: () => [880, 1100, 1320, 1760].forEach((f, i) => tone(f, 0, 0.18, 0.1, i * 0.07, 0, 'triangle')),
+  win: () => [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.35, 0.11, i * 0.12, 0, 'triangle')),
+  drip: () => { const pan = rnd(-1, 1); tone(1100, 420, 0.07, 0.05, 0, pan); tone(1000, 400, 0.07, 0.018, 0.35, -pan); }
+};
+
+/* ----------------------------- input ----------------------------- */
+cv.addEventListener('pointerdown', (e) => { audio(); if (game.state !== 'play') return; game.steer = { id: e.pointerId, sx: e.clientX, sy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+cv.addEventListener('pointermove', (e) => { if (game.steer && e.pointerId === game.steer.id) { game.steer.sx = e.clientX; game.steer.sy = e.clientY; } });
+const lift = (e) => { if (game.steer && e.pointerId === game.steer.id) game.steer = null; };
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+$('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (game.state === 'play') { ping(); $('pingBtn').classList.add('hit'); setTimeout(() => $('pingBtn').classList.remove('hit'), 120); } });
+$('listenBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (listen()) { $('listenBtn').classList.add('hit'); setTimeout(() => $('listenBtn').classList.remove('hit'), 120); } });
+[0, 1, 2, 3].forEach(i => $('pad' + i).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); padTap(i); }));
+$('padAgain').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); singDoor(0.2); });
+addEventListener('keydown', (e) => { if (e.key === 'l' || e.key === 'L') { audio(); listen(); } game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); if (game.state === 'play') ping(); } });
+addEventListener('keyup', (e) => { game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+addEventListener('blur', () => { game.keys = {}; game.steer = null; });
+
+/* ----------------------------- screens ----------------------------- */
+function startLevel(i) {
+  audio(); $('songPad').classList.add('hide'); loadLevel(i); game.state = 'play'; S.last = i; save();
+  ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'listenBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
+  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>Cave ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
+  hud(); say(game.lv.teach, 6500);
+  setTimeout(() => $('hint').classList.add('hide'), 9000);
+}
+function hud() {
+  const found = game.pups.filter(p => p.state !== 'lost').length;
+  $('pups').textContent = '🦇 ' + found + '/' + game.pups.length; $('pups').classList.toggle('got', found === game.pups.length);
+  $('moths').textContent = '🦋 ' + game.got + '/' + game.moths.length; $('moths').classList.toggle('got', game.got === game.moths.length && game.moths.length > 0);
+}
+function showResult() {
+  const i = game.li, last = i === LEVELS.length - 1;
+  $('resT').textContent = last ? 'You did it! Every pup is home!' : 'Everyone is home!';
+  $('resS').textContent = '🦇'.repeat(game.pups.length) + '  🦋 ' + game.got + '/' + game.moths.length;
+  const fr = game.friend, metNew = game.newFriend, more = (game.bonus || []);
+  $('resF').innerHTML = '💡 ' + game.lv.fact + (game.got < game.moths.length ? '<br><br>🦋 You ate ' + game.got + ' of ' + game.moths.length + ' moths. Can you find them all?' : '<br><br>🦋 You found every moth! Yum!')
+    + (metNew ? '<br><br>📖 New in your Bat Album: <b>' + metNew.name + '</b>!' : fr && !S.album[fr.id] ? '<br><br>📖 A bat friend is asleep somewhere in this cave. Squeak in the quiet corners!' : '')
+    + more.map(b => '<br><br>📖 You earned the <b>' + b.name + '</b> card!').join('');
+  const B = $('resB'); B.innerHTML = '';
+  const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
+  btn('↻ Again', 'alt', () => startLevel(i));
+  btn(last ? '🏠 Menu' : 'Next cave ▶', 'big go', () => last ? home() : startLevel(i + 1));
+  $('result').classList.remove('hide'); ['pingBtn', 'listenBtn', 'songPad'].forEach(id => $(id).classList.add('hide'));
+}
+function home() {
+  game.state = 'title'; game.steer = null; game.auto = null;
+  ['hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'result', 'songPad'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
+  loadLevel(0); drawLevels();
+}
+// the Bat Album screen: a card for every real bat, drawn with the same bat painter as the game
+function showAlbum() {
+  const g = $('albG'); g.innerHTML = ''; const n = BATS.filter(b => S.album[b.id]).length;
+  $('albN').textContent = n + ' of ' + BATS.length;
+  BATS.forEach(b => {
+    const have = !!S.album[b.id], card = document.createElement('div'); card.className = 'acard' + (have ? '' : ' none');
+    const c = document.createElement('canvas'); c.width = 200; c.height = 140; const keep = ctx; ctx = c.getContext('2d'); ctx.scale(2, 2);
+    const sz = b.small ? 34 : b.big ? 64 : 48;
+    drawBat(50, 40, sz, 1.2, 1, false, have ? b.color : '#25304a', null, { ear: b.ear, spots: have && b.spots, nose: have && b.nose, sleep: !have }); ctx = keep;
+    const li = LEVELS.findIndex(l => l.friend === b.id);
+    card.appendChild(c);
+    const t = document.createElement('div'); t.innerHTML = have ? '<b>' + b.name + '</b><small>' + b.where + '</small>' + b.fact : '<b>???</b>' + (li >= 0 ? 'Asleep somewhere in Cave ' + (li + 1) + ', ' + LEVELS[li].name + '. Squeak in the quiet corners!' : b.bonus);
+    card.appendChild(t); g.appendChild(card);
+  });
+  $('title').classList.add('hide'); $('album').classList.remove('hide');
+}
+$('albBack').addEventListener('click', () => { $('album').classList.add('hide'); $('title').classList.remove('hide'); drawLevels(); });
+$('bAlbum').addEventListener('click', () => { audio(); showAlbum(); });
+const unlocked = (i) => i === 0 || !!S.done[i - 1] || !!S.done[i];
+function drawLevels() {
+  const box = $('levels'); box.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button'), open = unlocked(i);
+    b.className = 'lv' + (open ? '' : ' locked'); b.dataset.i = i;
+    b.innerHTML = '<b>' + (open ? lv.icon : '🔒') + '</b>' + (i + 1) + '. ' + lv.name + '<span class="st">' + (S.done[i] ? '✔ 🦋 ' + (S.moths[i] || 0) + '/' + lv.moths : open ? 'Ready!' : '') + '</span>';
+    b.addEventListener('click', () => { if (open) startLevel(i); });
+    box.appendChild(b);
+  });
+  let next = 0; while (next < LEVELS.length - 1 && S.done[next]) next++;
+  $('bPlay').textContent = S.done[0] ? '🔊 PLAY Cave ' + (next + 1) : '🔊 PLAY';
+  $('bPlay').onclick = () => startLevel(next);
+  $('bAlbum').textContent = '📖 Bat Album ' + BATS.filter(b => S.album[b.id]).length + '/' + BATS.length;
+}
+let sayT = null, sayUntil = 0; const sayQ = [];
+function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayUntil = performance.now() + (ms || 3000); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3000); }
+// say it when the last words are done
+function tell(t, ms) { if (performance.now() > sayUntil && !sayQ.length) say(t, ms); else sayQ.push([t, ms]); }
+$('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
+$('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
+$('bSnd').textContent = S.sound ? '🔊' : '🔇';
+
+/* ----------------------------- the loop ----------------------------- */
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 20, (now - lastT) / 1000); lastT = now;
+  update(dt);
+  $('listenBtn').classList.toggle('wait', game.listenCd > 0);
+  if (sayQ.length && performance.now() > sayUntil + 300) { if (game.state === 'play') say(...sayQ.shift()); else sayQ.length = 0; }
+  if (game.cave) { const b = game.bat, f = Math.min(1, dt * (game.state === 'title' ? 1 : 4)); game.cam.x += (b.x - game.cam.x) * f; game.cam.y += (b.y - game.cam.y) * f; }
+  if (game.state === 'play' && ac && S.sound) { dripT -= dt; if (dripT < 0) { dripT = rnd(2.5, 6); sfx.drip(); } }
+  draw();
+}
+{ const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
+if (bonuses().length) save();
+loadLevel(0); drawLevels();
+window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, listen, home, openDoor, padTap,
+  path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
+  _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
+requestAnimationFrame((t) => { lastT = t; frame(t); });
+
+</script>
+<script>setTimeout(function () { if (!window.PING || !window.PING.ok) { var m = document.getElementById('msg'); m.textContent = 'PING! did not start. Try reloading the page, or use Safari or Chrome.'; m.classList.remove('hide'); } }, 7000);</script>
+</body>
+</html>

@@ -76,7 +76,7 @@ const FLY = `(async (tx, ty, ms) => {
   // build 2: crystals sing, pools ripple, Dot sips, moss is quiet
   {
     const r = await page.evaluate(async () => {
-      const P = window.PING, g = P.game; P.startLevel(3); await new Promise(r => setTimeout(r, 100));
+      const P = window.PING, g = P.game; P.startLevel(3); P.openDoor(); await new Promise(r => setTimeout(r, 1500));
       const c = g.cave.crystals[0]; let near = null; for (let rr = 1; rr < 6 && !near; rr++) for (let a = 0; a < 16 && !near; a++) { const q = { x: c.x + Math.cos(a / 8 * Math.PI) * rr, y: c.y + Math.sin(a / 8 * Math.PI) * rr }; if (!P.solid(q.x, q.y) && P.path(q)) near = q; }
       P.teleport(near.x, near.y); await new Promise(r => setTimeout(r, 350)); P.ping(); await new Promise(r => setTimeout(r, 700));
       const sang = g.cave.crystals.some(k => k.rung > 0);
@@ -128,6 +128,27 @@ const FLY = `(async (tx, ty, ms) => {
     ok(r === 'there' && await page.evaluate(() => window.PING.S.album.fruit === true), 'touching the friend puts its card in the Bat Album (' + r + ')');
     await page.screenshot({ path: path.join(OUT, '07f-friend-met.png') });
   }
+  // build 5: a Song Door blocks the way; it sings, a wrong copy makes it sing again, the right copy opens it
+  {
+    await page.evaluate(() => window.PING.startLevel(3)); await page.waitForTimeout(200);
+    const d = await page.evaluate(() => { const d = window.PING.game.door; return { x: d.x, y: d.y, fx: d.front.x, fy: d.front.y, notes: d.notes }; });
+    const blocked = await page.evaluate(() => { const g = window.PING.game; return g.pups.some(p => !window.PING.path(p)); });
+    ok(blocked, 'the shut Song Door blocks the way to a pup');
+    await page.evaluate(([x, y]) => window.PING.teleport(x, y), [d.fx, d.fy]); await page.waitForTimeout(300);
+    ok(await page.isVisible('#songPad'), 'the crystal pads show near the door');
+    await page.waitForTimeout(600 + d.notes.length * 620 + 300);
+    await page.screenshot({ path: path.join(OUT, '07g-song-door.png') });
+    const wrong = (d.notes[0] + 1) % 4;
+    await page.click('#pad' + wrong); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => !window.PING.game.door.open && !!window.PING.game.door.seq), 'a wrong note makes the door sing again');
+    await page.waitForTimeout(1100 + d.notes.length * 620 + 400);
+    for (const n of d.notes) { await page.click('#pad' + n); await page.waitForTimeout(250); }
+    await page.waitForTimeout(2600);
+    ok(await page.evaluate(() => window.PING.game.door.open), 'copying the song opens the door');
+    ok(await page.evaluate(() => window.PING.game.pups.every(p => window.PING.path(p))), 'with the door open every pup can be reached');
+    ok(await page.isHidden('#songPad'), 'the pads go away');
+    await page.screenshot({ path: path.join(OUT, '07h-door-open.png') });
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');
@@ -136,6 +157,7 @@ const FLY = `(async (tx, ty, ms) => {
   // every cave can be finished (teleport to each pup, then fly the last bit home)
   for (let i = 1; i < 8; i++) {
     await page.evaluate((i) => window.PING.startLevel(i), i); await page.waitForTimeout(150);
+    await page.evaluate(() => window.PING.openDoor()); await page.waitForTimeout(500);
     const ps = await page.evaluate(() => window.PING.game.pups.map(p => ({ x: p.x, y: p.y })));
     for (const p of ps) { await page.evaluate(([x, y]) => window.PING.teleport(x, y), [p.x - 0.4, p.y]); await page.waitForTimeout(150); }
     if (i === 6) { await page.click('#pingBtn'); await page.waitForTimeout(700); await page.screenshot({ path: path.join(OUT, '08-cave7.png') }); }

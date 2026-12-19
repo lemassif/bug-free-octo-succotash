@@ -16,7 +16,7 @@
    ================================================================ */
 import { LEVELS, THEMES, MAT, BATS, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
 
-export const BUILD = { n: 4, date: '2026-12-19', note: 'The Bat Album: a real bat sleeps hidden in every cave. Squeak to find it and keep its card and true fact.' };
+export const BUILD = { n: 5, date: '2026-12-19', note: 'Song Doors: a crystal door sings a little tune. Listen, copy it, and it opens.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'); let ctx = cv.getContext('2d');
@@ -36,6 +36,10 @@ const FADE = 3.6;                       // seconds for a glow to fade
 function loadLevel(i) {
   const lv = LEVELS[i], cave = makeCave(lv);
   game.li = i; game.lv = lv; game.cave = cave; game.theme = THEMES[lv.theme];
+  // a Song Door starts shut: its cells become crystal rock until the song is copied
+  game.door = null;
+  if (cave.door) { const d = cave.door; d.cells.forEach(c => { cave.grid[c] = 1; cave.mat[c] = MAT.DOOR; });
+    game.door = { ...d, open: false, openT: 0, input: [], seq: null, lights: [0, 0, 0, 0], near: false, order: d.cells.map(c => Math.hypot((c % cave.W) + 0.5 - d.x, Math.floor(c / cave.W) + 0.5 - d.y)) }; }
   game.reveal = new Float32Array(cave.W * cave.H).fill(-1e9);
   // the rock cells that touch air: the cave's walls
   game.edge = new Uint8Array(cave.W * cave.H);
@@ -159,6 +163,8 @@ function update(dt) {
     if (Math.hypot(m.x - b.x, m.y - b.y) < 0.95) { m.got = true; game.got++; sfx.moth(); game.words.push({ x: m.x, y: m.y - 0.6, t0: now, text: 'yum!' }); hud(); }
     if (Math.hypot(m.x - b.x, m.y - b.y) < 2.8) m.seen = Math.max(m.seen, now - 2.3);
   });
+  // the Song Door
+  doorStep(dt);
   // the sleeping bat friend: touch it to say hello and keep its album card
   const fr = game.friend;
   if (fr && game.state === 'play') {
@@ -197,6 +203,31 @@ function update(dt) {
     game.words.push({ x: cave.home.x, y: cave.home.y - 3, t0: now, text: 'Welcome home!' });
   }
   if (game.state === 'won' && now - game.winT > 2.2 && $('result').classList.contains('hide')) showResult();
+}
+// SONG DOORS: come close and the door sings; copy the tune on the crystal pads and it opens
+const PAD_NOTES = [523, 659, 784, 1047], PAD_COL = ['#ff6b8a', '#ffd23a', '#5adcff', '#b48cff'];
+function doorStep(dt) {
+  const d = game.door, now = game.t; if (!d) return;
+  d.lights = d.lights.map(v => Math.max(0, v - dt * 2.2));
+  if (d.open) { const cave = game.cave; d.cells.forEach((c, k) => { if (cave.grid[c] && now - d.openT > d.order[k] * 0.12) { cave.grid[c] = 0; cave.mat[c] = 0; } }); return; }
+  const b = game.bat, near = game.state === 'play' && Math.hypot(b.x - d.x, b.y - d.y) < 6.5;
+  if (near !== d.near) { d.near = near; $('songPad').classList.toggle('hide', !near);
+    if (near) { [0, 1, 2, 3].forEach(i => { $('pad' + i).classList.remove('hide'); }); d.input = []; if (!S.seen.door) { S.seen.door = true; save(); say('A Song Door! Listen to its song, then copy it on the crystals.', 4500); } singDoor(0.6); } }
+  if (d.seq) { while (d.seq.i < d.notes.length && now >= d.seq.t0 + d.seq.i * 0.62) { const n = d.notes[d.seq.i]; d.lights[n] = 1; sfx.pad(n); padFlash(n); d.seq.i++; }
+    if (d.seq.i >= d.notes.length && now > d.seq.t0 + d.notes.length * 0.62) { d.seq = null; $('songPad').classList.remove('busy'); } }
+}
+function singDoor(wait) { const d = game.door; if (!d || d.open) return; d.input = []; d.seq = { t0: game.t + (wait || 0.4), i: 0 }; $('songPad').classList.add('busy'); }
+function padFlash(n) { const el = $('pad' + n); el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 300); }
+function padTap(n) {
+  const d = game.door; if (!d || d.open || d.seq || game.state !== 'play') return;
+  sfx.pad(n); d.lights[n] = 1; padFlash(n); d.input.push(n);
+  if (d.notes[d.input.length - 1] !== n) { d.input = []; sfx.oops(); say('Oops! Listen again.', 2000); singDoor(1.1); return; }
+  if (d.input.length === d.notes.length) openDoor();
+}
+function openDoor() {
+  const d = game.door; if (!d || d.open) return; d.open = true; d.openT = game.t; d.seq = null; $('songPad').classList.add('hide');
+  sfx.doorOpen(); game.words.push({ x: d.x, y: d.y - 1.5, t0: game.t, text: 'You did it!' });
+  say('The door opens! Bats learn sounds by listening, too. Young bats learn their calls from the bats around them.', 6000);
 }
 function recordWin() { const i = game.li; S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; game.bonus = bonuses(); save(); }
 // the two album bats you earn: every moth in a cave, and every cave done (works for old saves too)
@@ -247,6 +278,18 @@ function draw() {
   gems.forEach(([sx, sy, a, x, y]) => { const h = cs * (0.35 + ((x * 13 + y * 7) % 5) * 0.06), w = cs * 0.13, ang = ((x * 31 + y * 17) % 7) / 7 * Math.PI * 2;
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang); ctx.globalAlpha = a * 0.85; ctx.fillStyle = ['#efe0ff', '#c8f4ff', '#ffe0f4'][(x * 7 + y * 3) % 3];
     ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(w, -h * 0.25); ctx.lineTo(w * 0.8, h * 0.3); ctx.lineTo(-w * 0.8, h * 0.3); ctx.lineTo(-w, -h * 0.25); ctx.closePath(); ctx.fill(); ctx.restore(); });
+  // the Song Door: always glows a little, and its crystals light up as it sings
+  const dr = game.door;
+  if (dr && !dr.open) {
+    ctx.globalCompositeOperation = 'lighter'; const Dg = dot([255, 210, 120]);
+    dr.cells.forEach(c => { const x = c % cave.W, y = Math.floor(c / cave.W), r = game.reveal[c], a = Math.max(0.3 + 0.1 * Math.sin(now * 2 + x), r > -1e8 ? glowAlpha(now - r, 0) : 0), s = worldToScreen(x + 0.5, y + 0.5), z = sz * 1.15; ctx.globalAlpha = a * 0.7; ctx.drawImage(Dg, s.x - z / 2, s.y - z / 2, z, z); });
+    ctx.globalCompositeOperation = 'source-over';
+    const n = 4, px = -dr.dy, py = dr.dx;
+    for (let k = 0; k < n; k++) { const t = (k - (n - 1) / 2) * 1.3, s = worldToScreen(dr.x + px * t, dr.y + py * t), L = dr.lights[k];
+      ctx.globalAlpha = 1; ctx.fillStyle = PAD_COL[k]; ctx.shadowColor = PAD_COL[k]; ctx.shadowBlur = 8 + L * 30;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y - cs * (0.45 + L * 0.2)); ctx.lineTo(s.x + cs * 0.3, s.y); ctx.lineTo(s.x, s.y + cs * (0.45 + L * 0.2)); ctx.lineTo(s.x - cs * 0.3, s.y); ctx.closePath(); ctx.globalAlpha = 0.55 + L * 0.45; ctx.fill(); }
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
   // pools of calm water, with ripples where the sound touched them
   cave.pools.forEach(pl => {
     let a = 0; for (let x = pl.x0; x <= pl.x1; x++) { const r = game.reveal[(pl.y + 1) * cave.W + x]; if (r > -1e8) a = Math.max(a, glowAlpha(now - r, MEM)); }
@@ -414,6 +457,9 @@ const sfx = {
   eep: (pan, d) => { const v = 0.22 * Math.max(0.08, 1 - d / 60); tone(1900, 2700, 0.09, v, 0, pan); tone(2100, 3000, 0.1, v, 0.14, pan); },
   moth: () => { tone(1320, 0, 0.25, 0.1, 0, 0, 'triangle'); tone(1760, 0, 0.3, 0.08, 0.06, 0, 'triangle'); },
   friend: () => [660, 880, 990, 1320].forEach((f, i) => tone(f, 0, 0.3, 0.08, i * 0.1, 0, 'sine')),
+  pad: (n) => { const f = PAD_NOTES[n]; tone(f, 0, 0.5, 0.12, 0, 0, 'triangle'); tone(f * 2, 0, 0.3, 0.03, 0.01); },
+  oops: () => tone(330, 260, 0.3, 0.07, 0, 0, 'triangle'),
+  doorOpen: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.5, 0.09, i * 0.09, 0, 'triangle')); tone(200, 90, 0.8, 0.08, 0.3); },
   bonk: () => { tone(170, 70, 0.16, 0.25); tone(320, 120, 0.08, 0.08, 0, 0, 'square'); },
   join: () => [880, 1100, 1320, 1760].forEach((f, i) => tone(f, 0, 0.18, 0.1, i * 0.07, 0, 'triangle')),
   win: () => [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.35, 0.11, i * 0.12, 0, 'triangle')),
@@ -427,13 +473,15 @@ const lift = (e) => { if (game.steer && e.pointerId === game.steer.id) game.stee
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 $('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (game.state === 'play') { ping(); $('pingBtn').classList.add('hit'); setTimeout(() => $('pingBtn').classList.remove('hit'), 120); } });
 $('listenBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (listen()) { $('listenBtn').classList.add('hit'); setTimeout(() => $('listenBtn').classList.remove('hit'), 120); } });
+[0, 1, 2, 3].forEach(i => $('pad' + i).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); padTap(i); }));
+$('padAgain').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); singDoor(0.2); });
 addEventListener('keydown', (e) => { if (e.key === 'l' || e.key === 'L') { audio(); listen(); } game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); if (game.state === 'play') ping(); } });
 addEventListener('keyup', (e) => { game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('blur', () => { game.keys = {}; game.steer = null; });
 
 /* ----------------------------- screens ----------------------------- */
 function startLevel(i) {
-  audio(); loadLevel(i); game.state = 'play'; S.last = i; save();
+  audio(); $('songPad').classList.add('hide'); loadLevel(i); game.state = 'play'; S.last = i; save();
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'listenBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
   $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>Cave ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
   hud(); say(game.lv.teach, 6500);
@@ -456,11 +504,11 @@ function showResult() {
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
   btn('↻ Again', 'alt', () => startLevel(i));
   btn(last ? '🏠 Menu' : 'Next cave ▶', 'big go', () => last ? home() : startLevel(i + 1));
-  $('result').classList.remove('hide'); $('pingBtn').classList.add('hide'); $('listenBtn').classList.add('hide');
+  $('result').classList.remove('hide'); ['pingBtn', 'listenBtn', 'songPad'].forEach(id => $(id).classList.add('hide'));
 }
 function home() {
   game.state = 'title'; game.steer = null; game.auto = null;
-  ['hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
+  ['hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'result', 'songPad'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
   loadLevel(0); drawLevels();
 }
 // the Bat Album screen: a card for every real bat, drawn with the same bat painter as the game
@@ -519,7 +567,7 @@ function frame(now) {
 { const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 if (bonuses().length) save();
 loadLevel(0); drawLevels();
-window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, listen, home,
+window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, listen, home, openDoor, padTap,
   path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
   _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
 requestAnimationFrame((t) => { lastT = t; frame(t); });
