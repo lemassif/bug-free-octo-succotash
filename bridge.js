@@ -13,9 +13,9 @@
    bridges are saved in this browser only (localStorage).
    ================================================================ */
 import * as THREE from './three.module.min.js';
-import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, makeSim, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
+import { LEVELS, MATERIALS, VEHICLES, GRID, STEP, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 2, date: '2026-12-19', note: 'The Force X-ray: see which beams are pulled and which are pushed.' };
+export const BUILD = { n: 3, date: '2026-12-19', note: 'Rivet the beaver helps, and every test ends with an engineer report card.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -138,8 +138,13 @@ function placeBeam(g, x0, y0, x1, y1) {
   });
 }
 let beamMeshes = [], boltMeshes = [];
+// Rivet can point at one beam (the one that worked hardest or snapped first): a soft glow that pulses
+const hlMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.35, depthWrite: false });
+let hlMesh = null;
 function drawDesign(design, sim) {
   while (bridgeG.children.length) bridgeG.remove(bridgeG.children[0]);
+  hlMesh = null;
+  if (game.hl && design[game.hl.i]) { const b = design[game.hl.i]; hlMat.color.set(game.hl.pull ? 0x2a8cff : 0xff6a1a); hlMesh = new THREE.Mesh(unitBox, hlMat); const L2 = beamLen(b); hlMesh.position.set((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 0); hlMesh.rotation.z = Math.atan2(b[3] - b[1], b[2] - b[0]); hlMesh.scale.set(L2 + 0.5, 0.7, 3.2); hlMesh.renderOrder = 6; bridgeG.add(hlMesh); }
   beamMeshes = design.map((b) => { const g = makeBeamMesh(b[4]); placeBeam(g, b[0], b[1], b[2], b[3]); bridgeG.add(g); return g; });
   // bolts at the joints
   const seen = new Map(); design.forEach(b => { [[b[0], b[1]], [b[2], b[3]]].forEach(([x, y]) => seen.set(x.toFixed(2) + ',' + y.toFixed(2), [x, y])); });
@@ -203,7 +208,7 @@ function placeVehicle(rear, front) {
 }
 
 /* ----------------------------- building ----------------------------- */
-const game = { state: 'title', xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
+const game = { state: 'title', hl: null, report: null, xray: false, mat: 'road', erase: false, design: [], undo: [], drag: null, sim: null, acc: 0, resultT: 0 };
 const ghosts = {}; Object.keys(MATERIALS).forEach(m => { const g = makeBeamMesh(m); g.visible = false; g.renderOrder = 5; scene.add(g); ghosts[m] = g; });
 const lenTag = document.createElement('div'); lenTag.id = 'lenTag';
 lenTag.style.cssText = 'position:fixed;z-index:3;pointer-events:none;display:none;transform:translate(-50%,-100%);color:#fff;font-weight:900;font-size:15px;padding:4px 10px;border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap';
@@ -222,7 +227,7 @@ function endPoint(x0, y0, x, y) {
   for (let k = 0; k < 4 && Math.hypot(ex - x0, ey - y0) > m.maxLen + 1e-6; k++) { ex = snap(x0 + dx * (0.9 - k * 0.1)); ey = snap(y0 + dy * (0.9 - k * 0.1)); }
   return [ex, ey];
 }
-function setDesign(d, keepUndo) { if (!keepUndo) game.undo.push(game.design.slice()); game.design = d; S.designs[LI] = d; save(); drawDesign(d); hud(); }
+function setDesign(d, keepUndo) { game.hl = null; if (!keepUndo) game.undo.push(game.design.slice()); game.design = d; S.designs[LI] = d; save(); drawDesign(d); hud(); }
 function addBeam(b) { const why = canPlace(L, game.design, b); if (why) { say(why); sfx.no(); return false; } setDesign(game.design.concat([b])); sfx.place(b[4]); return true; }
 
 /* ----------------------------- input ----------------------------- */
@@ -259,6 +264,7 @@ function drawTools() {
     add('bErase', '<b>🧽</b>Erase', () => { game.erase = !game.erase; drawTools(); if (game.erase) say('Tap a beam to take it away.'); }, game.erase ? 'on' : '');
     add('bUndo', '<b>↩️</b>Undo', () => { if (game.undo.length) { const d = game.undo.pop(); setDesign(d, true); sfx.erase(); } });
     add('bClear', '<b>🗑️</b>Clear', () => { if (game.design.length) { setDesign([]); sfx.erase(); } });
+    add('bHint', '<b>🦫</b>Hint', hint);
     add('bIdea', '<b>💡</b>Idea', () => { setDesign(L.idea.map(b => b.slice())); say('Here is one bridge that works. Can you make one that costs less?'); sfx.place('steel'); });
     add('bTest', '<b>▶</b>TEST', test);
   } else if (game.state === 'test') {
@@ -271,7 +277,7 @@ function drawTools() {
 function startLevel(i) {
   audio(); LI = i; L = LEVELS[i]; S.last = i; save();
   buildLand(); buildVehicle(L.vehicle);
-  game.state = 'build'; game.undo = []; game.erase = false; game.mat = L.mats[0]; game.sim = null;
+  game.state = 'build'; game.hl = null; game.undo = []; game.erase = false; game.mat = L.mats[0]; game.sim = null;
   game.design = (S.designs[i] || []).filter(b => !canPlace(L, [], b));
   drawDesign(game.design); resetVehicle();
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'tools'].forEach(id => $(id).classList.remove('hide')); $('legend').classList.add('hide');
@@ -291,6 +297,56 @@ function test() {
   $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true);
 }
 function stopTest() { lightsFor(false); game.state = 'build'; game.sim = null; sfx.engine(false); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); drawTools(); }
+/* ----------------------------- Rivet the beaver and the engineer's report -----------------------------
+   Beavers really are builders: they cut trees with their teeth and build dams
+   from sticks and mud. Rivet looks at a test and tells you about it. */
+function hardest(sim) {
+  let pull = null, push = null, first = null;
+  sim.beams.forEach(b => {
+    if (b.pullMax > (pull ? pull.pullMax : 0.02)) pull = b;
+    if (!b.mat.cable && b.pushMax > (push ? push.pushMax : 0.02)) push = b;
+    if (b.broken && (!first || b.brokeAt < first.brokeAt)) first = b;
+  });
+  const peak = sim.beams.reduce((m, b) => Math.max(m, Math.min(1.2, b.pullMax), Math.min(1.2, b.pushMax)), 0);
+  const weight = sim.beams.reduce((m, b) => m + b.mat.density * b.L, 0);
+  return { pull, push, first, peak, weight, sf: peak > 0 ? 1 / peak : 9 };
+}
+const pct = (v) => Math.min(100, Math.round(v * 100)) + '%';
+function bar(v, col) { return '<i class="bar" style="width:' + Math.round(Math.min(1, v) * 70 + 4) + 'px;background:' + col + '"></i>'; }
+function reportHTML(sim, state) {
+  const h = hardest(sim), V = VEHICLES[L.vehicle], nm = (b) => MATERIALS[b.m].icon + ' ' + MATERIALS[b.m].name;
+  const rows = [];
+  if (h.pull) rows.push(['🔵', 'Pulled the hardest: ' + nm(h.pull), pct(h.pull.pullMax) + ' of its strength' + bar(h.pull.pullMax, '#2a8cff')]);
+  if (h.push) rows.push(['🟠', 'Pushed the hardest: ' + nm(h.push), pct(h.push.pushMax) + ' of its strength' + bar(h.push.pushMax, '#ff8a1a')]);
+  const w = h.weight / V.mass;
+  if (!h.pull && !h.push) rows.push(['🔩', 'Every beam was bolted at both ends', 'So the bolts held up all the weight.']);
+  const n = Math.round(w * 2) / 2, vn = V.name.toLowerCase(), many = vn + (vn.endsWith('s') ? 'es' : 's');
+  rows.push(['⚖️', 'Bridge weight: ' + (w < 0.95 ? 'less than one ' + vn : n === 1 ? 'about one ' + vn : 'about ' + n + ' ' + many), 'Every beam has to hold up its own weight too.']);
+  rows.push(['🪙', 'Cost: ' + cost(game.design).toLocaleString() + ' coins', game.design.length + (game.design.length === 1 ? ' beam' : ' beams')]);
+  const sf = h.sf;
+  if (h.first || state === 'fell') rows.push(['🛡️', 'Safety factor: less than 1', h.first ? 'A beam snapped, so the load was more than it could hold.' : 'The bridge did not hold the road up.']);
+  else if (!h.pull && !h.push) rows.push(['🛡️', 'Safety factor: very high', 'The bolts in the rock did all the work.']);
+  else rows.push(['🛡️', 'Safety factor: ' + (sf >= 9 ? 'more than 9' : sf.toFixed(1)), 'It could hold about ' + (sf >= 9 ? '9' : sf.toFixed(1)) + ' times this much before a beam snaps. ' + (sf < 1.5 ? 'Just barely! Real engineers add extra strength, just in case.' : sf > 4 ? 'Very safe! Maybe it could use fewer beams.' : 'Strong and safe!')]);
+  game.report = { pull: h.pull ? h.pull.i : -1, push: h.push ? h.push.i : -1, first: h.first ? h.first.i : -1, firstPull: h.first ? h.first.force >= 0 : false };
+  return '<h3>📋 Engineer\'s report</h3>' + rows.map(r => '<div class="r"><b>' + r[0] + '</b><span>' + r[1] + '<small>' + r[2] + '</small></span></div>').join('');
+}
+// back to building, with Rivet pointing at one beam
+function showBeam(i, pull, msg) { stopTest(); if (i >= 0 && game.design[i]) { game.hl = { i, pull }; drawDesign(game.design); } say(msg, 7000); sfx.place('wood'); }
+function advice(pull) {
+  const strong = L.mats.includes('steel') ? ', or use steel' : '';
+  return 'This beam was ' + (pull ? 'pulled' : 'pushed') + ' too hard. Add a triangle here to share the ' + (pull ? 'pull' : 'push') + strong + '.';
+}
+// the 🦫 hint: Rivet runs a quiet test of your bridge and points at the beam that needs help
+function hint() {
+  if (!game.design.length) { say('Start at a red bolt and drag to lay a beam. Road is what the wheels drive on.', 5000); return; }
+  const r = runTest(L, game.design), h = hardest(r.sim);
+  if (h.first) { game.hl = { i: h.first.i, pull: h.first.force >= 0 }; drawDesign(game.design); say(advice(game.hl.pull), 7000); }
+  else if (r.state === 'won') { const b = h.pull && (!h.push || h.pull.pullMax >= h.push.pushMax) ? h.pull : h.push; if (b) { game.hl = { i: b.i, pull: b === h.pull }; drawDesign(game.design); } say(cost(game.design) > L.budget * 0.8 ? 'It will make it! This beam works the hardest. To save coins, take away beams that only glow green.' : 'It will make it! Tap Test and watch.', 7000); }
+  else if (r.state === 'fell') say('The road has a gap or it droops down. Make the road go all the way across, and hold it up.', 7000);
+  else say('The road is too bumpy or too steep. Make it smooth and flat from side to side.', 7000);
+  game.hints = (game.hints || 0) + 1;
+}
+
 function finish(state) {
   sfx.engine(false);
   const c = cost(game.design), won = state === 'won';
@@ -300,9 +356,13 @@ function finish(state) {
   $('resS').textContent = won ? '⭐'.repeat(stars) + '☆'.repeat(3 - stars) : '🔧';
   $('resF').innerHTML = won ? '💡 ' + L.fact + (stars < 3 ? '<br><br>🪙 ' + (stars < 2 ? 'It cost ' + c.toLocaleString() + ' coins. Under ' + L.budget.toLocaleString() + ' gets 2 stars.' : 'Make it cost ' + Math.floor(L.budget * 0.8).toLocaleString() + ' coins or less for 3 stars!') : '') :
     state === 'fell' ? 'Look at the beams that turned red and snapped. Add triangles there, or use a stronger material.' : 'Make the road smooth from one side to the other, with no big bumps or gaps.';
+  $('report').innerHTML = game.sim ? reportHTML(game.sim, state) : '';
   const B = $('resB'); B.innerHTML = '';
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
   btn('🔧 Build', 'alt', stopTest);
+  const R = game.report;
+  if (R && R.first >= 0) btn('👀 Show me', 'alt', () => showBeam(R.first, R.firstPull, advice(R.firstPull)));
+  else if (R && (R.pull >= 0 || R.push >= 0)) { const ps = game.sim.beams[R.pull], pp = game.sim.beams[R.push], usePull = ps && (!pp || ps.pullMax >= pp.pushMax); btn('👀 Hardest beam', 'alt', () => showBeam(usePull ? R.pull : R.push, usePull, 'This beam worked the hardest. It was ' + (usePull ? 'pulled' : 'pushed') + '.')); }
   if (won) btn(LI < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu', 'big go', () => { if (LI < LEVELS.length - 1) startLevel(LI + 1); else home(); });
   else btn('🔧 Fix it', 'big go', stopTest);
   $('result').classList.remove('hide');
@@ -326,7 +386,7 @@ function drawLevels() {
   $('bPlay').onclick = () => startLevel(next);
 }
 let sayT = null;
-function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3200); }
+function say(t, ms) { const el = $('say'); $('sayT').textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3200); }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1400); }
 $('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
@@ -407,6 +467,7 @@ function frame(now) {
   } else { Object.values(ghosts).forEach(g => { g.visible = false; }); lenTag.style.display = 'none'; }
   // gently pulse the joints you can build from
   if (game.state === 'build') boltMeshes.forEach(b => b.scale.setScalar(1 + 0.08 * Math.sin(now * 0.006)));
+  if (hlMesh) { hlMesh.visible = game.state === 'build'; hlMat.opacity = 0.25 + 0.2 * Math.sin(now * 0.008); }
   // testing
   if (game.state === 'test' && game.sim) {
     const s = game.sim; game.acc += dt;

@@ -43,6 +43,8 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   await page.waitForSelector('#result:not(.hide)', { timeout: 5000 });
   await page.screenshot({ path: path.join(OUT, '03-won.png') });
   ok(/⭐/.test(await page.textContent('#resS')), 'stars on the win card');
+  const rep1 = await page.textContent('#report');
+  ok(/Engineer's report/.test(rep1) && /Safety factor: (\d|very high)/.test(rep1) && /Bridge weight/.test(rep1) && /Pulled the hardest|Pushed the hardest|bolted at both ends/.test(rep1) && !/1 one|1 beams/.test(rep1), 'the engineer report card shows: ' + rep1.slice(0, 160));
 
   // every level: the idea bridge wins in the real game too (shown at the end of each)
   for (let i = 1; i < 10; i++) {
@@ -72,8 +74,20 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(s2 === 'fell', 'road with no triangles falls (' + s2 + ')');
   await page.waitForSelector('#result:not(.hide)', { timeout: 5000 });
   await page.screenshot({ path: path.join(OUT, '07-splash.png') });
-  await page.click('#resB .btn.go'); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => window.BRIDGE.game.state === 'build' && window.BRIDGE.game.design.length === 2), 'Fix it goes back to building with the design kept');
+  const rep2 = await page.textContent('#report');
+  ok(/Safety factor: less than 1/.test(rep2) && /snapped/.test(rep2), 'the report says the safety factor was less than 1');
+  ok(await page.isVisible('#resB >> text=Show me'), 'a Show me button is on the card');
+  await page.click('#resB >> text=Show me'); await page.waitForTimeout(400);
+  const hl = await page.evaluate(() => ({ hl: window.BRIDGE.game.hl, st: window.BRIDGE.game.state, say: document.getElementById('sayT').textContent }));
+  ok(hl.st === 'build' && hl.hl && hl.hl.i >= 0 && /too hard/.test(hl.say), 'Show me goes back to building and Rivet points at the beam that snapped first ' + JSON.stringify(hl));
+  await page.screenshot({ path: path.join(OUT, '07b-show-me.png') });
+  // the hint: Rivet tests it quietly and points at a weak beam
+  await page.evaluate(() => { window.BRIDGE.game.hl = null; }); await page.click('#bHint'); await page.waitForTimeout(300);
+  const h2 = await page.evaluate(() => ({ hl: window.BRIDGE.game.hl, say: document.getElementById('sayT').textContent }));
+  ok(h2.hl && /triangle/.test(h2.say) && !/steel/.test(h2.say), 'the beaver hint points at a weak beam and gives true advice ' + JSON.stringify(h2));
+  await page.evaluate(() => window.BRIDGE.setDesign(window.BRIDGE.game.design.slice()));
+  ok(await page.evaluate(() => window.BRIDGE.game.hl === null), 'changing the bridge clears the pointer');
+  ok(await page.evaluate(() => window.BRIDGE.game.state === 'build' && window.BRIDGE.game.design.length === 2), 'back to building with the design kept');
   // eraser and undo
   await page.click('#bErase'); const m = await scr(1.5, 0); await page.mouse.click(m.x, m.y); await page.waitForTimeout(100);
   ok(await page.evaluate(() => window.BRIDGE.game.design.length === 1), 'eraser removes a tapped beam');

@@ -40,7 +40,17 @@
   #legend { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(96px, calc(env(safe-area-inset-bottom) + 84px)); z-index: 3; font-weight: 800; font-size: 13px; pointer-events: none; background: var(--glass); padding: 8px 12px; border-radius: 14px; box-shadow: 0 3px 0 rgba(16,35,58,.15); }
   #legend i { display: inline-block; width: 26px; height: 8px; border-radius: 4px; vertical-align: middle; margin: 0 4px 0 8px; }
   #say { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 70px); transform: translateX(-50%); z-index: 3; pointer-events: none; text-align: center;
-    font-weight: 800; font-size: 17px; background: var(--glass); padding: 10px 18px; border-radius: 16px; width: max-content; max-width: 92vw; box-shadow: 0 3px 0 rgba(16,35,58,.15); transition: opacity .5s; }
+    font-weight: 800; font-size: 17px; background: var(--glass); padding: 8px 18px 8px 8px; border-radius: 16px; width: max-content; max-width: 92vw; box-shadow: 0 3px 0 rgba(16,35,58,.15); transition: opacity .5s;
+    display: flex; align-items: center; gap: 10px; text-align: left; }
+  .rivet { flex: none; width: 46px; height: 46px; display: block; }
+  .rivet svg { width: 100%; height: 100%; display: block; }
+  .report { background: #fff; border-radius: 18px; padding: 10px 14px; margin: 10px 0; box-shadow: 0 3px 0 #dbe3f0; text-align: left; font-weight: 700; font-size: 16px; line-height: 1.35; }
+  .report h3 { margin: 0 0 6px; font-size: 17px; color: var(--blue); text-align: center; }
+  .report .r { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px dashed #dbe3f0; }
+  .report .r:first-of-type { border-top: 0; }
+  .report .r b { flex: none; width: 1.4em; text-align: center; }
+  .report .r small { display: block; color: #5a6a80; font-size: 13px; }
+  .bar { display: inline-block; height: 9px; border-radius: 5px; vertical-align: middle; margin-left: 6px; }
   #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.7); z-index: 4; pointer-events: none; opacity: 0; text-align: center;
     font-weight: 900; font-size: clamp(26px, 6vw, 42px); color: #fff; text-shadow: 0 3px 0 #10233a, 0 0 18px rgba(0,0,0,.35); transition: opacity .3s, transform .3s; width: 92vw; }
   #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
@@ -76,7 +86,7 @@
   <div class="pill" id="money">🪙 0 / 400<small>coins spent</small></div>
   <div id="btns"><button class="ib" id="bSnd" aria-label="Sound">🔊</button><button class="ib" id="bHome" aria-label="Menu">🏠</button></div>
 </div>
-<div id="say" class="hide"></div>
+<div id="say" class="hide"><span class="rivet" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="14" cy="22" r="6" fill="#7a4a24"/><circle cx="50" cy="22" r="6" fill="#7a4a24"/><circle cx="32" cy="36" r="22" fill="#9a6232"/><ellipse cx="32" cy="45" rx="13" ry="10" fill="#d9a878"/><circle cx="24" cy="32" r="3.2" fill="#10233a"/><circle cx="40" cy="32" r="3.2" fill="#10233a"/><circle cx="25" cy="31" r="1" fill="#fff"/><circle cx="41" cy="31" r="1" fill="#fff"/><ellipse cx="32" cy="40" rx="4" ry="2.8" fill="#3a2414"/><rect x="28.5" y="45" width="3.3" height="6" rx="1" fill="#fff"/><rect x="32.2" y="45" width="3.3" height="6" rx="1" fill="#fff"/><path d="M27 43 q5 3 10 0" stroke="#3a2414" stroke-width="1.5" fill="none"/><path d="M11 21 q21 -22 42 0 z" fill="#ffc21a"/><rect x="8" y="19" width="48" height="4.5" rx="2.2" fill="#e8a10a"/><rect x="29" y="5" width="6" height="12" rx="2" fill="#ffd25a"/></svg></span><span id="sayT"></span></div>
 <div id="legend" class="hide">How hard each beam works:<br><i style="background:#2fb04a"></i>easy<i style="background:#ffc21a"></i>hard<i style="background:#e0402a"></i>about to snap</div>
 <div id="tools" class="hide"></div>
 <div id="toast"></div>
@@ -96,6 +106,7 @@
   <div class="card">
     <h2 id="resT">It made it!</h2>
     <div class="stars" id="resS"></div>
+    <div class="report" id="report"></div>
     <div class="fact" id="resF"></div>
     <div class="row" id="resB"></div>
   </div>

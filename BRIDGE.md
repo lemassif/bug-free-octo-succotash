@@ -57,6 +57,10 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   piers and tower tops) never move.
 - **Force X-ray**: during a test, 🩻 shows tension (blue, arrows out) and
   compression (orange, arrows in) on every beam.
+- **Rivet and the report**: `hint()` runs `runTest` on the design and marks
+  the first beam to snap (or the hardest-working one). `reportHTML()` builds the
+  report card from each beam's `pullMax` and `pushMax`. Safety factor = 1 over
+  the highest share of strength any beam reached.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -93,3 +97,4 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 10 bridge levels from a single plank to a cement mixer. Real truss physics, stress colors, snapping beams, 4 vehicles, an idea bridge for every level, stars for building under budget, saves, sound. |
 | 2 | 2026-12-19 | The Force X-ray (🩻 during a test): the world goes dim and every beam glows blue when it is pulled (tension) or orange when it is pushed (compression). Pulled beams get thinner with arrows pointing out; pushed beams get fatter with arrows pointing in (made much bigger than real so you can see it). The choice is saved (`xray`). The engine now keeps the hardest pull and push of every beam (`pullMax`, `pushMax`). |
+| 3 | 2026-12-19 | Rivet the beaver, an engineer helper (an original character in a yellow hard hat), now speaks every tip. The 🦫 Hint button runs a quiet test and points a glowing marker at the beam that snaps first (or works hardest), with true advice. Every test ends with an engineer's report: the hardest pulled beam, the hardest pushed beam, the bridge's weight compared to the vehicle, the cost, and the safety factor explained simply. 👀 Show me goes back to building with that beam marked. |
