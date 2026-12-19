@@ -71,6 +71,18 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     check('the title says today is done', await page.evaluate(() => /Done today/.test(document.getElementById('dayNote').textContent)));
     await page.click('#bSurprise');
     check('🎲 Surprise Sky makes another sky to play any time', await until(() => COMET.game.state === 'aim' && COMET.game.li === -2 && !COMET.dayL.today, 15000));
+    // the Grand Finale
+    check('the Grand Finale waits until the last level is won', await page.evaluate(() => { COMET.home(); return document.getElementById('bFinale').classList.contains('locked'); }));
+    await page.evaluate(() => { COMET.S.stars[COMET.LEVELS.length - 1] = 1; COMET.home(); });
+    await page.click('#bFinale');
+    check('🎆 the Grand Finale show starts, with every planet awake', await page.evaluate(() => COMET.game.state === 'finale' && COMET.bodies.filter(b => !b.star).every(b => b.awake) && COMET.bodies.length === 9));
+    await page.waitForTimeout(4000);
+    check('...the planets sing the Great Song', await page.evaluate(() => COMET.bodies.some(b => b.pop > 0)));
+    await page.click('#bFinSkip');
+    check('the Little Comet Captain card shows what you did', await page.evaluate(() => !document.getElementById('finCard').classList.contains('hide') && /levels/.test(document.getElementById('finStats').textContent)));
+    await page.click('#bFinHome');
+    check('🏠 Menu goes back to the title', await page.evaluate(() => COMET.game.state === 'title' && document.getElementById('finale').classList.contains('hide')));
+    await page.evaluate(() => { delete COMET.S.stars[COMET.LEVELS.length - 1]; });
     // the Space Album
     check('waking Earth and the Moon gave their album cards', await page.evaluate(() => COMET.S.album['Earth'] === 1 && COMET.S.album['Moon'] === 1));
     await page.evaluate(() => COMET.home()); await page.click('#bAlbum');

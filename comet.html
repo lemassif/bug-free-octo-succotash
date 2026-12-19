@@ -106,7 +106,8 @@
   .chip { padding: 8px 12px; border-radius: 14px; background: rgba(255,255,255,.08); font-weight: 800; font-size: 14px; border: 3px solid transparent; }
   .chip.on { border-color: #ffd76a; }
   .chip.lock { opacity: .45; }
-  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(3, 1fr); } #bHelp2 { display: none; } }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile.locked { opacity: .45; }
   #albumGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 6px 0 12px; }
   .acard { border-radius: 16px; padding: 8px 4px 8px; background: rgba(255,255,255,.08); font-weight: 800; font-size: 13px; line-height: 1.2; }
   .acard img { display: block; width: 64px; height: 64px; margin: 0 auto 4px; }
@@ -118,6 +119,13 @@
   #look h2 { font-size: clamp(26px, 6vw, 36px); }
   #lookFrom { color: var(--mute); font-weight: 800; font-size: 14px; margin-top: 2px; }
   #look .fact { margin: 10px 0; }
+  #finale { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+  #finT { font-weight: 900; font-size: clamp(30px, 7vw, 56px); text-align: center; text-shadow: 0 0 26px rgba(143,240,255,.7), 0 3px 0 #1a0f4a; transition: opacity .8s; max-width: 92vw; }
+  #finCard .panel { pointer-events: auto; width: min(520px, 94vw); background: rgba(10,6,32,.86); border-radius: 26px; padding: 18px 16px 8px; text-align: center; box-shadow: 0 0 60px rgba(255,215,106,.35); border: 3px solid rgba(255,215,106,.6); }
+  #finStats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #finStats div { background: rgba(255,255,255,.08); border-radius: 14px; padding: 8px; font-weight: 800; font-size: 15px; }
+  #finStats b { display: block; font-size: 24px; color: var(--gold); }
+  #bFinSkip { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); pointer-events: auto; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #070418; }
 </style>
 </head>
@@ -151,7 +159,7 @@
       <button class="tile" id="bSong"><b>🎵</b>Sky Song<small>Play the worlds</small></button>
       <button class="tile" id="bShop"><b>🛍️</b>Comet Shop<small>Tails and sparkles</small></button>
       <button class="tile" id="bAlbum"><b>📖</b>Space Album<small id="albumNote">0 cards</small></button>
-      <button class="tile" id="bHelp2" aria-hidden="true" style="visibility:hidden"></button>
+      <button class="tile" id="bFinale"><b>🎆</b>Grand Finale<small id="finaleNote">Finish level 23</small></button>
     </div>
     <div class="row"><button class="btn alt toggle" id="bHelp">⭐ Pip helps: ON</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
     <div id="levels"></div>
@@ -226,6 +234,18 @@
   <div class="fact" id="lookFact"></div>
   <div class="row" style="margin:4px 0"><button class="btn alt" id="bPrev">◀</button><button class="btn" id="bLookBack">📖 Album</button><button class="btn alt" id="bNextCard">▶</button></div>
 </div></div>
+
+<div id="finale" class="hide">
+  <div id="finT"></div>
+  <div id="finCard" class="hide"><div class="panel">
+    <div style="font-size:44px">⭐☄️⭐</div>
+    <h2>Little Comet Captain</h2>
+    <div class="sub" style="margin:4px 0 10px">You woke the whole universe! Thank you, from Pip and Little Comet.</div>
+    <div id="finStats"></div>
+    <div class="row"><button class="btn alt" id="bFinAgain">🔁 Watch again</button><button class="btn big" id="bFinHome">🏠 Menu</button></div>
+  </div></div>
+  <button class="btn alt" id="bFinSkip">Skip ⏭</button>
+</div>
 
 <div id="msg" class="hide"></div>
 <script>setTimeout(function () { if (!window.COMET || !window.COMET.ok) { var m = document.getElementById('msg'); m.textContent = 'Little Comet needs a browser with 3D graphics (WebGL). Try Safari or Chrome.'; m.classList.remove('hide'); } }, 7000);</script>
