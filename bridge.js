@@ -13,9 +13,9 @@
    bridges are saved in this browser only (localStorage).
    ================================================================ */
 import * as THREE from './three.module.min.js';
-import { LEVELS, WORLDS, COUPLER, MATERIALS, VEHICLES, GRID, STEP, WATER, CANYON, makeCanyon, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
+import { SKIES, LEVELS, WORLDS, COUPLER, MATERIALS, VEHICLES, GRID, STEP, WATER, CANYON, makeCanyon, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 8, date: '2026-12-19', note: 'Concrete Hills: concrete, reinforced concrete, and three new levels.' };
+export const BUILD = { n: 9, date: '2026-12-19', note: 'Boat Harbor: boats sail under your bridge, with sunset, rain and evening skies.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -45,9 +45,9 @@ const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(-12, 22,
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 20, bottom: -20, near: 1, far: 80 }); sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 // the sky: a soft gradient dome and puffy clouds
-const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { dim: { value: 1 } },
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { dim: { value: 1 }, top: { value: new THREE.Color(0.3, 0.6, 0.92) }, bot: { value: new THREE.Color(0.72, 0.88, 0.96) } },
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform float dim; varying vec3 p; void main(){ float h = clamp(p.y, -0.2, 1.0); gl_FragColor = vec4(mix(vec3(0.72, 0.88, 0.96), vec3(0.3, 0.6, 0.92), smoothstep(0.0, 0.6, h)) * dim, 1.0); }' })); scene.add(sky);
+  fragmentShader: 'uniform float dim; uniform vec3 top; uniform vec3 bot; varying vec3 p; void main(){ float h = clamp(p.y, -0.2, 1.0); gl_FragColor = vec4(mix(bot, top, smoothstep(0.0, 0.6, h)) * dim, 1.0); }' })); scene.add(sky);
 const cloudTex = canvasTex(256, 128, (g, w, h) => { for (let k = 0; k < 9; k++) { const x = 40 + Math.random() * 176, y = 64 + Math.random() * 24 - 12, r = 26 + Math.random() * 26; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); } });
 const clouds = [];
 for (let k = 0; k < 9; k++) { const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false })); c.position.set(rnd(-70, 90), rnd(14, 30), rnd(-90, -50)); c.scale.set(rnd(22, 40), rnd(9, 14), 1); scene.add(c); clouds.push(c); }
@@ -83,9 +83,9 @@ const MAT = {
 
 /* ----------------------------- the river ----------------------------- */
 const water = new THREE.Mesh(new THREE.PlaneGeometry(260, 80, 120, 40), new THREE.ShaderMaterial({ transparent: true, fog: true,
-  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, dim: { value: 1 } }]),
+  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, dim: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) } }]),
   vertexShader: 'uniform float t; varying vec2 vUv; varying float h;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vec3 p = position; h = sin(p.x * 0.6 + t * 1.6) * 0.08 + sin(p.y * 0.9 - t * 1.2) * 0.06; p.z += h; vec4 mvPosition = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-  fragmentShader: 'uniform float t; uniform float dim; varying vec2 vUv; varying float h;\n#include <fog_pars_fragment>\nvoid main(){ float s = sin(vUv.x * 160.0 + t * 1.3 + sin(vUv.y * 40.0 + t * 0.7) * 1.5) * sin(vUv.y * 70.0 - t * 0.9 + sin(vUv.x * 55.0) * 2.0); vec3 c = mix(vec3(0.13, 0.43, 0.6), vec3(0.28, 0.62, 0.78), h * 4.0 + 0.45); c += vec3(0.7) * smoothstep(0.82, 1.0, s) * 0.35; gl_FragColor = vec4(c * dim, 0.92);\n#include <fog_fragment>\n}' }));
+  fragmentShader: 'uniform float t; uniform float dim; uniform vec3 tint; varying vec2 vUv; varying float h;\n#include <fog_pars_fragment>\nvoid main(){ float s = sin(vUv.x * 160.0 + t * 1.3 + sin(vUv.y * 40.0 + t * 0.7) * 1.5) * sin(vUv.y * 70.0 - t * 0.9 + sin(vUv.x * 55.0) * 2.0); vec3 c = mix(vec3(0.13, 0.43, 0.6), vec3(0.28, 0.62, 0.78), h * 4.0 + 0.45); c += vec3(0.7) * smoothstep(0.82, 1.0, s) * 0.35; gl_FragColor = vec4(c * tint * dim, 0.92);\n#include <fog_fragment>\n}' }));
 water.rotation.x = -Math.PI / 2; water.position.set(0, -3.6, -10); scene.add(water);
 
 /* ----------------------------- the level's land, bolts, piers and towers ----------------------------- */
@@ -105,6 +105,7 @@ function buildLand() {
   (L.piers || []).forEach(([x, y]) => { const h = y + 3.6 + 1; const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, h, 10), MAT.rock); p.position.set(x, y - h / 2, 0); p.castShadow = p.receiveShadow = true; land.add(p); });
   (L.towers || []).forEach(([x, y]) => { [-1.2, 1.2].forEach(z => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, y + 0.2, 0.5), MAT.tower); p.position.set(x, (y + 0.2) / 2 - 0.2, z); p.castShadow = true; land.add(p); }); const top = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 3), MAT.tower); top.position.set(x, y + 0.2, 0); top.castShadow = true; land.add(top); });
   anchorList(L).forEach(([x, y]) => { [-1.2, 1.2].forEach(z => { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 20), MAT.anchor); a.rotation.x = Math.PI / 2; a.position.set(x, y, z); land.add(a); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 12), MAT.bolt); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); land.add(c); }); });
+  addLamps(); applySky(L.sky); buildBoat();
   // the finish flag
   const fx = L.ground[L.ground.length - 1][0] + 4, pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), MAT.bolt); pole.position.set(fx, 1.3, -1.8); land.add(pole);
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshStandardMaterial({ map: canvasTex(64, 40, (g) => { for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 8, y * 8, 8, 8); } }), side: THREE.DoubleSide })); flag.position.set(fx + 0.55, 2.25, -1.8); land.add(flag); land.userData.flag = flag;
@@ -248,7 +249,73 @@ function xrayBeam(b, now) {
     if (c.userData.kind !== 'rail') { c.scale.y *= fat; if (c.userData.kind === 'side') c.scale.z *= fat; }
   });
 }
-function lightsFor(on) { hemi.intensity = on ? 0.25 : 1.0; sun.intensity = on ? 0.5 : 2.2; sky.material.uniforms.dim.value = water.material.uniforms.dim.value = on ? 0.35 : 1; }
+function lightsFor(on) { hemi.intensity = SKY.hemi * (on ? 0.25 : 1); sun.intensity = SKY.sun * (on ? 0.25 : 1); sky.material.uniforms.dim.value = water.material.uniforms.dim.value = on ? 0.35 : 1; }
+
+/* ----------------------------- weather and time of day -----------------------------
+   Each level can have its own sky: a sunny day, a sunset, rain, or evening.
+   (Rain does not change how strong a bridge is here.) */
+const SKY_PRESETS = {
+  day:    { top: [0.3, 0.6, 0.92], bot: [0.72, 0.88, 0.96], sun: 2.2, sunCol: 0xfff4e0, sunPos: [-12, 22, 18], hemi: 1.0, hemiSky: 0xdff2ff, fog: 0x9fd6f2, near: 60, far: 170, cloud: 0xffffff, rain: 0, lamps: 0, water: [1, 1, 1] },
+  sunset: { top: [0.28, 0.32, 0.62], bot: [1.0, 0.62, 0.4], sun: 1.9, sunCol: 0xffb070, sunPos: [-30, 7, 12], hemi: 0.85, hemiSky: 0xffd8c0, fog: 0xf0b090, near: 50, far: 160, cloud: 0xffc8a8, rain: 0, lamps: 0, water: [1.1, 0.88, 0.82] },
+  rain:   { top: [0.42, 0.47, 0.54], bot: [0.66, 0.7, 0.75], sun: 0.9, sunCol: 0xdde4ee, sunPos: [-12, 22, 18], hemi: 1.0, hemiSky: 0xc8d2dc, fog: 0x98a2ac, near: 30, far: 120, cloud: 0x9aa4ae, rain: 1, lamps: 0, water: [0.78, 0.84, 0.88] },
+  dusk:   { top: [0.08, 0.1, 0.3], bot: [0.62, 0.4, 0.55], sun: 0.9, sunCol: 0xffa888, sunPos: [-30, 5, 12], hemi: 0.55, hemiSky: 0xb0a8e0, fog: 0x584870, near: 40, far: 150, cloud: 0xb898c0, rain: 0, lamps: 1, water: [0.5, 0.46, 0.68] }
+};
+let SKY = SKY_PRESETS.day;
+function applySky(kind) {
+  SKY = SKY_PRESETS[kind] || SKY_PRESETS.day;
+  sky.material.uniforms.top.value.setRGB(...SKY.top); sky.material.uniforms.bot.value.setRGB(...SKY.bot);
+  water.material.uniforms.tint.value.setRGB(...SKY.water); sun.color.set(SKY.sunCol); hemi.color.set(SKY.hemiSky); scene.fog.color.set(SKY.fog); scene.fog.near = SKY.near; scene.fog.far = SKY.far;
+  clouds.forEach(c => c.material.color.set(SKY.cloud)); rain.visible = !!SKY.rain; lamps.forEach(l => { l.visible = !!SKY.lamps; });
+  lightsFor(false);
+}
+// rain: short falling streaks around the bridge
+const NR = 700, rainPos = new Float32Array(NR * 6);
+for (let i = 0; i < NR; i++) { const x = rnd(-25, 45), y = rnd(-4, 16), z = rnd(-12, 10); rainPos.set([x, y, z, x - 0.05, y - 0.45, z], i * 6); }
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xc8d8ea, transparent: true, opacity: 0.55 })); rain.visible = false; rain.frustumCulled = false; scene.add(rain);
+function stepRain(dt) { if (!rain.visible) return; const cx = camNow.look.x; for (let i = 0; i < NR; i++) { let y = rainPos[i * 6 + 1] - dt * 14; let x = rainPos[i * 6]; if (y < WATER) { y = 16; x = cx + rnd(-30, 30); } rainPos[i * 6] = x; rainPos[i * 6 + 1] = y; rainPos[i * 6 + 3] = x - 0.05; rainPos[i * 6 + 4] = y - 0.45; } rainGeo.attributes.position.needsUpdate = true; }
+// harbor lamps for the evening: little posts with warm lights along the road
+const lamps = [];
+function addLamps() { lamps.length = 0; if (!L.lane && !L.sky) return; const xs = [L.ground[0][1] - 3, L.ground[0][1] - 9, L.ground[L.ground.length - 1][0] + 3, L.ground[L.ground.length - 1][0] + 9]; xs.forEach(x => { const g = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), MAT.bolt); pole.position.y = 1.2; g.add(pole); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd890 })); bulb.position.y = 2.45; g.add(bulb); const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc870, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(2.4, 2.4, 1); glow.position.y = 2.45; g.add(glow); g.position.set(x, 0, -1.7); land.add(g); lamps.push(g); }); }
+const glowTex = canvasTex(64, 64, (g, w, h) => { const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); });
+
+/* ----------------------------- boats -----------------------------
+   On harbor levels a boat sails down the river and under the bridge, through
+   the boat lane. It is built to fit the lane, with room to spare. */
+const boatG = new THREE.Group(); scene.add(boatG); boatG.visible = false;
+let laneBox = null;
+function buildBoat() {
+  while (boatG.children.length) boatG.remove(boatG.children[0]);
+  if (laneBox) { land.remove(laneBox); laneBox = null; }
+  boatG.visible = !!L.lane; if (!L.lane) return;
+  const [x0, x1, top] = L.lane, hgt = top - WATER, wid = x1 - x0;
+  // the lane: a see-through blue box with a dashed edge, only while building
+  laneBox = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(wid, hgt, 2.4), new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.16, depthWrite: false }));
+  laneBox.add(box); const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(wid, hgt, 2.4)), new THREE.LineDashedMaterial({ color: 0x1e6ad8, dashSize: 0.3, gapSize: 0.2 })); edge.computeLineDistances(); laneBox.add(edge);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 64, (g, w, h) => { g.fillStyle = 'rgba(30,106,216,.85)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, w - 8, h - 8, 18); else g.rect(4, 4, w - 8, h - 8); g.fill(); g.fillStyle = '#fff'; g.font = '900 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⛵ Boat lane', w / 2, h / 2 + 2); }), transparent: true, depthWrite: false }));
+  tag.scale.set(3, 0.75, 1); tag.position.set(0, -hgt / 2 + 0.7, 1.3); laneBox.add(tag);
+  laneBox.position.set((x0 + x1) / 2, (top + WATER) / 2, 0); land.add(laneBox);
+  // the boat: a hull, a cabin, one or two masts and sails, never taller than the lane
+  const tall = hgt > 4.5, scale = Math.min(1, (wid - 1) / 4.2);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 5.2), new THREE.MeshStandardMaterial({ color: tall ? 0x7a4a2a : 0xf4f4f4, roughness: 0.6 })); hull.position.y = 0.25; boatG.add(hull);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.4, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), hull.material); bow.scale.set(1, 0.55, 1); bow.position.set(0, 0.25, 3.2); boatG.add(bow);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.14, 5.24), new THREE.MeshStandardMaterial({ color: 0xe0402a })); stripe.position.y = 0.45; boatG.add(stripe);
+  const mastH = hgt - 0.6 - 0.6, sailMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, side: THREE.DoubleSide, roughness: 0.8 });
+  (tall ? [-1.2, 1.2] : [0]).forEach((z, k) => {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, mastH, 8), MAT.tower); mast.position.set(0, 0.6 + mastH / 2, z); boatG.add(mast);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, mastH * 0.88); sh.lineTo(-1.9, 0); sh.lineTo(0, 0);
+    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), sailMat); sail.rotation.y = Math.PI / 2; sail.position.set(0, 0.8, z + 0.05); boatG.add(sail);
+  });
+  boatG.scale.setScalar(scale); boatG.userData = { x: (x0 + x1) / 2, z: -40 };
+  boatG.position.set((x0 + x1) / 2, WATER, -60);
+}
+function stepBoat(dt, now) {
+  if (!boatG.visible) return;
+  const u = boatG.userData; u.z += dt * 3.2; if (u.z > 34) u.z = -60;
+  boatG.position.set(u.x, WATER + Math.sin(now * 0.002) * 0.05, u.z); boatG.rotation.z = Math.sin(now * 0.0015) * 0.03;
+  if (laneBox) laneBox.visible = game.state === 'build';
+}
 function setXray(on) {
   game.xray = on; S.xray = on; save(); lightsFor(on);
   $('legend').innerHTML = on ? 'Force X-ray:<br><i style="background:#2a8cff"></i>pulled (tension) ⟵⟶<br><i style="background:#ff8a1a"></i>pushed (compression) ⟶⟵'
@@ -442,6 +509,7 @@ function test() {
   if (!game.design.length) { say('Build something first! Drag from a red bolt.'); sfx.no(); return; }
   game.sim = makeSim(L, game.design); game.state = 'test'; game.acc = 0; game.resultT = 0; game.shown = false; game.rec = []; game.evI = 0; clearStubs();
   game.sim.beams.forEach((b, i) => { b.mesh = beamMeshes[i]; });
+  if (L.lane) boatG.userData.z = -30;                       // the boat sails under while the vehicle crosses
   boltMeshes.forEach(bm => { const [x, y] = bm.userData.xy, nd = game.sim.nodes.find(q => Math.abs(q.x0 - x) < 1e-6 && Math.abs(q.y0 - y) < 1e-6); bm.userData.node = nd ? nd.i : -1; });
   setXray(!!S.xray);
   $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true); if (L.train) sfx.horn();
@@ -556,18 +624,21 @@ function drawCanyon() {
   const tog = (k, icon, name) => '<button class="cb' + (c[k] ? ' on' : '') + '" data-k="' + k + '">' + icon + ' ' + name + '</button>';
   el.innerHTML = '<div class="ch">⚙️ My Canyon</div>' +
     '<div class="crow"><button class="cb sq" data-gap="-1">−</button><b id="gapV">' + c.gap + ' m gap</b><button class="cb sq" data-gap="1">+</button></div>' +
-    '<div class="crow">' + tog('pier', '🪨', 'Pier') + tog('towers', '🗼', 'Towers') + tog('low', '⬇️', 'Low bolts') + '</div>' +
+    '<div class="crow">' + tog('pier', '🪨', 'Pier') + tog('towers', '🗼', 'Towers') + tog('low', '⬇️', 'Low bolts') + tog('boat', '⛵', 'Boats') + '</div>' +
+    '<div class="crow">' + SKIES.map(k => '<button class="cb' + (c.sky === k ? ' on' : '') + '" data-sky="' + k + '">' + { day: '☀️ Day', sunset: '🌅 Sunset', rain: '🌧️ Rain', dusk: '🌙 Evening' }[k] + '</button>').join('') + '</div>' +
     '<div class="crow">' + Object.keys(VEHICLES).filter(k => !VEHICLES[k].part || k === 'loco').map(k => '<button class="cb' + (c.vehicle === k ? ' on' : '') + '" data-v="' + k + '">' + VEHICLES[k].name + '</button>').join('') + '</div>';
   el.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation(); audio();
     if (b.dataset.gap) c.gap = Math.max(4, Math.min(20, c.gap + +b.dataset.gap));
     if (b.dataset.k) c[b.dataset.k] = !c[b.dataset.k];
     if (b.dataset.v) c.vehicle = b.dataset.v;
+    if (b.dataset.sky) c.sky = b.dataset.sky;
     save(); remakeCanyon(); drawCanyon(); sfx.place('wood');
   }));
 }
 function remakeCanyon() {
-  L = makeCanyon(S.sandbox.cfg); buildLand(); buildVehicle(); drawDesign(game.design); resetVehicle(); lvlTitle(); hud(); fitCamera(); setView(VIEW.zoom, VIEW.px, VIEW.py);
+  L = makeCanyon(S.sandbox.cfg);
+  if (L.lane) { const keep = game.design.filter(b => !canPlace(L, [], b)); if (keep.length !== game.design.length) { setDesign(keep); say('Beams in the boat lane were moved out of the way. Undo brings them back.'); } } buildLand(); buildVehicle(); drawDesign(game.design); resetVehicle(); lvlTitle(); hud(); fitCamera(); setView(VIEW.zoom, VIEW.px, VIEW.py);
 }
 
 /* ----------------------------- My Bridges: keep a bridge with a little picture of it ----------------------------- */
@@ -693,13 +764,13 @@ function fitCamera() {
   if (!L) { camera.updateProjectionMatrix(); snapCamera(); return; }
   // frame the gap(s), the towers and a little land on each side
   const x0 = L.ground[0][1] - 4, x1 = L.ground[L.ground.length - 1][0] + 4;
-  const ys = anchorList(L).map(a => a[1]).concat([0, -3.6]), y0 = Math.min(...ys) - 1, y1 = Math.max(...ys, 2) + 2.2;
+  const ys = anchorList(L).map(a => a[1]).concat([0, -3.6], L.lane ? [L.lane[2] + 2] : []), y0 = Math.min(...ys) - 1, y1 = Math.max(...ys, 2) + 2.2;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, halfW = (x1 - x0) / 2, halfH = (y1 - y0) / 2, fov = camera.fov * Math.PI / 180;
   const extra = w < h ? 1.1 : 1.0;
   const dist = Math.max(halfH * 1.35, halfW / camera.aspect * 1.08) / Math.tan(fov / 2) * extra;
   camBase.pos.set(cx, cy + dist * 0.18, dist); camBase.look.set(cx, cy - 0.4, 0); camera.updateProjectionMatrix();
   if (game.state !== 'test' && game.state !== 'replay') snapCamera();
-  sun.target.position.set(cx, 0, 0); sun.position.set(cx - 12, 22, 18);
+  sun.target.position.set(cx, 0, 0); sun.position.set(cx + SKY.sunPos[0], SKY.sunPos[1], SKY.sunPos[2]);
 }
 addEventListener('resize', fitCamera);
 
@@ -709,6 +780,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
   water.material.uniforms.t.value = now * 0.001;
+  stepRain(dt); stepBoat(dt, now);
   clouds.forEach((c, i) => { c.position.x += dt * (0.4 + i * 0.05); if (c.position.x > 110) c.position.x = -90; });
   if (land.userData.flag) land.userData.flag.rotation.y = Math.sin(now * 0.004) * 0.25;
   // building: show the beam being dragged
@@ -757,7 +829,7 @@ function frame(now) {
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 L = LEVELS[Math.min(S.last || 0, LEVELS.length - 1)]; LI = S.last || 0;
 buildLand(); buildVehicle(); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
-window.BRIDGE = { ok: true, BUILD, game, S, VIEW, showAlbum, keepIt, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
+window.BRIDGE = { ok: true, BUILD, game, S, VIEW, showAlbum, keepIt, get boat() { return { on: boatG.visible, z: boatG.userData.z, top: boatG.visible ? new THREE.Box3().setFromObject(boatG).max.y : 0 }; }, get weather() { return { rain: rain.visible, lamps: lamps.filter(l => l.visible).length, sky: SKY === SKY_PRESETS.day ? 'day' : Object.keys(SKY_PRESETS).find(k => SKY_PRESETS[k] === SKY) }; }, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
   _cam() { return { x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2) }; },
   _project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };
 requestAnimationFrame((t) => { last = t; frame(t); });

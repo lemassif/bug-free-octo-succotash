@@ -123,14 +123,33 @@ export const LEVELS = [
   { world: 'stone', name: 'Viaduct', icon: '🏛️', vehicle: 'mixer', ground: [[-30, 0], [18, 48]], anchors: [[0, 0], [18, 0], [0, -3], [18, -3], [6, -3], [12, -3]], piers: [[6, -3], [12, -3]], mats: ['road', 'concrete', 'rcc', 'steel'], budget: 6800,
     teach: 'A long valley with two piers. Make a row of arches, one from each pier to the next.',
     fact: 'A viaduct is a long bridge made of many arches or spans in a row. Some carry trains, and some once carried water.',
-    idea: [...deck(0, 18, 12), ...[0, 6, 12].flatMap(x => [[x, -3, x + 1.5, -1.5, 'concrete'], [x + 1.5, -1.5, x + 3, -1, 'concrete'], [x + 3, -1, x + 4.5, -1.5, 'concrete'], [x + 4.5, -1.5, x + 6, -3, 'concrete'], [x + 1.5, 0, x + 1.5, -1.5, 'concrete'], [x + 3, 0, x + 3, -1, 'concrete'], [x + 4.5, 0, x + 4.5, -1.5, 'concrete'], [x, 0, x + 1.5, -1.5, 'rcc'], [x + 1.5, -1.5, x + 3, 0, 'rcc'], [x + 3, 0, x + 4.5, -1.5, 'rcc'], [x + 4.5, -1.5, x + 6, 0, 'rcc']]), [6, 0, 6, -3, 'concrete'], [12, 0, 12, -3, 'concrete']] }
+    idea: [...deck(0, 18, 12), ...[0, 6, 12].flatMap(x => [[x, -3, x + 1.5, -1.5, 'concrete'], [x + 1.5, -1.5, x + 3, -1, 'concrete'], [x + 3, -1, x + 4.5, -1.5, 'concrete'], [x + 4.5, -1.5, x + 6, -3, 'concrete'], [x + 1.5, 0, x + 1.5, -1.5, 'concrete'], [x + 3, 0, x + 3, -1, 'concrete'], [x + 4.5, 0, x + 4.5, -1.5, 'concrete'], [x, 0, x + 1.5, -1.5, 'rcc'], [x + 1.5, -1.5, x + 3, 0, 'rcc'], [x + 3, 0, x + 4.5, -1.5, 'rcc'], [x + 4.5, -1.5, x + 6, 0, 'rcc']]), [6, 0, 6, -3, 'concrete'], [12, 0, 12, -3, 'concrete']] },
+  /* Boat Harbor: boats sail under these bridges. Nothing may be built in the boat
+     lane (the blue box), so the bridge has to go over it. The space under a
+     bridge is called the clearance. lane: [x0, x1, top]. sky: the weather. */
+  { world: 'harbor', unlock: 4, sky: 'sunset', name: 'Sailboat', icon: '⛵', vehicle: 'truck', lane: [2, 10, -0.4], ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0], [0, -2], [12, -2]], mats: ['road', 'wood', 'steel', 'cable'], budget: 5900,
+    teach: 'A sailboat needs to get under your bridge. Keep the blue boat lane clear, and build up high instead!',
+    fact: 'The space under a bridge is called the clearance. Bridges over busy rivers are built high, so tall ships can sail under.',
+    idea: [...deck(0, 12, 4), ...warren(0, 12, 4, 2, 'steel')] },
+  { world: 'harbor', sky: 'rain', name: 'Tall Ship', icon: '🚢', vehicle: 'car', lane: [4.5, 9.5, 1.6], ground: [[-30, 0], [14, 44]], anchors: [[0, 0], [14, 0], [0, -2], [14, -2]], mats: ['road', 'wood', 'steel'], budget: 7200,
+    teach: 'A tall ship is coming, in the rain! The road has to climb up over the boat lane and come back down.',
+    fact: 'Some bridges over harbors are so high that big ships can pass under them. Others open up, like a drawbridge.',
+    idea: (() => { const P = [[0, 0], [2.5, 1], [4.5, 2], [7, 2.5], [9.5, 2], [11.5, 1], [14, 0]], o = P.slice(1).map((p, i) => [P[i][0], P[i][1], p[0], p[1], 'road']), h = 1.5;
+      P.slice(1, -1).forEach(p => o.push([p[0], p[1], p[0], p[1] + h, 'steel']));
+      P.slice(1, -2).forEach((p, i) => o.push([p[0], p[1] + h, P[i + 2][0], P[i + 2][1] + h, 'steel'], [p[0], p[1], P[i + 2][0], P[i + 2][1] + h, 'steel']));
+      o.push([0, 0, 2.5, 1 + h, 'steel'], [14, 0, 11.5, 1 + h, 'steel']); return o; })() },
+  { world: 'harbor', sky: 'dusk', name: 'Harbor Lights', icon: '🌉', vehicle: 'mixer', lane: [4, 14, -0.4], ground: [[-30, 0], [18, 48]], anchors: [[0, 0], [18, 0]], towers: [[-0.5, 6.5], [18.5, 6.5]], mats: ['road', 'steel', 'cable', 'concrete', 'rcc'], budget: 5800,
+    teach: 'Evening at the harbor. A wide boat lane and a heavy mixer. Hang the road from the towers with cables!',
+    fact: 'A cable-stayed bridge holds its road up with straight cables that run from tall towers. Many new bridges are built this way.',
+    idea: [...deck(0, 18, 9), ...[2, 4, 6, 8].map(x => [-0.5, 6.5, x, 0, 'cable']), ...[10, 12, 14, 16].map(x => [18.5, 6.5, x, 0, 'cable'])] }
 ];
-export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' }, stone: { name: 'Concrete Hills', icon: '🏛️' } };
+export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' }, stone: { name: 'Concrete Hills', icon: '🏛️' }, harbor: { name: 'Boat Harbor', icon: '⛵' } };
 
 /* My Canyon: a free-build level made from a few choices. The gap is 4 to 20 m,
    and you can add a rock pier in the middle, tall towers, and low bolts on the
    cliffs. There is no budget and no stars: it is for trying ideas. */
-export const CANYON = { gap: 10, pier: false, towers: false, low: false, vehicle: 'truck' };
+export const CANYON = { gap: 10, pier: false, towers: false, low: false, vehicle: 'truck', boat: false, sky: 'day' };
+export const SKIES = ['day', 'sunset', 'rain', 'dusk'];
 const CANYON_FACTS = [
   'Steel grows a tiny bit longer when it gets hot. Long bridges have gaps called expansion joints so they can grow and shrink.',
   'A truss is a frame made of triangles. Lots of railroad bridges are trusses.',
@@ -149,10 +168,20 @@ export function makeCanyon(cfg) {
     teach: 'Your own canyon! Tap Canyon to change the gap, add a pier or towers, and pick a vehicle.',
     fact: CANYON_FACTS[(g + (c.pier ? 1 : 0) + (c.towers ? 2 : 0)) % CANYON_FACTS.length] };
   if (c.towers) lv.towers = [[-0.5, 6], [g + 0.5, 6]];
+  if (SKIES.indexOf(c.sky) < 0) c.sky = 'day'; lv.sky = c.sky;
+  if (c.boat && !c.pier && g >= 6) lv.lane = [Math.round(g * 0.25 * 2) / 2, g - Math.round(g * 0.25 * 2) / 2, -0.4];
   if (c.vehicle === 'loco') { lv.train = ['loco', 'wagon', 'wagon']; lv.mats = ['track', 'wood', 'steel', 'cable', 'concrete', 'rcc']; lv.maxSag = g / 600; }
   return lv;
 }
 
+// does a beam cross the boat lane? The lane is [x0, x1, top]: a box from the water up to top that boats sail through.
+// Touching its edge is fine.
+export function hitsLane(lane, b) {
+  const [x0, x1, top] = lane, y0 = WATER, e = 1e-6;
+  let t0 = 0, t1 = 1; const dx = b[2] - b[0], dy = b[3] - b[1];
+  const clip = (p, q) => { if (Math.abs(p) < 1e-12) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
+  return clip(-dx, b[0] - (x0 + e)) && clip(dx, (x1 - e) - b[0]) && clip(-dy, b[1] - (y0 + e)) && clip(dy, (top - e) - b[1]) && t0 < t1;
+}
 export const snap = (v) => Math.round(v / GRID) * GRID;
 export const beamLen = (b) => Math.hypot(b[2] - b[0], b[3] - b[1]);
 export function anchorList(lv) { return lv.anchors.concat(lv.towers || []); }
@@ -163,6 +192,7 @@ export function canPlace(lv, design, b) {
   if (!m || lv.mats.indexOf(b[4]) < 0) return 'That material is not in this level.';
   if (L < GRID * 0.9) return 'Too short.';
   if (L > m.maxLen + 1e-6) return m.name + ' beams can be up to ' + m.maxLen + ' m long.';
+  if (lv.lane && hitsLane(lv.lane, b)) return 'Keep the boat lane clear!';
   const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
   if (design.some(d => (same([d[0], d[1]], [b[0], b[1]]) && same([d[2], d[3]], [b[2], b[3]])) || (same([d[0], d[1]], [b[2], b[3]]) && same([d[2], d[3]], [b[0], b[1]])))) return 'There is a beam there already.';
   return null;

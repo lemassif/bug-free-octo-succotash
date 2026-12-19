@@ -1,6 +1,6 @@
 // Little Engineer: Bridges. Engine tests (plain Node, fast): every level's 💡 idea carries its vehicle across,
 // and weak designs (no bridge, a long road with no triangles) fail the way real ones would.
-import { LEVELS, runTest, cost, canPlace, MATERIALS, makeSim, RIVERBED, makeCanyon } from '../../bridge-engine.js';
+import { LEVELS, runTest, cost, canPlace, MATERIALS, makeSim, RIVERBED, makeCanyon, hitsLane } from '../../bridge-engine.js';
 let fails = 0; const check = (n, ok, d) => { console.log((ok ? '  ok   ' : '  FAIL ') + n + (d != null ? '  ' + d : '')); if (!ok) fails++; };
 const deckOnly = (x0, x1, n, m) => { const d = (x1 - x0) / n, o = []; for (let i = 0; i < n; i++) o.push([x0 + i * d, 0, x0 + (i + 1) * d, 0, m || 'road']); return o; };
 LEVELS.forEach((lv, i) => {
@@ -33,6 +33,20 @@ LEVELS.forEach((lv, i) => {
   check('concrete is cheaper and stronger in a squeeze than steel, and much weaker in a pull', MATERIALS.concrete.cost < MATERIALS.steel.cost && MATERIALS.concrete.compression > MATERIALS.steel.compression && MATERIALS.concrete.tension < MATERIALS.wood.tension);
   const arch = LEVELS.find(l => l.name === 'Concrete Arch'), allC = arch.idea.map(b => b[4] === 'wood' ? [...b.slice(0, 4), 'concrete'] : b);
   check('in the arch, swapping the wood diagonals for concrete makes it fail', runTest(arch, allC).state === 'fell');
+}
+// Boat Harbor: nothing may be built in the boat lane, and every idea bridge leaves it clear
+{ console.log('Boat Harbor');
+  const H = LEVELS.filter(l => l.lane);
+  check('three harbor levels with a boat lane', H.length === 3);
+  check('no idea bridge touches its boat lane', H.every(l => l.idea.every(b => !hitsLane(l.lane, b))));
+  const sail = LEVELS.find(l => l.name === 'Sailboat');
+  check('an arch under the road is refused in the lane', canPlace(sail, [], [0, -2, 3, -1, 'steel']) === 'Keep the boat lane clear!');
+  check('a beam that only touches the edge of the lane is fine', !canPlace(sail, [], [0, -2, 2, -1, 'steel']));
+  check('a road over the top of the lane is fine', !canPlace(sail, [], [3, 0, 6, 0, 'road']));
+  const tall = LEVELS.find(l => l.name === 'Tall Ship');
+  check('on Tall Ship a flat road is refused (the ship is too tall)', canPlace(tall, [], [6, 0, 9, 0, 'road']) === 'Keep the boat lane clear!');
+  const bc = makeCanyon({ gap: 12, boat: true, sky: 'rain' }), pc = makeCanyon({ gap: 12, boat: true, pier: true });
+  check('My Canyon can have a boat lane and weather (but not a lane with a pier in it)', bc.lane && bc.lane[0] === 3 && bc.lane[1] === 9 && bc.sky === 'rain' && !pc.lane, JSON.stringify(bc.lane));
 }
 // a bridge that breaks: the snapped beams become two halves that hang from their joints or fall and splash
 { console.log('Broken pieces');

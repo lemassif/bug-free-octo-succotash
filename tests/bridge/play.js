@@ -164,6 +164,23 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(ch.hl && ch.hl.pull && ch.m === 'concrete' && /reinforced/.test(ch.say), 'Rivet points at a pulled concrete beam and says to use reinforced concrete ' + JSON.stringify(ch));
   await page.screenshot({ path: path.join(OUT, '07f-concrete-hint.png') });
 
+  // Boat Harbor: the boat lane can't be built in, a boat sails through it and fits, and the weather changes
+  await page.evaluate(() => { window.BRIDGE.startLevel(16); window.BRIDGE.setDesign([]); });
+  await page.click('#m-steel'); let k1 = await scr(0, -2), k2 = await scr(3, -1);
+  await page.mouse.move(k1.x, k1.y); await page.mouse.down(); await page.mouse.move(k2.x, k2.y, { steps: 5 }); await page.mouse.up();
+  ok(await page.evaluate(() => window.BRIDGE.game.design.length === 0 && /boat lane/.test(document.getElementById('sayT').textContent)), 'a beam into the boat lane is refused');
+  const bt = await page.evaluate(() => ({ boat: window.BRIDGE.boat, lane: window.BRIDGE.level.lane, w: window.BRIDGE.weather }));
+  ok(bt.boat.on && bt.boat.top < bt.lane[2] && bt.w.sky === 'sunset', 'a sailboat that fits under the lane, at sunset ' + JSON.stringify(bt));
+  const z0 = bt.boat.z; await page.waitForTimeout(600); ok((await page.evaluate(() => window.BRIDGE.boat.z)) !== z0, 'the boat sails');
+  await page.evaluate(() => window.BRIDGE.startLevel(17));
+  const tw = await page.evaluate(() => ({ boat: window.BRIDGE.boat, lane: window.BRIDGE.level.lane, w: window.BRIDGE.weather }));
+  ok(tw.w.rain && tw.boat.top < tw.lane[2], 'rain on Tall Ship, and the tall ship fits its lane ' + JSON.stringify(tw));
+  await page.evaluate(() => window.BRIDGE.startLevel(18)); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.BRIDGE.weather.sky === 'dusk' && window.BRIDGE.weather.lamps > 0), 'evening with lamps at Harbor Lights');
+  await page.screenshot({ path: path.join(OUT, '07g-harbor-lights.png') });
+  await page.evaluate(() => window.BRIDGE.startLevel(0));
+  ok(await page.evaluate(() => window.BRIDGE.weather.sky === 'day' && !window.BRIDGE.weather.rain && !window.BRIDGE.boat.on), 'back to a sunny day with no boat on level 1');
+
   // saves survive a reload
   await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);
   const saved = await page.evaluate(() => ({ stars: window.BRIDGE.S.stars, d1: (window.BRIDGE.S.designs[1] || []).length }));
@@ -178,6 +195,9 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   const cy = await page.evaluate(() => ({ cfg: window.BRIDGE.S.sandbox.cfg, anchors: window.BRIDGE.level.anchors.length, v: window.BRIDGE.level.vehicle, name: document.getElementById('lvlName').textContent }));
   ok(cy.cfg.gap === 12 && cy.cfg.pier && cy.anchors === 3 && cy.v === 'bus' && /12 m gap/.test(cy.name), 'the canyon changes: wider, a pier, a bus ' + JSON.stringify(cy));
   await page.screenshot({ path: path.join(OUT, '10-canyon.png') });
+  await page.click('#canyon [data-sky="rain"]'); await page.click('#canyon [data-k="boat"]'); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => !window.BRIDGE.level.lane && window.BRIDGE.weather.rain), 'rain in My Canyon (and no boat lane while the pier is there)');
+  await page.click('#canyon [data-sky="day"]'); await page.click('#canyon [data-k="boat"]');
   await page.click('#bCanyon');
   await page.evaluate(() => { const d = [], g = 12, n = 6, w = g / n; for (let i = 0; i < n; i++) { const a = i * w, b = a + w, c = a + w / 2; d.push([a, 0, b, 0, 'road'], [a, 0, c, 1.5, 'steel'], [c, 1.5, b, 0, 'steel']); if (i < n - 1) d.push([c, 1.5, c + w, 1.5, 'steel']); } d.push([6, 0, 6, -2.5, 'steel'], [4, 0, 6, -2.5, 'steel'], [8, 0, 6, -2.5, 'steel']); window.BRIDGE.setDesign(d); });
   await page.click('#bTest');

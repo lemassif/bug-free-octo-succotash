@@ -23,7 +23,7 @@ Play it: `bridge.html` (in the arcade) or the single-file build
 | `tools/build-bridge.js` | makes the playable single-file build |
 | `dist/little-engineer.html` | the latest build (one file, three.js and the engine inside) |
 | `dist/little-engineer-build-NN.html` | every build, kept |
-| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash; four kinds of My Canyon can be crossed |
+| `tests/bridge/engine.mjs` | proves every level: the idea bridge wins within budget, no bridge falls, a flat road with no triangles fails; broken pieces hang, fall and splash; four kinds of My Canyon can be crossed; trains need stiffness; plain concrete cracks when pulled; the boat lanes stay clear |
 | `tests/bridge/play.js` | plays it in a real browser: dragging beams, every level's idea bridge, X-ray, follow camera, a breaking bridge with slow motion, Rivet's hints, eraser, Move, Mirror, pinch zoom, My Canyon, My Bridges, saves, a tall screen, and the build from disk |
 
 ## Build and test
@@ -82,6 +82,9 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   canyons can be crossed.
 - **My Bridges**: each kept bridge is `{ name, lv, cfg, design, cost, when,
   thumb }`; the picture is a 192x120 JPEG taken from the 3D view. Up to 40.
+- **Boats and weather**: `lv.lane` is `[x0, x1, top]`, a box from the water
+  up to `top`; `hitsLane()` refuses any beam that crosses it (touching the
+  edge is fine). `lv.sky` is `day`, `sunset`, `rain` or `dusk`.
 - **Stars**: any crossing is 1 star; at or under budget is 2; at 80% of
   budget or less is 3.
 
@@ -106,9 +109,13 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 14 | Concrete Arch | Truck | concrete takes a squeeze: an arch, with wood where it pulls |
 | 15 | Steel Inside | School bus | reinforced concrete for beams that are pulled |
 | 16 | Viaduct | Cement mixer | a row of arches from pier to pier |
+| 17 | Sailboat ⛵ | Truck | keep the boat lane clear: build the truss above the road (sunset) |
+| 18 | Tall Ship | Little car | the road climbs up over a tall ship (rain) |
+| 19 | Harbor Lights | Cement mixer | a cable-stayed bridge over a wide boat lane (evening) |
 
 Levels 1 to 10 are the 🌊 River Canyon; 11 to 13 are 🚂 Rail Valley (open
-after level 4); 14 to 16 are 🏛️ Concrete Hills (open after level 6).
+after level 4); 14 to 16 are 🏛️ Concrete Hills (open after level 6); 17 to
+19 are ⛵ Boat Harbor (open after level 5).
 
 ## Rules for changes
 
@@ -134,3 +141,4 @@ after level 4); 14 to 16 are 🏛️ Concrete Hills (open after level 6).
 | 6 | 2026-12-19 | 🏜️ My Canyon, a free-build sandbox: ⚙️ Canyon changes the gap (4 to 20 m), adds a rock pier, tall towers or low bolts, and picks the vehicle. No budget, a 🏆 for crossing, and a true engineering fact. 📸 My Bridges: Keep any bridge (from a level or your canyon) with a name and a little picture; open it later from the album, or take it out with two taps. Saved as `sandbox` and `album`. |
 | 7 | 2026-12-19 | 🚂 Rail Valley, a new world with 3 train bridges (it opens after level 4). A train is a locomotive with wagons hooked together. Trains run only on 🛤️ Track. A railroad bridge must be stiff as well as strong: if the track sags more than 1/600 of the gap, the train stops to be safe, and the report shows the sag in cm. Levels are grouped into worlds on the title screen. My Canyon can have a train too. |
 | 8 | 2026-12-19 | 🏛️ Concrete Hills, a new world with 3 levels (it opens after level 6, The Arch). Two new materials: 🧱 Concrete (cheap, very strong when squeezed, cracks when pulled) and 🔗 Reinforced concrete (steel bars inside, so it can take a pull too). An arch of concrete with wood diagonals, a truss that uses concrete where it is squeezed and reinforced concrete where it is pulled, and a viaduct of three arches. Rivet now says "use reinforced concrete here" when plain concrete cracks from a pull. My Canyon has every material. |
+| 9 | 2026-12-19 | ⛵ Boat Harbor, a new world with 3 levels (it opens after level 5, Hang It). A boat sails down the river and under the bridge through a blue boat lane, where nothing may be built, so the bridge must go over it (the clearance). Sailboat (build above the road), Tall Ship (the road climbs up over a tall ship) and Harbor Lights (a cable-stayed bridge for a heavy mixer). Weather and time of day: a sunset, rain with falling streaks, and an evening with harbor lamps. My Canyon can have boats and any weather. |
