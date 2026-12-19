@@ -228,6 +228,23 @@ const FLY = `(async (tx, ty, ms) => {
     ok(D.swish, 'dangling roots swish when Dot brushes past');
     ok(D.m0 === 0 && D.m1 >= 1, `the music grows when a pup is found (${D.m0} then ${D.m1} parts)`);
   }
+  // build 10: Glimmer the glowworm helps: a tip and a glowing trail toward the nearest lost pup (or to a shut Song Door)
+  {
+    await page.evaluate(() => window.PING.startLevel(1)); await page.waitForTimeout(300);
+    await page.click('#bHint'); await page.waitForTimeout(1500);
+    const G = await page.evaluate(() => { const g = window.PING.game, b = g.bat, t = g.trail2, near = g.pups.filter(p => p.state === 'lost').reduce((a, p) => Math.hypot(p.x - b.x, p.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? p : a);
+      const pa = window.PING.path(near); return { on: g.helper.on, n: t.length, onPath: t.length > 3 && pa && t.every((q, i) => q.x === pa[i + 1].x && q.y === pa[i + 1].y), said: document.getElementById('say').textContent }; });
+    await page.screenshot({ path: path.join(OUT, '07l-glimmer.png') });
+    ok(G.on && G.n > 3 && G.onPath, `Glimmer comes and lights a trail along the way to the nearest pup (${G.n} glows)`);
+    ok(/Glimmer/.test(G.said) && /LISTEN/.test(G.said), 'Glimmer says hello and gives a listening tip');
+    const auto = await page.evaluate(async () => { const g = window.PING.game; g.helper.on = false; g.progressT = g.t - 50; g.hintT = g.t - 50; await new Promise(r => setTimeout(r, 300)); return g.helper.on; });
+    ok(auto, 'Glimmer comes by itself when you are stuck for a while');
+    const door = await page.evaluate(async () => { const P = window.PING, g = P.game; P.startLevel(3); await new Promise(r => setTimeout(r, 200)); const far = g.pups.filter(p => !P.path(p)); g.pups.forEach(p => { if (P.path(p)) p.state = 'follow'; }); P.hint(); const t = g.trail2, f = g.door.front, end = t[t.length - 1];
+      return { blocked: far.length, toDoor: /Song Door/.test(document.getElementById('say').textContent), n: t.length }; });
+    ok(door.blocked > 0 && door.toDoor && door.n > 0, 'with a pup behind a shut Song Door, the helper leads to the door');
+    const sea = await page.evaluate(async () => { const P = window.PING; P.startLevel(P.LEVELS.findIndex(l => l.world === 'sea')); await new Promise(r => setTimeout(r, 200)); P.hint(); return document.getElementById('say').textContent; });
+    ok(/Flick/.test(sea), 'under the sea, Flick the lanternfish helps');
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');

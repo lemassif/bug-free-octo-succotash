@@ -60,6 +60,13 @@ current in the sea) and gives Dot a gentle push, with specks of dust drifting
 along. And the **music grows**: each pup you find adds a part to the song,
 until the whole song plays when everyone is home.
 
+Stuck? Tap **💡** (or just wait a while without finding anyone) and a friend
+comes to help: **Glimmer**, a little glowworm on a silk thread (real
+glowworms live in caves and glow to catch bugs), or under the sea **Flick**,
+a lanternfish (real lanternfish make their own light). The helper gives a
+listening tip and lights a short glowing trail toward the nearest lost pup,
+or home to Mama, or to a shut Song Door if that is what is in the way.
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -148,6 +155,10 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   bumping) from home to every pup in each windy level with the wind on, to
   prove the wind never stops her. Music (`musicStep`): 4 parts (bass,
   arpeggio, bells, high notes); the share of pups found picks how many play.
+- **The helper** (`hint()`, `helperStep()`, `drawHelper()`): comes when 💡
+  is tapped, or after 45 seconds with no pup found. The trail is the first
+  21 steps of the engine's `path()` to the nearest lost pup (or home, or the
+  door's front when a shut door blocks the way), glowing one after another.
 - **The Cave Maker**: a made cave is a 48 x 30 drawing saved as text in
   `S.made[slot]` (`g`: 1 rock / 0 air per cell, `m`: 0 rock / 1 moss /
   2 crystal, home, pups, moths, theme). `madeCave()` in the engine turns it
@@ -202,6 +213,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 10 | 2026-12-19 | A helper when you are stuck: tap 💡 (or wait 45 seconds) and Glimmer the glowworm (Flick the lanternfish under the sea) comes with a listening tip and a glowing trail toward the nearest lost pup, home, or a shut Song Door; both helpers are original and teach a true fact about animals that make light. |
 | 9 | 2026-12-19 | Gentle challenges and music: water drips that fall and splash (each splash is heard from its side and lights a little rock; a drop on Dot goes plop), tree roots that dangle and swish, moving air (a current in the sea) that gently pushes Dot, proven in the tests by a flight with the wind on; music that grows one part at a time as pups are found. |
 | 8 | 2026-12-19 | The Cave Maker: draw your own cave (Dig, Rock, Pup, Moth, Crystal, Moss, 5 colors, 3 save slots, saved at every change), then press Play so Papa can find the pups; before it plays, any pup or moth Dot cannot reach is shown in red; after a win, "Change it" goes back to the Maker. |
 | 7 | 2026-12-19 | Under the Sea: 3 new levels (opens after cave 5) where you play Nim, a young dolphin who CLICKS; calves whistle (each dolphin has its own whistle), fish are snacks, light shafts and bubbles; the sound ring is twice as fast and reaches farther because sound is faster in water; Harbor Porpoise, Beluga and Sperm Whale join the album, now the Echo Album. |

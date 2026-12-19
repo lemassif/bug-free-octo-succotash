@@ -18,7 +18,7 @@ import { LEVELS, THEMES, MAT, BATS, WORLDS, reachMap, roomy, blankMade, checkMad
 // sound speed and reach for this level (faster and farther under water)
 let SPEED = SOUND_SPEED, RANGE = PING_RANGE;
 
-export const BUILD = { n: 9, date: '2026-12-19', note: 'Drips, dangling roots and moving air to listen for, and music that grows as each pup is found.' };
+export const BUILD = { n: 10, date: '2026-12-19', note: 'Glimmer the glowworm (and Flick the lanternfish) come to help when you are stuck, with a listening tip and a glowing trail.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'); let ctx = cv.getContext('2d');
@@ -64,6 +64,7 @@ function loadLevel(i) {
   game.roots = (cave.roots || []).map(rt => ({ ...rt, strands: rt.strands.map(s => ({ ...s, sway: 0, v: 0 })), seen: -1e9 }));
   game.motes = []; (cave.wind || []).forEach((w, k) => { for (let j = 0; j < 14; j++) game.motes.push({ w, a: Math.random() * 6.28, d: Math.random() * w.r, s: Math.random() }); });
   game.swishT = 0; game.music = { beat: 0, step: 0, layers: 0 };
+  game.helper = { on: false, x: game.bat.x - 1.5, y: game.bat.y - 1.5, t0: -99, until: -99 }; game.trail2 = []; game.progressT = 0; game.hintT = -99;
   game.got = 0; game.bumps = 0; game.winT = 0; game.homeSaid = false; game.t = 0;
   game.cam.x = game.bat.x; game.cam.y = game.bat.y;
 }
@@ -169,6 +170,7 @@ function update(dt) {
   const last = game.trail[game.trail.length - 1];
   if (!last || Math.hypot(last.x - b.x, last.y - b.y) > 0.2) { game.trail.push({ x: b.x, y: b.y }); if (game.trail.length > 600) game.trail.shift(); }
   dripsAndRoots(dt);
+  helperStep(dt);
   // skimming a pool: bats drink while they fly
   game.cave.pools.forEach((pl, k) => {
     if (b.x > pl.x0 && b.x < pl.x1 + 1 && b.y > pl.y + 0.02 && Math.abs(b.vx) > 0.8 && !(now < (game.sips[k] || 0))) {
@@ -208,7 +210,7 @@ function update(dt) {
     if (p.state === 'lost') {
       p.y = p.hy + Math.sin(p.ph * 0.5) * 0.15;
       if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); (game.lv.world === 'sea' ? sfx.whistle : sfx.eep)(clamp(dx / 14, -1, 1), d); if (p.heard) { p.heard = false; game.hears.push({ x: p.x, y: p.y, t0: now }); } }
-      if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a ' + game.wt.kid + '! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; game.progressT = now; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a ' + game.wt.kid + '! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
       if (Math.hypot(p.x - b.x, p.y - b.y) < 2.8) p.seen = Math.max(p.seen, now - 2.3);
     } else if (p.state === 'follow') {
       following++;
@@ -300,6 +302,63 @@ function musicStep(dt) {
   if (M.layers >= 2 && s % 2 === 0) tone(MUSIC.arp[(s / 2) % 8], 0, 0.4, 0.028, 0, 0, 'triangle');
   if (M.layers >= 3 && s % 4 === 2) tone(MUSIC.bell[(s / 4 | 0) % 4], 0, 0.9, 0.03, 0, 0, 'sine');
   if (M.layers >= 4 && (s % 8 === 3 || s % 8 === 7)) tone(MUSIC.top[(s + bar) % 4], 0, 0.5, 0.02, 0, 0, 'sine');
+}
+/* ----------------------------- a helper when you are stuck -----------------------------
+   Glimmer is a little glowworm (real glowworms live in caves and glow to catch
+   bugs); under the sea it is Flick, a lanternfish (real lanternfish make their
+   own light in the deep sea). Tap 💡, or wait a while without finding anyone,
+   and the helper comes with a listening tip and a short glowing trail. */
+const HELPERS = {
+  glimmer: { name: 'Glimmer', hello: 'Hi! I am Glimmer, a glowworm. Real glowworms live in caves and glow to catch bugs. I can help!' },
+  flick: { name: 'Flick', hello: 'Hi! I am Flick, a lanternfish. Real lanternfish make their own light in the deep sea. I can help!' }
+};
+function helperKind() { return game.lv.world === 'sea' ? 'flick' : 'glimmer'; }
+function hint(auto) {
+  if (game.state !== 'play') return false;
+  const now = game.t, b = game.bat, cave = game.cave, H2 = game.helper, k = helperKind();
+  H2.on = true; H2.t0 = now; H2.until = now + 9; game.hintT = now; game.progressT = now;
+  const lost = game.pups.filter(p => p.state === 'lost'), d = game.door;
+  let target = null, words;
+  if (lost.length) { target = lost.reduce((a, p) => Math.hypot(p.x - b.x, p.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? p : a); words = 'Tap LISTEN, then fly toward the side where the ' + game.wt.kid + ' sounds louder. Follow my glow!'; }
+  else { target = cave.home; words = 'Mama is this way. Follow my glow!'; }
+  let pa = path(cave, b, target);
+  if (!pa && d && !d.open) { pa = path(cave, b, d.front); words = 'The way is shut by a Song Door. Fly to it and copy its song!'; }
+  game.trail2 = (pa || []).slice(1, 22).map((q, i) => ({ x: q.x, y: q.y, t0: now + 0.4 + i * 0.07 }));
+  const first = !S.seen[k]; if (first) { S.seen[k] = true; save(); }
+  say((first ? HELPERS[k].hello + ' ' : HELPERS[k].name + ': ') + words, first ? 8000 : 5000);
+  sfx.helper(); return true;
+}
+function helperStep(dt) {
+  const now = game.t, H2 = game.helper, b = game.bat; if (!H2) return;
+  if (game.state === 'play' && now - game.progressT > 45 && now - game.hintT > 45 && game.pups.some(p => p.state === 'lost')) hint(true);
+  if (H2.on && now > H2.until) H2.on = false;
+  const tx = b.x - 1.3 * b.face, ty = b.y - 1.5 + Math.sin(now * 2) * 0.2, f = Math.min(1, dt * 3); H2.x += (tx - H2.x) * f; H2.y += (ty - H2.y) * f;
+  game.trail2 = game.trail2.filter(q => now - q.t0 < 4.5);
+}
+function drawHelper() {
+  const H2 = game.helper, now = game.t, cs = game.cs; if (!H2) return;
+  // the glowing trail
+  if (game.trail2.length) { ctx.globalCompositeOperation = 'lighter'; const D = dot(game.lv.world === 'sea' ? [120, 220, 255] : [150, 255, 200]);
+    game.trail2.forEach(q => { const age = now - q.t0; if (age < 0) return; const a = age < 0.3 ? age / 0.3 : Math.max(0, 1 - (age - 0.3) / 4.2), p = worldToScreen(q.x, q.y), z = cs * (0.9 + 0.2 * Math.sin(now * 6 + q.x)); ctx.globalAlpha = a * 0.8; ctx.drawImage(D, p.x - z / 2, p.y - z / 2, z, z); });
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+  const vis = H2.on ? Math.min(1, (now - H2.t0) * 2, (H2.until - now) * 1.5) : 0; if (vis <= 0) return;
+  const p = worldToScreen(H2.x, H2.y), s = cs * 0.55; ctx.globalAlpha = vis;
+  const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 2.4); g.addColorStop(0, 'rgba(150,255,210,.45)'); g.addColorStop(1, 'rgba(150,255,210,0)'); ctx.fillStyle = g; ctx.fillRect(p.x - s * 2.4, p.y - s * 2.4, s * 4.8, s * 4.8);
+  if (helperKind() === 'glimmer') {
+    // a silk thread, and a wiggly little worm that glows at its tail
+    ctx.strokeStyle = 'rgba(220,255,240,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y - s * 0.4); ctx.lineTo(p.x, p.y - s * 4); ctx.stroke();
+    for (let k = 4; k >= 0; k--) { const x = p.x + Math.sin(now * 3 + k * 0.8) * s * 0.18, y = p.y + k * s * 0.28; ctx.fillStyle = k === 4 ? '#c8ffe8' : '#7fe0b0'; ctx.shadowColor = '#9fffd0'; ctx.shadowBlur = k === 4 ? 18 : 4; ctx.beginPath(); ctx.arc(x, y, s * (0.26 - k * 0.02), 0, Math.PI * 2); ctx.fill(); }
+    ctx.shadowBlur = 0;
+  } else {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(-game.bat.face || 1, 1); ctx.fillStyle = '#2a4a7a'; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.6, s * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-s * 0.5, 0); ctx.lineTo(-s * 0.9, -s * 0.25); ctx.lineTo(-s * 0.9, s * 0.25); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#bff4ff'; ctx.shadowColor = '#9fefff'; ctx.shadowBlur = 10; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(-s * 0.3 + k * s * 0.18, s * 0.18, s * 0.05, 0, Math.PI * 2); ctx.fill(); } ctx.shadowBlur = 0; ctx.restore();
+  }
+  // a happy face
+  const fx = helperKind() === 'glimmer' ? p.x + Math.sin(now * 3) * s * 0.18 : p.x - (game.bat.face || 1) * s * 0.3, fy = p.y;
+  ctx.fillStyle = '#123'; [-1, 1].forEach(sd => { ctx.beginPath(); ctx.arc(fx + sd * s * 0.09, fy - s * 0.04, s * 0.045, 0, Math.PI * 2); ctx.fill(); });
+  ctx.strokeStyle = '#123'; ctx.lineWidth = Math.max(1, s * 0.04); ctx.beginPath(); ctx.arc(fx, fy + s * 0.02, s * 0.08, 0.3, Math.PI - 0.3); ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 function recordWin() { const i = game.li; if (i < 0) { S.madeWins = (S.madeWins || 0) + 1; save(); game.bonus = []; return; } S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; game.bonus = bonuses(); save(); }
 // the two album bats you earn: every moth in a cave, and every cave done (works for old saves too)
@@ -419,6 +478,7 @@ function draw() {
     const col = h.mama ? '255,200,90' : '255,140,200';
     for (let k = 0; k < 3; k++) { const rr = cs * (1.5 + k * 0.45 + (age * 1.5) % 0.45); ctx.strokeStyle = `rgba(${col},${(Math.max(0, 1 - age / 2.2) * loud * (1 - k * 0.25)).toFixed(3)})`; ctx.lineWidth = 3 + loud * 3 - k; ctx.beginPath(); ctx.arc(bp.x, bp.y, rr, ang - 0.32, ang + 0.32); ctx.stroke(); }
     const tx = bp.x + Math.cos(ang) * cs * 3.2, ty = bp.y + Math.sin(ang) * cs * 3.2; ctx.globalAlpha = Math.max(0, 1 - age / 2.2); ctx.font = `${Math.round(cs * (0.55 + loud * 0.4))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.mama ? '🏠' : game.wt.kidI, tx, ty); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; });
+  drawHelper();
   if (game.state === 'play') edgeArrows();
   if (game.state === 'play' || game.state === 'won') echoPicture();
 }
@@ -612,6 +672,7 @@ const sfx = {
   dig: (t) => t === 'dig' ? tone(180, 90, 0.08, 0.06, 0, 0, 'triangle') : tone(500, 700, 0.06, 0.04, 0, 0, 'triangle'),
   dripAt: (pan, d) => { const v = 0.09 * Math.max(0.05, 1 - d / 30); tone(1200, 450, 0.07, v, 0, pan); tone(1000, 420, 0.07, v * 0.35, 0.3, -pan); },
   swish: () => { tone(700, 300, 0.18, 0.04, 0, 0, 'triangle'); tone(500, 250, 0.2, 0.02, 0.05, 0, 'triangle'); },
+  helper: () => [1568, 2093, 2637].forEach((f, i) => tone(f, 0, 0.35, 0.05, i * 0.08, 0, 'sine')),
   bonk: () => { tone(170, 70, 0.16, 0.25); tone(320, 120, 0.08, 0.08, 0, 0, 'square'); },
   join: () => [880, 1100, 1320, 1760].forEach((f, i) => tone(f, 0, 0.18, 0.1, i * 0.07, 0, 'triangle')),
   win: () => [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.35, 0.11, i * 0.12, 0, 'triangle')),
@@ -789,6 +850,7 @@ function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remo
 // say it when the last words are done
 function tell(t, ms) { if (performance.now() > sayUntil && !sayQ.length) say(t, ms); else sayQ.push([t, ms]); }
 $('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
+$('bHint').addEventListener('click', (e) => { e.stopPropagation(); audio(); hint(false); });
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
 
@@ -808,7 +870,7 @@ function frame(now) {
 { const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 if (bonuses().length) save();
 loadLevel(0); drawLevels();
-window.PING = { musicStep, MK, openMaker, mkPlay, flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
+window.PING = { hint, musicStep, MK, openMaker, mkPlay, flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
   path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
   _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
 requestAnimationFrame((t) => { lastT = t; frame(t); });
