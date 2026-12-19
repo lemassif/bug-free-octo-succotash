@@ -31,6 +31,8 @@ export const MATERIALS = {
   // concrete: very strong when squeezed, weak when pulled (it cracks). Reinforced concrete has steel bars inside, so it can take a pull too.
   concrete: { name: 'Concrete', icon: '🧱', cost: 35, density: 1.6, maxLen: 4.0, compliance: 8e-6, tension: 90, compression: 1100 },
   rcc:      { name: 'Reinforced', icon: '🔗', cost: 85, density: 1.7, maxLen: 4.0, compliance: 7e-6, tension: 700, compression: 1100 },
+  // a hydraulic piston: oil pushed into it makes it longer, oil let out makes it shorter. It lifts a drawbridge.
+  piston:   { name: 'Piston', icon: '🔧', cost: 150, density: 1.2, maxLen: 4.0, compliance: 3e-6, tension: 1600, compression: 1600, piston: true },
   // railroad track: rails on wooden ties. Trains can only run on track.
   track: { name: 'Track', icon: '🛤️', cost: 110, density: 1.1, maxLen: 3.0, compliance: 1.6e-5, tension: 520, compression: 480, road: true, rail: true }
 };
@@ -142,9 +144,22 @@ export const LEVELS = [
   { world: 'harbor', sky: 'dusk', name: 'Harbor Lights', icon: '🌉', vehicle: 'mixer', lane: [4, 14, -0.4], ground: [[-30, 0], [18, 48]], anchors: [[0, 0], [18, 0]], towers: [[-0.5, 6.5], [18.5, 6.5]], mats: ['road', 'steel', 'cable', 'concrete', 'rcc'], budget: 5800,
     teach: 'Evening at the harbor. A wide boat lane and a heavy mixer. Hang the road from the towers with cables!',
     fact: 'A cable-stayed bridge holds its road up with straight cables that run from tall towers. Many new bridges are built this way.',
-    idea: [...deck(0, 18, 9), ...[2, 4, 6, 8].map(x => [-0.5, 6.5, x, 0, 'cable']), ...[10, 12, 14, 16].map(x => [18.5, 6.5, x, 0, 'cable'])] }
+    idea: [...deck(0, 18, 9), ...[2, 4, 6, 8].map(x => [-0.5, 6.5, x, 0, 'cable']), ...[10, 12, 14, 16].map(x => [18.5, 6.5, x, 0, 'cable'])] },
+  /* Moving Bridges: a drawbridge lifts up so a tall boat can pass, then comes
+     back down for the car. A hydraulic piston pushes the bridge up. The part
+     that lifts must not touch the far side (a half-meter gap is left there). */
+  { world: 'moving', unlock: 16, sky: 'day', name: 'Drawbridge', icon: '🔧', vehicle: 'car', ground: [[-30, 0], [7.5, 37.5]], anchors: [[0, 0], [0, -3], [7.5, 0]], mats: ['road', 'wood', 'steel', 'piston'], budget: 2300,
+    draw: { up: [0.6, 4.1], down: [6.4, 10.4], boat: 5.2, go: 10.8, ext: 1.9, lane: [2.5, 6, 1.5] },
+    teach: 'A tall boat is coming! Build a bridge that lifts. A piston from the low bolt pushes it up. Leave a gap at the far side.',
+    fact: 'A drawbridge lifts up so tall boats can pass. Some drawbridges are pushed up by hydraulic pistons, like the arm of a digger.',
+    idea: [[6, 0, 7, 0, 'road'], [0, 0, 2, 0, 'road'], [2, 0, 4, 0, 'road'], [4, 0, 6, 0, 'road'], [0, 0, 2, -1.5, 'wood'], [2, -1.5, 2, 0, 'wood'], [2, -1.5, 4, -1, 'wood'], [2, -1.5, 4, 0, 'wood'], [4, -1, 4, 0, 'wood'], [4, -1, 6, -0.5, 'wood'], [4, -1, 6, 0, 'wood'], [6, -0.5, 6, 0, 'wood'], [6, -0.5, 7, 0, 'wood'], [0, -3, 2, -1.5, 'piston']] },
+  { world: 'moving', sky: 'sunset', name: 'Double Drawbridge', icon: '🏰', vehicle: 'car', ground: [[-30, 0], [12.5, 42.5]], anchors: [[0, 0], [0, -3], [12.5, 0], [12.5, -3]], mats: ['road', 'wood', 'steel', 'piston'], budget: 6000,
+    draw: { up: [0.6, 4.1], down: [6.4, 10.4], boat: 5.2, go: 10.8, ext: 1.9, lane: [3, 9.5, 1.5] },
+    teach: 'Two halves that both lift up, one from each side. Leave a small gap where they meet in the middle.',
+    fact: 'Tower Bridge in London opened in 1894. Its road splits in the middle and both halves lift up to let ships through.',
+    idea: [false, true].flatMap(M => [[0, 0, 2, 0, 'road'], [2, 0, 4, 0, 'road'], [4, 0, 6, 0, 'road'], [0, 0, 2, -1.5, 'steel'], [2, -1.5, 2, 0, 'steel'], [2, -1.5, 4, -1, 'steel'], [2, -1.5, 4, 0, 'steel'], [4, -1, 4, 0, 'steel'], [4, -1, 6, 0, 'steel'], [0, -3, 2, -1.5, 'piston']].map(b => M ? [12.5 - b[0], b[1], 12.5 - b[2], b[3], b[4]] : b)) }
 ];
-export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' }, stone: { name: 'Concrete Hills', icon: '🏛️' }, harbor: { name: 'Boat Harbor', icon: '⛵' } };
+export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' }, stone: { name: 'Concrete Hills', icon: '🏛️' }, harbor: { name: 'Boat Harbor', icon: '⛵' }, moving: { name: 'Moving Bridges', icon: '🔧' } };
 
 /* My Canyon: a free-build level made from a few choices. The gap is 4 to 20 m,
    and you can add a rock pier in the middle, tall towers, and low bolts on the
@@ -219,6 +234,7 @@ export function makeSim(lv, design, opts) {
   // a railroad must stay almost flat: the joints under the track may only sag this far (meters)
   const roadNodes = lv.maxSag ? [...new Set(beams.filter(b => b.mat.road).flatMap(b => [b.a, b.b]))].filter(n => !n.fixed) : [];
   const mid = (lv.ground[0][1] + lv.ground[lv.ground.length - 1][0]) / 2;
+  beams.forEach(b => { if (b.mat.piston) b.L0 = b.L; });
   const sim = { lv, opts: opts || {}, mid, hold: 0, held: false, nodes, beams, stubs: [], events: [], ground, cars, car: cars[0], wheels: cars.flatMap(c => [c.rear, c.front]), roadNodes, sag: 0, finishX, t: 0, endT: 0, state: 'running', broke: 0, maxStress: 0 };
   sim.step = () => stepSim(sim);
   return sim;
@@ -241,6 +257,18 @@ function split(s, b) {
   const n1 = half(-ux), n2 = half(ux);
   s.stubs.push({ a, b: n1, L: b.L / 2, m: b.m, mat: b.mat, of: b.i, t: s.t }, { a: n2, b: c, L: b.L / 2, m: b.m, mat: b.mat, of: b.i, t: s.t });
 }
+/* A drawbridge level has a plan: lv.draw = { up: [t0, t1], down: [t2, t3], boat, go, ext }.
+   Pistons grow to ext times their length while opening, stay long, then shrink
+   back. The boat passes at time boat; the vehicle waits until time go. */
+export function drawOpen(d, t) {
+  const sm = (a, b) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+  return d ? sm(d.up[0], d.up[1]) * (1 - sm(d.down[0], d.down[1])) : 0;
+}
+// is anything (beam or broken piece) in the boat lane right now?
+export function laneBlocked(s, lane) {
+  const segs = s.beams.filter(b => !b.broken).concat(s.stubs);
+  return segs.some(b => hitsLane(lane, [b.a.x, b.a.y, b.b.x, b.b.y]));
+}
 function stepSim(s) {
   // after the end, the world keeps moving for a few seconds so broken pieces can fall and splash
   if (s.state !== 'running' && s.t > s.endT + 5) return;
@@ -259,6 +287,7 @@ function stepSim(s) {
     }
   }
   for (const b of s.beams) b.lambda = 0;
+  if (s.lv.draw) { const k = drawOpen(s.lv.draw, s.t); s.open = k; for (const b of s.beams) if (b.mat.piston) b.L = b.L0 * (1 + (s.lv.draw.ext - 1) * k); }
   let chassisL = 0;
   for (let it = 0; it < ITER; it++) {
     // beams (XPBD): the force each beam carries comes out of lambda
@@ -299,7 +328,7 @@ function stepSim(s) {
   for (const w of wheels) {
     if (!w.contact) continue;
     const vx = (w.x - w.px) / dt, vy = (w.y - w.py) / dt, vt = vx * w.tx + vy * w.ty;
-    const want = s.state === 'bent' || (s.hold > 0 && s.hold < LOAD_WAIT) ? 0 : s.cars[0].V.speed;   // a train on a bendy track stops to be safe
+    const want = (s.lv.draw && s.t < s.lv.draw.go) || s.state === 'bent' || (s.hold > 0 && s.hold < LOAD_WAIT) ? 0 : s.cars[0].V.speed;   // a train on a bendy track stops to be safe
     const dv = Math.max(-12 * dt, Math.min(12 * dt, want - vt));
     w.px -= w.tx * dv * dt; w.py -= w.ty * dv * dt;
     // rolling friction across the road: no sliding sideways along the normal
@@ -331,7 +360,8 @@ function stepSim(s) {
   if (s.cars[0].front.x > s.finishX && last.rear.x > s.finishX - last.V.len - 0.5 - (s.cars.length - 1) * 0) s.state = 'won';
   else if (wheels.some(w => w.y < -3)) s.state = 'fell';
   else if (s.lv.maxSag && s.sag > s.lv.maxSag && !s.broke) s.state = 'bent';
-  else if (s.t > 30 + s.cars.length * 4 + (s.opts.stopMid ? LOAD_WAIT + 2 : 0)) s.state = 'stuck';
+  else if (s.lv.draw && !s.boatDone && s.t >= s.lv.draw.boat) { s.boatDone = true; if (laneBlocked(s, s.lv.draw.lane)) s.state = 'blocked'; }
+  else if (s.t > 30 + (s.lv.draw ? s.lv.draw.go : 0) + s.cars.length * 4 + (s.opts.stopMid ? LOAD_WAIT + 2 : 0)) s.state = 'stuck';
   if (s.state !== 'running') s.endT = s.t;
 }
 // run a whole test without graphics (for the tests and the 💡 check)

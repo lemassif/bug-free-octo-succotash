@@ -1,6 +1,6 @@
 // Little Engineer: Bridges. Engine tests (plain Node, fast): every level's 💡 idea carries its vehicle across,
 // and weak designs (no bridge, a long road with no triangles) fail the way real ones would.
-import { LEVELS, runTest, cost, canPlace, MATERIALS, makeSim, RIVERBED, makeCanyon, hitsLane } from '../../bridge-engine.js';
+import { LEVELS, runTest, cost, canPlace, MATERIALS, makeSim, RIVERBED, makeCanyon, hitsLane, laneBlocked, drawOpen } from '../../bridge-engine.js';
 let fails = 0; const check = (n, ok, d) => { console.log((ok ? '  ok   ' : '  FAIL ') + n + (d != null ? '  ' + d : '')); if (!ok) fails++; };
 const deckOnly = (x0, x1, n, m) => { const d = (x1 - x0) / n, o = []; for (let i = 0; i < n; i++) o.push([x0 + i * d, 0, x0 + (i + 1) * d, 0, m || 'road']); return o; };
 LEVELS.forEach((lv, i) => {
@@ -56,6 +56,20 @@ LEVELS.forEach((lv, i) => {
   check('the truck stops near the middle for about 3 seconds, then makes it across', s.state === 'won' && stopped > 2.5 && Math.abs(xAt - s.mid) < 1.2, s.state + ', stopped ' + stopped.toFixed(1) + ' s at x=' + xAt.toFixed(1) + ' (middle ' + s.mid + ')');
   const passed = LEVELS.filter(l => runTest(l, l.idea, 70, { stopMid: true }).state === 'won').length;
   check('most idea bridges also pass a load test', passed >= LEVELS.length - 3, passed + ' of ' + LEVELS.length);
+}
+// Moving Bridges: the drawbridge lifts out of the boat lane in time, comes back down, and then the car crosses
+{ console.log('Moving Bridges');
+  LEVELS.filter(l => l.draw).forEach(lv => {
+    const s = makeSim(lv, lv.idea); let upClear = false, downAgain = false, carWaited = true;
+    for (let k = 0; k < 240 * 40 && s.state === 'running'; k++) { s.step(); if (Math.abs(s.t - lv.draw.boat) < 0.01) upClear = !laneBlocked(s, lv.draw.lane); if (s.t > lv.draw.down[1] + 0.2 && s.t < lv.draw.go) downAgain = laneBlocked(s, lv.draw.lane); if (s.t < lv.draw.go - 0.1 && s.car.front.x > lv.ground[0][1] - 4.9) carWaited = false; }
+    check(lv.name + ': open when the boat comes, the boat lane is clear', upClear);
+    check(lv.name + ': it comes back down before the car goes', downAgain && s.state === 'won' && carWaited, s.state);
+    const fixed = lv.idea.filter(b => b[4] !== 'piston'), r = runTest(lv, fixed);
+    check(lv.name + ': with no piston the bridge cannot lift (or stand)', r.state !== 'won', r.state);
+  });
+  const dl = LEVELS.find(l => l.name === 'Drawbridge'), joined = dl.idea.concat([[7, 0, 7.5, 0, 'road']]);
+  check('Drawbridge: if the lifting part is bolted to the far side, it cannot open and the boat is blocked', runTest(dl, joined).state === 'blocked');
+  check('the piston plan opens smoothly and closes again', drawOpen(dl.draw, 0) === 0 && drawOpen(dl.draw, 5) === 1 && drawOpen(dl.draw, 12) === 0);
 }
 // a bridge that breaks: the snapped beams become two halves that hang from their joints or fall and splash
 { console.log('Broken pieces');

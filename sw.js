@@ -1,5 +1,5 @@
 /* Retro Arcade service worker — caches the whole arcade for offline play. */
-const CACHE = 'arcade-v93';
+const CACHE = 'arcade-v94';
 const ASSETS = [
   './',
   './index.html',

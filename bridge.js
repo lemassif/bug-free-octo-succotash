@@ -15,7 +15,7 @@
 import * as THREE from './three.module.min.js';
 import { LOAD_WAIT, SKIES, LEVELS, WORLDS, COUPLER, MATERIALS, VEHICLES, GRID, STEP, WATER, CANYON, makeCanyon, makeSim, runTest, cost, canPlace, snap, anchorList, beamLen } from './bridge-engine.js';
 
-export const BUILD = { n: 10, date: '2026-12-19', note: 'Badges, challenges on every level, and a load test where the vehicle stops in the middle.' };
+export const BUILD = { n: 11, date: '2026-12-19', note: 'Moving Bridges: drawbridges lifted by hydraulic pistons for tall boats, and the grand finale.' };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -77,6 +77,7 @@ const MAT = {
   steel: new THREE.MeshStandardMaterial({ color: 0x9db8d6, metalness: 0.35, roughness: 0.4 }),
   concrete: new THREE.MeshStandardMaterial({ map: concTex, roughness: 0.95 }),
   rcc: new THREE.MeshStandardMaterial({ map: rccTex, roughness: 0.9 }),
+  piston: new THREE.MeshStandardMaterial({ color: 0xf0b020, roughness: 0.45, metalness: 0.2 }),
   cable: new THREE.MeshStandardMaterial({ color: 0x3a404a, metalness: 0.4, roughness: 0.45 }),
   bolt: new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.8, roughness: 0.3 }),
   anchor: new THREE.MeshStandardMaterial({ color: 0xe0402a, roughness: 0.5 }),
@@ -132,13 +133,15 @@ function makeBeamMesh(m) {
     const slab = new THREE.Mesh(unitBox, MAT.road.clone()); slab.material.map = (m === 'track' ? trackTex : asphaltTex).clone(); slab.material.map.needsUpdate = true; slab.userData.kind = 'slab'; slab.castShadow = slab.receiveShadow = true; g.add(slab);
     [-1, 1].forEach(s => { const rail = new THREE.Mesh(unitBox, MAT.roadSide.clone()); rail.userData.kind = 'rail'; rail.userData.z = s * SIDE_Z; rail.castShadow = true; g.add(rail); });
   } else {
-    [-1, 1].forEach(s => { const mm = new THREE.Mesh(m === 'cable' ? unitCyl : unitBox, MAT[m].clone()); mm.userData.kind = 'side'; mm.userData.z = s * SIDE_Z; mm.castShadow = true; g.add(mm); });
+    [-1, 1].forEach(s => { const mm = new THREE.Mesh(m === 'cable' || m === 'piston' ? unitCyl : unitBox, MAT[m].clone()); mm.userData.kind = 'side'; mm.userData.z = s * SIDE_Z; mm.castShadow = true; g.add(mm);
+      // a piston is a fat yellow barrel with a shiny rod that slides out of it
+      if (m === 'piston') { const rod = new THREE.Mesh(unitCyl, MAT.bolt.clone()); rod.userData.kind = 'rod'; rod.userData.z = s * SIDE_Z; rod.castShadow = true; g.add(rod); } });
   }
   // X-ray arrows at each end (hidden until the X-ray is on): out for a pulled beam, in for a pushed one
   [0, 1].forEach(e => { const a = new THREE.Mesh(arrowGeo, arrowPull); a.userData.kind = 'arrow'; a.userData.end = e; a.visible = false; a.renderOrder = 3; g.add(a); });
   g.userData.m = m; return g;
 }
-const THICK = { road: 0.24, track: 0.26, wood: 0.18, steel: 0.16, cable: 0.04, concrete: 0.24, rcc: 0.24 };
+const THICK = { road: 0.24, track: 0.26, wood: 0.18, steel: 0.16, cable: 0.04, concrete: 0.24, rcc: 0.24, piston: 0.3 };
 function placeBeam(g, x0, y0, x1, y1) {
   const m = g.userData.m, dx = x1 - x0, dy = y1 - y0, L2 = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, th = THICK[m];
   g.children.forEach(c => {
@@ -147,6 +150,11 @@ function placeBeam(g, x0, y0, x1, y1) {
     else if (c.userData.kind === 'rail') { c.scale.set(L2 + 0.04, 0.12, 0.1); c.position.z = c.userData.z; c.position.y += 0.06; }
     else if (c.userData.kind === 'arrow') { const out = c.userData.end ? 1 : -1, k = Math.min(0.45, L2 * 0.2); c.position.x += Math.cos(ang) * out * (L2 / 2 - k); c.position.y += Math.sin(ang) * out * (L2 / 2 - k); c.position.z = SIDE_Z + 0.32; }
     else if (m === 'cable') { c.scale.set(L2, th, th); c.position.z = c.userData.z; }
+    else if (m === 'piston') {
+      if (!g.userData.L0) g.userData.L0 = L2;
+      const bl = c.userData.kind === 'rod' ? L2 : Math.min(L2, g.userData.L0 * 0.62), r = c.userData.kind === 'rod' ? 0.06 : 0.15;
+      c.scale.set(bl, r, r); c.position.set(x0 + Math.cos(ang) * bl / 2, y0 + Math.sin(ang) * bl / 2, c.userData.z);
+    }
     else { c.scale.set(L2 + 0.06, th, m === 'concrete' || m === 'rcc' ? 0.22 : 0.16); c.position.z = c.userData.z; if (c.material.map && !c.userData.rep) { c.material.map = c.material.map.clone(); c.material.map.needsUpdate = true; c.userData.rep = 1; } if (c.material.map) c.material.map.repeat.set(Math.max(1, L2 / 1.5), 1); }
   });
 }
@@ -289,8 +297,9 @@ let laneBox = null;
 function buildBoat() {
   while (boatG.children.length) boatG.remove(boatG.children[0]);
   if (laneBox) { land.remove(laneBox); laneBox = null; }
-  boatG.visible = !!L.lane; if (!L.lane) return;
-  const [x0, x1, top] = L.lane, hgt = top - WATER, wid = x1 - x0;
+  const LANE = L.lane || (L.draw && L.draw.lane);
+  boatG.visible = !!LANE; if (!LANE) return;
+  const [x0, x1, top] = LANE, hgt = top - WATER, wid = x1 - x0;
   // the lane: a see-through blue box with a dashed edge, only while building
   laneBox = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(wid, hgt, 2.4), new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.16, depthWrite: false }));
@@ -307,14 +316,16 @@ function buildBoat() {
   (tall ? [-1.2, 1.2] : [0]).forEach((z, k) => {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, mastH, 8), MAT.tower); mast.position.set(0, 0.6 + mastH / 2, z); boatG.add(mast);
     const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, mastH * 0.88); sh.lineTo(-1.9, 0); sh.lineTo(0, 0);
-    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), sailMat); sail.rotation.y = Math.PI / 2; sail.position.set(0, 0.8, z + 0.05); boatG.add(sail);
+    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), sailMat); sail.rotation.y = Math.PI / 2 - 0.7; sail.position.set(0, 0.8, z + 0.05); boatG.add(sail);
   });
   boatG.scale.setScalar(scale); boatG.userData = { x: (x0 + x1) / 2, z: -40 };
   boatG.position.set((x0 + x1) / 2, WATER, -60);
 }
 function stepBoat(dt, now) {
   if (!boatG.visible) return;
-  const u = boatG.userData; u.z += dt * 3.2; if (u.z > 34) u.z = -60;
+  const u = boatG.userData, s = game.sim;
+  if (L.draw && s && (game.state === 'test' || game.state === 'replay')) { const t = game.state === 'replay' && game.replay ? game.rec[game.replay.k].t : s.t; u.z = (t - L.draw.boat) * 4; if (s.state === 'blocked') u.z = Math.min(u.z, -3.4); }
+  else { u.z += dt * 3.2; if (u.z > 34) u.z = -60; }
   boatG.position.set(u.x, WATER + Math.sin(now * 0.002) * 0.05, u.z); boatG.rotation.z = Math.sin(now * 0.0015) * 0.03;
   if (laneBox) laneBox.visible = game.state === 'build';
 }
@@ -470,7 +481,7 @@ function drawTools() {
   const t = $('tools'); t.innerHTML = '';
   const add = (id, html, fn, cls) => { const b = document.createElement('button'); b.className = 'tool' + (cls ? ' ' + cls : ''); b.id = id; b.innerHTML = html; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); fn(); }); t.appendChild(b); return b; };
   if (game.state === 'build') {
-    L.mats.forEach(m => add('m-' + m, '<b>' + MATERIALS[m].icon + '</b>' + MATERIALS[m].name, () => { game.mat = m; game.tool = 'build'; drawTools(); say(MATERIALS[m].name + ': up to ' + MATERIALS[m].maxLen + ' m, ' + MATERIALS[m].cost + ' coins a meter.' + (m === 'cable' ? ' Cables can only pull.' : m === 'road' ? ' Cars drive on road.' : m === 'track' ? ' Trains run on track.' : m === 'concrete' ? ' Strong in a squeeze, weak in a pull.' : m === 'rcc' ? ' Steel bars inside: strong in a squeeze and a pull.' : '')); }, game.mat === m && game.tool === 'build' ? 'on' : ''));
+    L.mats.forEach(m => add('m-' + m, '<b>' + MATERIALS[m].icon + '</b>' + MATERIALS[m].name, () => { game.mat = m; game.tool = 'build'; drawTools(); say(MATERIALS[m].name + ': up to ' + MATERIALS[m].maxLen + ' m, ' + MATERIALS[m].cost + ' coins a meter.' + (m === 'cable' ? ' Cables can only pull.' : m === 'road' ? ' Cars drive on road.' : m === 'track' ? ' Trains run on track.' : m === 'concrete' ? ' Strong in a squeeze, weak in a pull.' : m === 'rcc' ? ' Steel bars inside: strong in a squeeze and a pull.' : m === 'piston' ? ' It grows longer to lift the bridge, then shorter to let it down.' : '')); }, game.mat === m && game.tool === 'build' ? 'on' : ''));
     add('bErase', '<b>🧽</b>Erase', () => { game.tool = game.tool === 'erase' ? 'build' : 'erase'; drawTools(); if (game.tool === 'erase') say('Tap a beam to take it away.'); }, game.tool === 'erase' ? 'on' : '');
     add('bMove', '<b>✋</b>Move', () => { game.tool = game.tool === 'move' ? 'build' : 'move'; drawTools(); if (game.tool === 'move') say('Drag the end of a beam to move it. All its beams come along.'); }, game.tool === 'move' ? 'on' : '');
     add('bMirror', '<b>🦋</b>Mirror', () => { game.mirror = !game.mirror; S.mirror = game.mirror; save(); drawTools(); say(game.mirror ? 'Mirror on! What you build on one side appears on the other side too. That is called symmetry.' : 'Mirror off.', 5000); }, game.mirror ? 'on' : '');
@@ -512,10 +523,11 @@ function test() {
   if (!game.design.length) { say('Build something first! Drag from a red bolt.'); sfx.no(); return; }
   game.sim = makeSim(L, game.design, { stopMid: game.load }); game.loadSaid = false; game.state = 'test'; game.acc = 0; game.resultT = 0; game.shown = false; game.rec = []; game.evI = 0; clearStubs();
   game.sim.beams.forEach((b, i) => { b.mesh = beamMeshes[i]; });
-  if (L.lane) boatG.userData.z = -30;                       // the boat sails under while the vehicle crosses
+  if (L.lane) boatG.userData.z = -30;
+  game.phase = 0;                       // the boat sails under while the vehicle crosses
   boltMeshes.forEach(bm => { const [x, y] = bm.userData.xy, nd = game.sim.nodes.find(q => Math.abs(q.x0 - x) < 1e-6 && Math.abs(q.y0 - y) < 1e-6); bm.userData.node = nd ? nd.i : -1; });
   setXray(!!S.xray);
-  $('legend').classList.remove('hide'); drawTools(); say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true); if (L.train) sfx.horn();
+  $('legend').classList.remove('hide'); drawTools(); if (L.draw) say('The car waits at the red light. Watch the bridge!', 2600); else { say('Here comes the ' + VEHICLES[L.vehicle].name.toLowerCase() + '!', 2000); sfx.engine(true); } if (L.train) sfx.horn();
 }
 function stopTest() { lightsFor(false); game.state = 'build'; game.sim = null; game.rec = []; sfx.engine(false); clearStubs(); drawDesign(game.design); resetVehicle(); $('legend').classList.add('hide'); $('result').classList.add('hide'); $('slowmo').classList.add('hide'); drawTools(); snapCamera(); }
 /* ----------------------------- Rivet the beaver and the engineer's report -----------------------------
@@ -546,7 +558,8 @@ function reportHTML(sim, state) {
   rows.push(['⚖️', 'Bridge weight: ' + (w < 0.95 ? 'less than one ' + vn : n === 1 ? 'about one ' + vn : 'about ' + n + ' ' + many), 'Every beam has to hold up its own weight too.']);
   rows.push(['🪙', 'Cost: ' + cost(game.design).toLocaleString() + ' coins', game.design.length + (game.design.length === 1 ? ' beam' : ' beams')]);
   const sf = h.sf;
-  if (state === 'bent' && !h.first) rows.push(['🛡️', 'Strong enough, but too bendy', 'A bridge must be strong AND stiff.']);
+  if (state === 'blocked' && !h.first) rows.push(['⛵', 'The boat could not pass', 'A drawbridge has to lift all the way out of the boat lane.']);
+  else if (state === 'bent' && !h.first) rows.push(['🛡️', 'Strong enough, but too bendy', 'A bridge must be strong AND stiff.']);
   else if (h.first || state === 'fell') rows.push(['🛡️', 'Safety factor: less than 1', h.first ? 'A beam snapped, so the load was more than it could hold.' : 'The bridge did not hold the road up.']);
   else if (!h.pull && !h.push) rows.push(['🛡️', 'Safety factor: very high', 'The bolts in the rock did all the work.']);
   else rows.push(['🛡️', 'Safety factor: ' + (sf >= 9 ? 'more than 9' : sf.toFixed(1)), 'It could hold about ' + (sf >= 9 ? '9' : sf.toFixed(1)) + ' times this much before a beam snaps. ' + (sf < 1.5 ? 'Just barely! Real engineers add extra strength, just in case.' : sf > 4 ? 'Very safe! Maybe it could use fewer beams.' : 'Strong and safe!')]);
@@ -566,6 +579,7 @@ function hint() {
   const r = runTest(L, game.design), h = hardest(r.sim);
   if (h.first) { game.hl = { i: h.first.i, pull: h.first.force >= 0 }; drawDesign(game.design); say(advice(game.hl.pull, h.first.m), 7000); }
   else if (r.state === 'won') { const b = h.pull && (!h.push || h.pull.pullMax >= h.push.pushMax) ? h.pull : h.push; if (b) { game.hl = { i: b.i, pull: b === h.pull }; drawDesign(game.design); } say(L.budget && cost(game.design) > L.budget * 0.8 ? 'It will make it! This beam works the hardest. To save coins, take away beams that only glow green.' : 'It will make it! Tap Test and watch.', 7000); }
+  else if (r.state === 'blocked') say('The bridge will not lift out of the boat lane. Leave a gap at the far side, and add a piston from the low bolt.', 7000);
   else if (r.state === 'bent') say('Strong, but too bendy for a train. Make it stiffer: taller triangles, or steel.', 7000);
   else if (r.state === 'fell') say('The road has a gap or it droops down. Make the road go all the way across, and hold it up.', 7000);
   else say('The road is too bumpy or too steep. Make it smooth and flat from side to side.', 7000);
@@ -577,10 +591,13 @@ function finish(state) {
   const c = cost(game.design), won = state === 'won';
   const stars = won && !L.sandbox ? starsFor(c) : 0;
   if (won) { sfx.win(); confetti(); }
-  $('resT').textContent = won ? (LI === LEVELS.length - 1 ? 'You are a real engineer!' : 'It made it across!') : state === 'fell' ? 'Splash! The bridge broke.' : state === 'bent' ? 'The track bent too much!' : 'The ' + VEHICLES[L.vehicle].name.toLowerCase() + ' got stuck.';
+  const finale = won && LI === LEVELS.length - 1;
+  if (finale) { [0, 500, 1000, 1500].forEach(d => setTimeout(confetti, d)); [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, k) => tone(f, 0.35, 0.1, 'triangle', 0.6 + k * 0.16)); }
+  $('resT').textContent = won ? (LI === LEVELS.length - 1 ? 'You are a real engineer!' : 'It made it across!') : state === 'fell' ? 'Splash! The bridge broke.' : state === 'bent' ? 'The track bent too much!' : state === 'blocked' ? 'The boat could not get through!' : 'The ' + VEHICLES[L.vehicle].name.toLowerCase() + ' got stuck.';
   $('resS').textContent = won ? (L.sandbox ? '🏆' : '⭐'.repeat(stars) + '☆'.repeat(3 - stars)) : '🔧';
-  $('resF').innerHTML = won ? '💡 ' + L.fact + (!L.sandbox && stars < 3 ? '<br><br>🪙 ' + (stars < 2 ? 'It cost ' + c.toLocaleString() + ' coins. Under ' + L.budget.toLocaleString() + ' gets 2 stars.' : 'Make it cost ' + Math.floor(L.budget * 0.8).toLocaleString() + ' coins or less for 3 stars!') : '') :
+  $('resF').innerHTML = finale ? certificate() + '💡 ' + L.fact : won ? '💡 ' + L.fact + (!L.sandbox && stars < 3 ? '<br><br>🪙 ' + (stars < 2 ? 'It cost ' + c.toLocaleString() + ' coins. Under ' + L.budget.toLocaleString() + ' gets 2 stars.' : 'Make it cost ' + Math.floor(L.budget * 0.8).toLocaleString() + ' coins or less for 3 stars!') : '') :
     state === 'fell' ? 'Look at the beams that turned red and snapped. Add triangles there, or use a stronger material.' :
+    state === 'blocked' ? 'The bridge did not lift out of the blue boat lane, so the boat waited. Leave a gap at the far side so it can lift, and push it up with a piston from the low bolt.' :
     state === 'bent' ? 'The train stopped to stay safe. Make the bridge stiffer: taller triangles, or steel instead of wood. Steel bends much less than wood.' : 'Make the road smooth from one side to the other, with no big bumps or gaps.';
   $('report').innerHTML = (game.sim ? reportHTML(game.sim, state) : '') + (LI >= 0 ? challengesHTML(won) : '');
   const B = $('resB'); B.innerHTML = '';
@@ -604,6 +621,11 @@ function challengesHTML(won) {
     row(B.beams < idea, '🔢', 'Use fewer beams than the 💡 idea (' + idea + ')' + (won ? '. This one has ' + n + '.' : '')) +
     row(!!B.load, '🛑', 'Pass a load test (turn on 🛑 before you test)');
 }
+// the grand finale: a certificate for finishing the last level
+function certificate() {
+  const n = Object.keys(S.stars).filter(k => S.stars[k] > 0).length, b = Object.keys(S.badges).filter(k => BADGES.some(x => x[0] === k)).length;
+  return '<div class="cert"><b>🎓 Little Engineer Certificate</b>You built bridges over rivers, valleys and harbors: trusses, arches, cables, train bridges, concrete and drawbridges.<br><span>' + n + ' of ' + LEVELS.length + ' levels with stars · ' + b + ' badges</span></div>';
+}
 function starsFor(c) { return c <= L.budget * 0.8 ? 3 : c <= L.budget ? 2 : 1; }
 // the stars are saved the moment the vehicle crosses, even if the player leaves before the card shows
 function recordWin() {
@@ -617,6 +639,8 @@ function recordWin() {
   if (st === 3) award('coins');
   const B = S.best[LI] || {}; B.beams = Math.min(B.beams || 9999, game.design.length); if (game.load) B.load = true; S.best[LI] = B; save();
   if (B.beams < L.idea.length) award('fewer');
+  if (L.draw) award('draw');
+  if (LEVELS.every((lv, i) => S.stars[i])) award('grand');
   Object.keys(WORLDS).forEach(w => { if (LEVELS.every((lv, i) => (lv.world || 'river') !== w || S.stars[i])) award('world-' + w); });
 }
 // how many triangles are in a bridge: three joints that are all joined to each other
@@ -644,12 +668,15 @@ const BADGES = [
   ['train', '🚂', 'All Aboard', 'Get a train across.'],
   ['concrete', '🔗', 'Steel Inside', 'Cross on a bridge with reinforced concrete.'],
   ['boat', '⛵', 'Clearance', 'Cross while a boat sails under.'],
+  ['draw', '🏰', 'Up and Down', 'Get across a drawbridge after the boat.'],
   ['canyon', '🏜️', 'My Own Canyon', 'Cross a canyon you made.'],
   ['album', '📸', 'Collector', 'Keep 3 bridges in My Bridges.'],
   ['world-river', '🌊', 'River Master', 'Earn stars on every River Canyon level.'],
   ['world-rail', '🚃', 'Rail Master', 'Earn stars on every Rail Valley level.'],
   ['world-stone', '🏛️', 'Concrete Master', 'Earn stars on every Concrete Hills level.'],
-  ['world-harbor', '🌉', 'Harbor Master', 'Earn stars on every Boat Harbor level.']
+  ['world-harbor', '🌉', 'Harbor Master', 'Earn stars on every Boat Harbor level.'],
+  ['world-moving', '🔧', 'Moving Master', 'Earn stars on every Moving Bridges level.'],
+  ['grand', '🎓', 'Real Engineer', 'Earn stars on every level.']
 ];
 const badgeQ = [];
 function award(id) {
@@ -839,7 +866,7 @@ function fitCamera() {
   if (!L) { camera.updateProjectionMatrix(); snapCamera(); return; }
   // frame the gap(s), the towers and a little land on each side
   const x0 = L.ground[0][1] - 4, x1 = L.ground[L.ground.length - 1][0] + 4;
-  const ys = anchorList(L).map(a => a[1]).concat([0, -3.6], L.lane ? [L.lane[2] + 2] : []), y0 = Math.min(...ys) - 1, y1 = Math.max(...ys, 2) + 2.2;
+  const ys = anchorList(L).map(a => a[1]).concat([0, -3.6], L.lane ? [L.lane[2] + 2] : [], L.draw ? [5] : []), y0 = Math.min(...ys) - 1, y1 = Math.max(...ys, 2) + 2.2;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, halfW = (x1 - x0) / 2, halfH = (y1 - y0) / 2, fov = camera.fov * Math.PI / 180;
   const extra = w < h ? 1.1 : 1.0;
   const dist = Math.max(halfH * 1.35, halfW / camera.aspect * 1.08) / Math.tan(fov / 2) * extra;
@@ -879,6 +906,8 @@ function frame(now) {
     const snap = snapshot(s); if (game.rec.length < 4000) game.rec.push(snap);
     drawSnap(s, snap, now);
     while (game.evI < s.events.length) playEvent(s, s.events[game.evI++]);
+    if (L.draw) { const D = L.draw, ph = s.t >= D.go ? 4 : s.t >= D.down[0] ? 3 : s.t >= D.boat - 1.5 ? 2 : s.t >= D.up[0] ? 1 : 0;
+      if (ph > game.phase && s.state === 'running') { game.phase = ph; say(['', '⬆️ Up it goes! The piston pushes the bridge up.', '⛵ Here comes the tall boat!', '⬇️ Now the bridge comes back down.', '🚦 Green light. Go!'][ph], 2600); if (ph === 2) { tone(196, 0.6, 0.1, 'sawtooth'); tone(247, 0.6, 0.08, 'sawtooth'); } if (ph === 4) sfx.engine(true); } }
     if (s.hold > 0 && !game.loadSaid) { game.loadSaid = true; say('🛑 Load test: waiting in the middle for ' + LOAD_WAIT + ' seconds...', LOAD_WAIT * 1000); }
     creakT -= dt; if (s.state === 'running' && s.maxStress > 0.7 && creakT <= 0) { sfx.creak(); creakT = 0.6; }
     if (s.state !== 'running') {
@@ -905,7 +934,7 @@ function frame(now) {
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 L = LEVELS[Math.min(S.last || 0, LEVELS.length - 1)]; LI = S.last || 0;
 buildLand(); buildVehicle(); drawDesign(S.designs[LI] || L.idea); resetVehicle(); fitCamera(); drawLevels();
-window.BRIDGE = { ok: true, BUILD, BADGES, game, S, VIEW, showAlbum, keepIt, get boat() { return { on: boatG.visible, z: boatG.userData.z, top: boatG.visible ? new THREE.Box3().setFromObject(boatG).max.y : 0 }; }, get weather() { return { rain: rain.visible, lamps: lamps.filter(l => l.visible).length, sky: SKY === SKY_PRESETS.day ? 'day' : Object.keys(SKY_PRESETS).find(k => SKY_PRESETS[k] === SKY) }; }, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
+window.BRIDGE = { ok: true, BUILD, BADGES, game, S, VIEW, finish, showAlbum, keepIt, get boat() { return { on: boatG.visible, z: boatG.userData.z, top: boatG.visible ? new THREE.Box3().setFromObject(boatG).max.y : 0 }; }, get weather() { return { rain: rain.visible, lamps: lamps.filter(l => l.visible).length, sky: SKY === SKY_PRESETS.day ? 'day' : Object.keys(SKY_PRESETS).find(k => SKY_PRESETS[k] === SKY) }; }, LEVELS, startLevel, test, stopTest, addBeam, setDesign, home, get level() { return L; },
   _cam() { return { x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2) }; },
   _project(x, y) { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };
 requestAnimationFrame((t) => { last = t; frame(t); });

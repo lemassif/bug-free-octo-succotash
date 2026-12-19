@@ -74,7 +74,15 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
     }
     if (i === 7) { ok(await page.evaluate(() => window.BRIDGE.game.xray && window.BRIDGE.S.xray), 'X-ray choice is remembered for the next test'); await page.click('#bXray'); ok(await page.evaluate(() => !window.BRIDGE.game.xray), 'X-ray turns off'); }
     if (i === 12) { await page.waitForTimeout(3000); await page.screenshot({ path: path.join(OUT, '05c-freight-train.png') }); }
-    const s = await waitState(page, ['won', 'fell', 'stuck', 'bent'], 60000);
+    if (i === 19) { await page.waitForFunction(() => window.BRIDGE.game.sim && window.BRIDGE.game.sim.t > 4.8, null, { timeout: 40000 }); await page.screenshot({ path: path.join(OUT, '05d-drawbridge-up.png') });
+      ok(await page.evaluate(() => window.BRIDGE.game.sim.open > 0.9 && window.BRIDGE.boat.on), 'the drawbridge is up and the boat is coming'); }
+    if (i === 20) {
+      const s20 = await waitState(page, ['won', 'fell', 'stuck', 'bent', 'blocked'], 60000);
+      await page.waitForSelector('#result:not(.hide)', { timeout: 6000 }); await page.waitForTimeout(600);
+      ok(/real engineer/.test(await page.textContent('#resT')) && /Certificate/.test(await page.textContent('#resF')) && s20 === 'won', 'the last level ends with the grand finale certificate');
+      await page.screenshot({ path: path.join(OUT, '05e-finale.png') });
+    }
+    const s = await waitState(page, ['won', 'fell', 'stuck', 'bent', 'blocked'], 60000);
     ok(s === 'won', `level ${i + 1} idea bridge wins in the game (${s})`);
   }
   // a weak bridge on level 2 (just road) breaks and falls
@@ -181,6 +189,16 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   await page.evaluate(() => window.BRIDGE.startLevel(0));
   ok(await page.evaluate(() => window.BRIDGE.weather.sky === 'day' && !window.BRIDGE.weather.rain && !window.BRIDGE.boat.on), 'back to a sunny day with no boat on level 1');
 
+  // Moving Bridges: if the lifting part is bolted to the far side, the drawbridge can't open and the boat waits
+  await page.evaluate(() => { const B = window.BRIDGE; B.startLevel(19); B.setDesign(B.LEVELS[19].idea.map(b => b.slice()).concat([[7, 0, 7.5, 0, 'road']])); });
+  ok(!!(await page.$('#m-piston')), 'the piston is in the tool bar');
+  await page.click('#bTest');
+  const sbk = await waitState(page, ['won', 'fell', 'stuck', 'bent', 'blocked'], 40000);
+  ok(sbk === 'blocked', 'a drawbridge bolted shut blocks the boat (' + sbk + ')');
+  await page.waitForSelector('#result:not(.hide)', { timeout: 6000 });
+  ok(/boat could not get through/.test(await page.textContent('#resT')), 'the card says the boat could not get through');
+  await page.click('#resB .btn.go');
+
   // saves survive a reload
   await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);
   const saved = await page.evaluate(() => ({ stars: window.BRIDGE.S.stars, d1: (window.BRIDGE.S.designs[1] || []).length }));
@@ -246,7 +264,7 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   ok(/Badges \(\d+\/\d+\)/.test(await page.textContent('#bBadges')), 'the title shows the badge count');
   await page.click('#bBadges'); await page.waitForTimeout(200);
   const bg = await page.evaluate(() => ({ got: document.querySelectorAll('#badgeList .bg.got').length, all: document.querySelectorAll('#badgeList .bg').length, ids: Object.keys(window.BRIDGE.S.badges) }));
-  ok(bg.all === bg.got + (bg.all - bg.got) && ['cross', 'snap', 'xray', 'replay', 'hint', 'load', 'train', 'boat', 'canyon', 'world-river'].every(k => bg.ids.includes(k)), 'badges were won along the way ' + JSON.stringify(bg));
+  ok(bg.all === bg.got + (bg.all - bg.got) && ['cross', 'snap', 'xray', 'replay', 'hint', 'load', 'train', 'boat', 'draw', 'canyon', 'world-river', 'world-moving', 'grand'].every(k => bg.ids.includes(k)), 'badges were won along the way ' + JSON.stringify(bg));
   await page.screenshot({ path: path.join(OUT, '15-badges.png') });
   await page.click('#badgesBack');
 
