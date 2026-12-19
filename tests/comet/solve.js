@@ -10,6 +10,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_mod
   await page.waitForFunction(() => window.COMET && COMET.ok);
   const res = await page.evaluate(() => {
     const out = [];
+    COMET.S.helper = false;      // prove it with the normal (smaller) wake-up rings
     COMET.LEVELS.forEach((lv, i) => {
       COMET.startLevel(i); COMET.home();
       const bodies = COMET.bodies, need = bodies.filter(b => !b.star && !b.hole);

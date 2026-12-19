@@ -27,7 +27,7 @@ renderer.toneMappingExposure = 1.1;
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.comet.v1';
-const S = Object.assign({ stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'] },(() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -88,6 +88,23 @@ const LEVELS = [
     bodies: [{ name: 'Black Hole', x: 1, z: -1, r: 0.9, mu: 380, look: 'hole', color: 0x000000, hole: true }, { name: 'Ember', r: 0.6, mu: 8, look: 'mars', color: 0xe07a4a, orbit: { around: 0, R: 6, T: 9, phase: 0 } }, { name: 'Frost', r: 0.6, mu: 8, look: 'ice', color: 0xbfe8ff, orbit: { around: 0, R: 9, T: 15, phase: 2.2 } }, { name: 'Moss', r: 0.7, mu: 10, look: 'earth', color: 0x6ad070, orbit: { around: 0, R: 12.5, T: 24, phase: 4.4 } }],
     dust: [[-9, 6], [-4, -9], [9, -8], [12, 4], [3, 10]] }
 ];
+
+// what Pip (a pretend star friend) says at the start of each level
+const PIP_LINES = [
+  'Pull back on the comet, then let go! Fly near Mercury to wake it up.',
+  'Two sleepy planets! Wake one, then the other. Or both at once!',
+  'The Moon goes around Earth. Can you wake them both in one flight?',
+  'Mars has two tiny moons. Wake all three!',
+  'Watch out for the rocks! Fly through the gaps.',
+  'Jupiter is so big that it pulls really hard. Let it swing you around!',
+  'Saturn has lots of moons. Wake Enceladus and Titan too!',
+  'Uranus is tipped on its side. Wake it and its moons!',
+  'Triton goes around Neptune backward. Catch them both!',
+  'Pluto and Charon dance around each other. Fly close to them!',
+  'Two stars! Their gravity can fling you far. Wake the two little worlds.',
+  'Do not fall into the black hole! Fly around it to wake the worlds.'
+];
+LEVELS.forEach((lv, i) => { lv.pip = PIP_LINES[i]; });
 
 /* ----------------------------- scene ----------------------------- */
 const scene = new THREE.Scene();
@@ -216,7 +233,7 @@ function buildLevel(i) {
   fitCamera();
 }
 const zTex = canvasTex(64, 64, (g) => { g.font = '900 52px -apple-system, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d8e8ff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.fillText('z', 32, 34); });
-const wakeR = (b) => b.r + Math.max(1.3, b.r * 0.7);
+const wakeR = (b) => (b.r + Math.max(1.3, b.r * 0.7)) * (S.helper ? 1.3 : 1);      // Pip's helper mode makes the wake-up rings bigger
 function nameSprite(text) {
   const t = canvasTex(256, 64, (g, w, h) => { g.font = '800 34px -apple-system, "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 6; g.fillText(text, w / 2, h / 2); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0.45, depthWrite: false })); s.scale.set(5.2, 1.3, 1); return s;
@@ -317,12 +334,21 @@ function emitTail(p, v, n, spread, life, col) {
   }
 }
 // the aiming line (dots) and the pull band
-const NAIM = 70, aimPos = new Float32Array(NAIM * 3);
+const NAIM = 96, aimPos = new Float32Array(NAIM * 3);
 const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.BufferAttribute(aimPos, 3));
 const aimDots = new THREE.Points(aimGeo, new THREE.PointsMaterial({ size: 1.0, map: glowTex, color: 0xbff8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 aimDots.frustumCulled = false; scene.add(aimDots);
 const band = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x8ff0ff, transparent: true, opacity: 0.8 }));
 scene.add(band);
+// Pip's help: a gold path and a gold ring that shows where to pull back to
+const NGHOST = 160, ghostPos = new Float32Array(NGHOST * 3);
+const ghostGeo = new THREE.BufferGeometry(); ghostGeo.setAttribute('position', new THREE.BufferAttribute(ghostPos, 3));
+const ghostDots = new THREE.Points(ghostGeo, new THREE.PointsMaterial({ size: 0.8, map: glowTex, color: 0xffc830, transparent: true, opacity: 0.95, depthWrite: false }));
+ghostDots.frustumCulled = false; ghostDots.visible = false; scene.add(ghostDots);
+const pullRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.1, 10, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9 }));
+pullRing.rotation.x = Math.PI / 2; pullRing.visible = false; scene.add(pullRing);
+const ghostBand = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: 0xffd24a, dashSize: 0.4, gapSize: 0.3, transparent: true, opacity: 0.8 }));
+ghostBand.visible = false; scene.add(ghostBand);
 
 /* ----------------------------- physics -----------------------------
    Real gravity: each world pulls the comet toward it, more strongly the
@@ -406,8 +432,10 @@ function startLevel(i) {
   game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
   $('title').classList.add('hide'); $('win').classList.add('hide'); $('hud').classList.remove('hide');
   $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>Level ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
-  $('hint').textContent = i === 0 ? 'Pull back on the comet and let go!' : 'Fly close to every world to wake it up!';
-  $('hint').classList.remove('hide'); $('hint').style.opacity = 1;
+  PIP.misses = 0; clearHelp();
+  $('pip').classList.remove('hide'); placePip();
+  pipSay(!S.metPip ? 'Hi! I am Pip, a pretend star. ' + L.pip + '<small>Tap me any time and I will show you a way.</small>' : L.pip, 7000);
+  if (!S.metPip) { S.metPip = true; save(); }
   hud();
 }
 function hud() {
@@ -416,20 +444,24 @@ function hud() {
 }
 function launch(vx, vz) {
   if (game.state !== 'aim') return false;
-  game.v.set(vx, 0, vz); game.state = 'fly'; game.flyT = 0; game.acc = 0; game.shots++;
+  game.v.set(vx, 0, vz); game.state = 'fly'; game.flyT = 0; game.acc = 0; game.shots++; game.shotWoke = 0;
   sfx.launch(Math.min(8, Math.hypot(vx, vz) / 3)); hud();
-  $('hint').style.opacity = 0;
+  clearHelp(); pipQuiet();
   return true;
 }
 function wakeUp(b) {
   if (b.awake || b.star || b.hole) return;
-  b.awake = true; sfx.wake(b); toast((b.name) + ' is awake!'); happyT = 1.6;
+  b.awake = true; game.shotWoke = (game.shotWoke || 0) + 1; sfx.wake(b); toast((b.name) + ' is awake!'); happyT = 1.6;
   for (let k = 0; k < 40; k++) { bodyPos(b, game.t, _bp); emitTail(_bp, new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 6)), 1, 0.4, 1.2, new THREE.Color(b.color).toArray()); }
   hud();
   if (bodies.every(x => x.awake || x.star || x.hole)) { clearTimeout(winT); const li = game.li; winT = setTimeout(() => { if (game.li === li && game.state !== 'title') win(); }, 900); }
 }
 function backToNest(crashed) {
   game.state = 'reset'; game.resetT = crashed ? 0.9 : 0.4;
+  if (game.shotWoke) { PIP.misses = 0; if (Math.random() < 0.5) pipSay(['Great flying!', 'Wow, look at it glow!', 'You did it! Keep going!', 'Yay! Listen to its note!'][Math.floor(Math.random() * 4)], 2500); return; }
+  PIP.misses++;
+  if (PIP.misses >= (S.helper ? 1 : 2)) { pipSay('Tap me and I will show you a way! ⭐', 9000); $('pipB').classList.add('wiggle'); }
+  else pipSay(crashed ? 'Bonk! That is okay. Try a different pull.' : 'So close! Try again.', 3500);
 }
 function win() {
   if (game.state === 'won' || !bodies.every(x => x.awake || x.star || x.hole)) return;
@@ -445,7 +477,7 @@ function win() {
 }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
-function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('hint').classList.add('hide'); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = true; if (L) sunGroup.visible = !L.noSun; $('title').classList.remove('hide'); drawLevels(); }
+function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = true; if (L) sunGroup.visible = !L.noSun; $('title').classList.remove('hide'); drawLevels(); }
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   $('dustAll').textContent = S.dust;
@@ -461,6 +493,58 @@ function drawLevels() {
   $('bPlay').textContent = S.stars[0] ? '☄️ PLAY Level ' + (next + 1) : '☄️ PLAY';
   $('bPlay').onclick = () => startLevel(next);
 }
+/* ----------------------------- Pip, a pretend star friend who helps -----------------------------
+   Pip talks in a bubble at the bottom of the screen. Tap Pip and it looks for a good launch (with the
+   game's own gravity), holds the worlds still, and shows it: a gold path and a gold ring to pull back to. */
+const PIP = { misses: 0, help: null, searching: false };
+let pipT = null;
+function pipSay(html, ms) {
+  const el = $('pipSay'); el.innerHTML = html; el.classList.remove('off');
+  clearTimeout(pipT); pipT = setTimeout(() => el.classList.add('off'), ms || 5000);
+}
+function pipQuiet() { clearTimeout(pipT); $('pipSay').classList.add('off'); }
+function placePip() { const tall = innerWidth < innerHeight; $('pip').classList.toggle('left', tall); $('pip').classList.toggle('right', !tall); }
+addEventListener('resize', placePip);
+function clearHelp() { PIP.help = null; game.hold = false; ghostDots.visible = pullRing.visible = ghostBand.visible = false; $('pipB').classList.remove('wiggle'); }
+function pipHelp() {
+  audio();
+  if (game.state !== 'aim' || PIP.searching) return false;
+  if (PIP.help) { pipSay('Pull the comet back to the gold ring, then let go!', 6000); return true; }
+  PIP.searching = true; game.hold = true; $('pipB').classList.remove('wiggle');
+  pipSay('Let me look for a way... 🔭', 4000);
+  const t0 = game.t, sx = L.start[0], sz = L.start[1], li = game.li; let a = 0, best = null;
+  const step = () => {
+    if (game.state !== 'aim' || game.li !== li) { PIP.searching = false; return; }
+    for (let k = 0; k < 10 && a < 360; k++, a += 4) for (let sp = 5; sp <= 21; sp += 1.5) {
+      const vx = Math.cos(a * Math.PI / 180) * sp, vz = Math.sin(a * Math.PI / 180) * sp, got = new Set();
+      const pts = simulate(sx, sz, vx, vz, t0, 9, (b) => { if (!b.awake) got.add(b); });
+      const score = got.size * 10 - (pts.hit && pts.hit.crash ? 3 : 0) - sp * 0.05;
+      if (got.size && (!best || score > best.score)) best = { score, vx, vz, pts, n: got.size };
+    }
+    if (a < 360) { requestAnimationFrame(step); return; }
+    PIP.searching = false;
+    if (!best) { game.hold = false; pipSay('Hmm, that is a tricky one. Try a gentle pull!', 5000); return; }
+    PIP.help = best; showHelp(best);
+    pipSay('Pull the comet back to the gold ring, then let go! I will hold the worlds still.', 8000);
+    [4, 5, 7].forEach((k, i) => tone(SCALE[k], 0.4, 0.06, 'triangle', i * 0.09));
+  };
+  requestAnimationFrame(step);
+  return true;
+}
+function showHelp(h) {
+  const n = Math.min(h.pts.length, NGHOST);
+  for (let i = 0; i < NGHOST; i++) { const q = h.pts[Math.min(i, h.pts.length - 1)]; ghostPos[i * 3] = q[0]; ghostPos[i * 3 + 1] = i < n ? 0.04 : -999; ghostPos[i * 3 + 2] = q[1]; }
+  ghostGeo.attributes.position.needsUpdate = true;
+  pullRing.position.set(L.start[0] - h.vx / PULL, 0.05, L.start[1] - h.vz / PULL);
+  const bp = ghostBand.geometry.attributes.position; bp.setXYZ(0, L.start[0], 0.05, L.start[1]); bp.setXYZ(1, pullRing.position.x, 0.05, pullRing.position.z); bp.needsUpdate = true;
+  ghostBand.computeLineDistances();
+  ghostDots.visible = pullRing.visible = ghostBand.visible = true;
+}
+$('pipB').addEventListener('click', (e) => { e.stopPropagation(); if (!pipHelp()) pipSay(game.state === 'fly' ? 'Wheee! Watch it fly!' : 'Hi! I am Pip, a pretend star.', 2500); });
+$('bHelp').addEventListener('click', () => { S.helper = !S.helper; save(); drawHelper(); audio(); tone(SCALE[S.helper ? 5 : 2], 0.3, 0.08, 'sine'); });
+function drawHelper() { $('bHelp').textContent = S.helper ? '⭐ Pip helps: ON' : '⭐ Pip helps: OFF'; }
+drawHelper();
+
 /* ----------------------------- the comet shop screen ----------------------------- */
 let shopTab = 'tails';
 function openShop() {
@@ -574,7 +658,7 @@ function frame(now) {
       game.t += dt; game.resetT -= dt;
       if (game.resetT <= 0) { game.state = 'aim'; game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0); }
     } else if (game.state === 'aim') {
-      if (!game.aim) game.t += dt;      // the worlds hold still while you aim, so the dotted path is exact
+      if (!game.aim && !game.hold) game.t += dt;      // the worlds hold still while you aim (and while Pip shows a way), so the dotted path is exact
       game.p.set(L.start[0], 0, L.start[1]);
     }
     // the worlds move along their orbits and wake up slowly
@@ -636,19 +720,23 @@ function frame(now) {
   aimDots.visible = band.visible = !!aiming;
   if (aiming) {
     const [vx, vz] = aimVel(game.aim.from, game.aim.to);
-    const pts = simulate(game.p.x, game.p.z, vx, vz, game.t, 2.6);
+    const pts = simulate(game.p.x, game.p.z, vx, vz, game.t, S.helper ? 3.6 : 2.6);
+    const onIt = PIP.help && Math.hypot(vx - PIP.help.vx, vz - PIP.help.vz) < 1.3;
+    aimDots.material.color.set(onIt ? 0xffd24a : 0xbff8ff);
+    if (onIt && !game.aim.cheered) { game.aim.cheered = true; pipSay('Yes! That is it! Let go!', 2500); tone(SCALE[7], 0.25, 0.06, 'sine'); }
     for (let i = 0; i < NAIM; i++) { const q = pts[Math.min(i, pts.length - 1)] || [game.p.x, game.p.z]; aimPos[i * 3] = q[0]; aimPos[i * 3 + 1] = i < pts.length ? 0.05 : -999; aimPos[i * 3 + 2] = q[1]; }
     aimGeo.attributes.position.needsUpdate = true;
     const bp = band.geometry.attributes.position; bp.setXYZ(0, game.p.x, 0.05, game.p.z); bp.setXYZ(1, game.p.x - vx / PULL, 0.05, game.p.z - vz / PULL); bp.needsUpdate = true;
     cometCore.scale.setScalar(1 + Math.hypot(vx, vz) / VMAX * 0.4);
   } else cometCore.scale.setScalar(1);
+  if (pullRing.visible) pullRing.scale.setScalar(1 + 0.15 * Math.sin(now * 0.008));
   renderer.render(scene, camera);
 }
 
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
 drawLevels(); wearLook();
-export const BUILD = { n: 2, date: '2026-12-18', note: 'The Comet Shop: tails and sparkles for stardust, and Little Comet gets a face.' };
+export const BUILD = { n: 3, date: '2026-12-18', note: 'Pip, a pretend star friend who shows you a way, and a helper mode with bigger wake-up rings.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, pipHelp, PIP, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });

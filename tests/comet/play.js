@@ -35,6 +35,17 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bSnd');
     check('🔊 turns the sound off (and it is saved)', await page.evaluate(() => COMET.S.sound === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).sound === false));
     await page.click('#bSnd');
+    // Pip, the pretend star friend
+    await page.evaluate(() => COMET.startLevel(5));
+    check('Pip says hello at the start of a level', await page.evaluate(() => !document.getElementById('pip').classList.contains('hide') && /Jupiter/.test(document.getElementById('pipSay').textContent)));
+    await page.click('#pipB', { force: true });
+    check('tapping Pip finds a way and shows the gold ring', await until(() => !!COMET.PIP.help, 20000));
+    check('...and holds the worlds still', await page.evaluate(async () => { const t = COMET.game.t; await new Promise(r => setTimeout(r, 400)); return COMET.game.t === t; }));
+    await page.evaluate(() => COMET.launch(COMET.PIP.help.vx, COMET.PIP.help.vz));
+    check('flying the way Pip showed wakes a world', await until(() => COMET.bodies.some(x => x.awake), 15000));
+    await page.click('#bHome'); await page.click('#bHelp');
+    check('the helper switch turns off (and is saved)', await page.evaluate(() => COMET.S.helper === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).helper === false));
+    await page.click('#bHelp');
     // the Comet Shop
     await page.evaluate(() => COMET.home()); await page.click('#bShop');
     check('the Comet Shop opens with tails to pick', await page.evaluate(() => COMET.game.state === 'shop' && document.querySelectorAll('#items .item').length === COMET.TAILS.length));

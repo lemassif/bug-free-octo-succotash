@@ -45,8 +45,10 @@ node tests/comet/solve.js            # must say: all levels solvable
 - The comet's tail points away from the Sun, like a real comet's.
 - Each world has a note in a five-note scale; awake worlds play together.
 - Little Comet has a face: it blinks, smiles when a world wakes, and says "oh!" when you pull back hard.
+- Pip, a pretend star friend, talks in a bubble at the bottom (opposite the nest). Tap Pip and it searches launches with the game's own gravity, holds the worlds still, and shows a gold path and a gold ring to pull back to. The dotted line turns gold when your pull matches.
+- Pip helps (title switch, on by default): wake-up rings 30% bigger, a longer dotted path, and Pip offers help after one miss instead of two. `solve.js` proves the levels with helper off.
 - The Comet Shop (title screen) trades stardust for tails (colors) and sparkles (little shapes left behind). Prices are in `TAILS` and `SPARKS` in `comet.js`.
-- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level, the tail and sparkles worn, and what was bought). Never delete or reset it.
+- Saved in `localStorage` key `arcade.comet.v1` (stars, stardust, sound, last level, helper on or off, whether you met Pip, the tail and sparkles worn, and what was bought). Never delete or reset it.
 
 ## Rules for changes
 
@@ -63,3 +65,4 @@ node tests/comet/solve.js            # must say: all levels solvable
 |---|---|---|
 | 1 | 2026-12-18 | The first build: 12 levels (Mercury, Mercury and Venus, Earth and the Moon, Mars, the Asteroid Belt, Jupiter, Saturn, Uranus, Neptune, Pluto and Charon, Dancing Stars, the Black Hole), real gravity, waking worlds, a song per solar system, stardust, stars, true facts, a single-file build. |
 | 2 | 2026-12-18 | The Comet Shop: spend stardust on 7 tail colors (up to Rainbow) and 6 kinds of sparkles (stars, hearts, snowflakes, music notes, bubbles), with Little Comet flying loops to show them off. Little Comet gets a face that blinks, smiles when a world wakes up, and says "oh!" when pulled back hard. Old saves keep working. |
+| 3 | 2026-12-18 | Pip, a pretend star friend, joins the game. Pip says something at the start of each level, cheers when you wake a world, and after a miss offers help: tap Pip and it finds a good launch, holds the worlds still, and shows a gold path and a gold ring to pull back to (your dotted line turns gold when you match it). A "Pip helps" switch (on to start) makes the wake-up rings bigger and the dotted path longer for small hands. |
