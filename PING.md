@@ -38,6 +38,14 @@ and round leafy crowns (soft, a quiet echo). The moths here have ears, the way
 many real moths do: a moth that hears Dot's squeak zips away. Sneak up close
 first, then squeak, or just catch them quietly.
 
+After cave 5, **Under the Sea** opens: 3 levels where you play Nim, a young
+dolphin. The PING button becomes CLICK (dolphins find their way with clicks),
+lost calves whistle instead of eep, fish are the snacks, light shines down
+from above and bubbles rise. Sound moves about 4 times faster in water, so
+the ring of sound is faster and reaches farther. Three sea animals that use
+sound hide asleep in the reefs (Harbor Porpoise, Beluga, Sperm Whale), so
+the album is now the **Echo Album**.
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -113,6 +121,11 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   cells that the ring reaches zips up to 4 cells away from Dot, only to a
   roomy spot she can still reach (`flee()`). `unlockAfter` lets the forest
   open after cave 3.
+- **Under the Sea**: sea levels are carved like caves, with `world: 'sea'`,
+  `speed` (cells per second for the ring, 60 instead of 30) and `range` (34
+  instead of 26); the game reads them into `SPEED` and `RANGE`. `WT` holds the
+  words and icons for each world (pup or calf, moths or fish, PING or CLICK).
+  `critter()` draws Dot, the pups and Mama as bats, or as dolphins in the sea.
 - **Bat friends** (`BATS` in `ping-engine.js`): ten real species with facts
   checked against good sources. Each level names its `friend`; the engine
   puts it in a dead-end pocket away from home and the pups, only where Dot
@@ -140,6 +153,9 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 9 | 🌲 Night Forest | 2 | 10 | moths can hear bats and dodge |
 | 10 | 🌳 Tall Trees | 3 | 12 | many bats sleep in trees |
 | 11 | 🌼 Moth Meadow | 4 | 18 | tiger moths click back |
+| 12 | 🐬 Blue Lagoon | 2 | 8 fish | dolphins see with clicks |
+| 13 | 🌿 Kelp Forest | 3 | 12 fish | each dolphin has its own whistle |
+| 14 | 🐠 Deep Reef | 4 | 16 fish | sound is 4 times faster in water |
 
 ## Rules for changes
 
@@ -157,6 +173,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 7 | 2026-12-19 | Under the Sea: 3 new levels (opens after cave 5) where you play Nim, a young dolphin who CLICKS; calves whistle (each dolphin has its own whistle), fish are snacks, light shafts and bubbles; the sound ring is twice as fast and reaches farther because sound is faster in water; Harbor Porpoise, Beluga and Sperm Whale join the album, now the Echo Album. |
 | 6 | 2026-12-19 | The Night Forest: 3 new levels among the trees (opens after cave 3), with trunks that echo strong and leafy crowns that echo soft; moths that hear Dot's squeak zip away (true: many moths have ears), so you sneak up close; 3 new album bats (Eastern Red, Hoary, Brown Long-eared); the title groups levels by world. |
 | 5 | 2026-12-19 | Song Doors: in caves 4, 7 and 8 a crystal door blocks the way to a pup; it sings a tune and opens when you copy it on four crystal pads (a listening memory game, wrong notes just replay the song); the tests prove each shut door really blocks a pup and its front is reachable; a fix for a rare bump that could push Dot into rock when she sat exactly on a rock's edge. |
 | 4 | 2026-12-19 | The Bat Album: a real bat sleeps hidden in each cave (Little Brown, Egyptian Fruit, Honduran White, Bumblebee, Spotted, Mexican Free-tailed, Fishing and Long-nosed bats); squeak to see it, touch it to keep its card and true fact; Pallid Bat and Flying Fox cards are earned; bats drawn with their own colors, ears, spots and noses. |

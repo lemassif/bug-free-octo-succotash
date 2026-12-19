@@ -36,7 +36,7 @@ const FLY = `(async (tx, ty, ms) => {
   ok(await page.isVisible('#title'), 'title screen shows');
   const NL = await page.evaluate(() => window.PING.LEVELS.length);
   ok((await page.$$('#levels .lv')).length === NL, NL + ' levels on the title');
-  ok((await page.$$('#levels .whead')).length === 2, 'the title shows the Caves and the Night Forest');
+  ok((await page.$$('#levels .whead')).length === 3, 'the title shows the Caves, the Night Forest and Under the Sea');
   ok((await page.$$('#levels .lv.locked')).length === NL - 1, 'only cave 1 is open at the start');
   const bn = await page.evaluate(() => window.PING.BUILD.n);
   ok(new RegExp('Build ' + bn + ' ').test(await page.textContent('#build')), 'build stamp shows build ' + bn);
@@ -165,6 +165,19 @@ const FLY = `(async (tx, ty, ms) => {
     ok(M.reach, 'the moth zips to a spot Dot can still reach');
     const q = await page.evaluate(async () => { const P = window.PING, g = P.game, m = g.moths.find(k => !k.got); P.teleport(m.hx - 0.3, m.hy); await new Promise(r => setTimeout(r, 300)); return g.got; });
     ok(q >= 1, 'sneaking up quietly catches a forest moth');
+  }
+  // build 7: Under the Sea: Nim the dolphin clicks; sound is faster, calves whistle and follow
+  {
+    const N = await page.evaluate(async () => {
+      const P = window.PING, g = P.game, i = P.LEVELS.findIndex(l => l.world === 'sea'); P.startLevel(i); await new Promise(r => setTimeout(r, 300));
+      P.ping(); await new Promise(r => setTimeout(r, 400));
+      const lit = g.reveal.filter(v => v > g.t - 1).length, fastest = g.echoes.length ? Math.min(...g.echoes.map(e => (e.t - g.echoT0) / (2 * e.d))) : 0;
+      return { lit, perCell: fastest, btn: document.getElementById('pingBtn').textContent, chip: document.getElementById('pups').textContent, bubbles: g.bubbles.length };
+    });
+    await page.screenshot({ path: path.join(OUT, '07j-sea.png') });
+    ok(N.btn.includes('CLICK') && N.chip.includes('🐬'), 'under the sea, Nim the dolphin CLICKS and finds calves (' + N.btn + ', ' + N.chip + ')');
+    ok(N.lit > 30 && Math.abs(N.perCell - 1 / 60) < 1e-6, 'a click lights the reef, and sound goes twice as fast as the cave ring (' + N.lit + ' cells)');
+    ok(N.bubbles > 0, 'bubbles rise');
   }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });

@@ -25,6 +25,7 @@ export const THEMES = {
   green:  { name: 'Mossy Cave',   wall: [120, 255, 160], bg0: '#04100a', bg1: '#0a2016' },
   amber:  { name: 'Warm Cave',    wall: [255, 190, 90],  bg0: '#140a04', bg1: '#24140a' },
   pink:   { name: 'Rose Cave',    wall: [255, 140, 200], bg0: '#14050e', bg1: '#260c1c' },
+  sea:    { name: 'Blue Sea',     wall: [120, 230, 220], bg0: '#021422', bg1: '#06304a' },
   forest: { name: 'Night Forest', wall: [230, 190, 140], bg0: '#03070e', bg1: '#0a1830' }
 };
 
@@ -64,7 +65,21 @@ export const LEVELS = [
     teach: 'So many moths! Fly close and quiet. If they hear you, they zip away.',
     fact: 'Some tiger moths make clicks of their own. The clicks tell a bat: I taste bad!' }
 ];
-export const WORLDS = { cave: { name: 'Caves', icon: '🦇' }, forest: { name: 'Night Forest', icon: '🌲' } };
+// Under the Sea: Nim, a young dolphin, finds lost calves by clicking. Sound goes
+// about 4 times faster in water than in air, so the ring of sound is faster here
+// (still slowed way down so you can watch it), and clicks reach farther.
+LEVELS.push(
+  { world: 'sea', name: 'Blue Lagoon', icon: '🐬', theme: 'sea', seed: 401, friend: 'porpoise', unlockAfter: 4, speed: 60, range: 34, moss: 2, crystals: 0, pools: 0, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 8, rad: [2.6, 3.4], twist: 0.6,
+    teach: 'Now you are Nim, a young dolphin! Tap CLICK. Dolphins see with sound, too.',
+    fact: 'Dolphins find fish by making clicks and listening for the echoes, just like bats do with squeaks.' },
+  { world: 'sea', name: 'Kelp Forest', icon: '🌿', theme: 'sea', seed: 402, friend: 'beluga', speed: 60, range: 34, moss: 14, crystals: 0, pools: 0, W: 80, H: 50, len: 58, branches: 2, pups: 3, moths: 12, rad: [2.4, 3.3], twist: 0.9,
+    teach: 'Soft kelp sends back a quiet echo. Listen for the calves whistling.',
+    fact: 'Each bottlenose dolphin has its own whistle, like a name. A mother and her calf call each other with them.' },
+  { world: 'sea', name: 'Deep Reef', icon: '🐠', theme: 'sea', seed: 403, friend: 'sperm', speed: 60, range: 34, moss: 6, crystals: 3, pools: 0, W: 100, H: 62, len: 84, branches: 3, pups: 4, moths: 16, rad: [2.2, 3.2], twist: 1.0,
+    teach: 'A big, deep reef. Sound goes fast under water, so your clicks reach far!',
+    fact: 'Sound moves about four times faster in water than in air.' }
+);
+export const WORLDS = { cave: { name: 'Caves', icon: '🦇' }, forest: { name: 'Night Forest', icon: '🌲' }, sea: { name: 'Under the Sea', icon: '🌊' } };
 
 // The Bat Album: real bats from around the world, with true facts (checked).
 // Each cave hides one, asleep in a quiet corner. Two more are earned.
@@ -80,6 +95,9 @@ export const BATS = [
   { id: 'redbat', name: 'Eastern Red Bat', where: 'North America', color: '#c8602e', ear: 0.8, fact: 'It sleeps hanging in the leaves of a tree. With its red fur, it looks just like a dead leaf!' },
   { id: 'hoary', name: 'Hoary Bat', where: 'North and South America', color: '#a89888', ear: 0.8, frost: true, fact: 'It sleeps in trees and wraps its furry tail around itself like a warm blanket.' },
   { id: 'longeared', name: 'Brown Long-eared Bat', where: 'Europe and Asia', color: '#9a7a5a', ear: 2.1, fact: 'Its ears are almost as long as its body! It can hear a bug walking on a leaf.' },
+  { id: 'porpoise', sea: true, name: 'Harbor Porpoise', where: 'Cold seas in the north', color: '#7a8a98', fact: 'It is smaller than a dolphin. It finds fish with clicks so high that people cannot hear them.' },
+  { id: 'beluga', sea: true, name: 'Beluga Whale', where: 'The Arctic Ocean', color: '#eef4f8', big: true, fact: 'This white whale can change the shape of its round forehead to aim its clicks.' },
+  { id: 'sperm', sea: true, name: 'Sperm Whale', where: 'Oceans all over the world', color: '#5a6470', big: true, fact: 'Its clicks are the loudest sound made by any animal.' },
   { id: 'pallid', name: 'Pallid Bat', where: 'North America', color: '#e2c898', ear: 1.6, bonus: 'Eat every moth in a cave.', fact: 'It can hear a bug walking on the ground. Then it lands and catches it!' },
   { id: 'flyingfox', name: 'Flying Fox', where: 'Asia and Australia', color: '#5a3a2a', ear: 0.7, big: true, bonus: 'Bring every pup home in all 8 caves.', fact: 'One of the biggest bats. It eats fruit and flowers and finds them with its big eyes and good nose.' }
 ];

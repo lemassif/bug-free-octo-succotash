@@ -15,8 +15,10 @@
    Progress is saved in this browser only (localStorage).
    ================================================================ */
 import { LEVELS, THEMES, MAT, BATS, WORLDS, reachMap, roomy, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
+// sound speed and reach for this level (faster and farther under water)
+let SPEED = SOUND_SPEED, RANGE = PING_RANGE;
 
-export const BUILD = { n: 6, date: '2026-12-19', note: 'The Night Forest: 3 new levels among the trees, where moths hear Dot squeak and zip away.' };
+export const BUILD = { n: 7, date: '2026-12-19', note: 'Under the Sea: Nim the young dolphin clicks to find lost calves in 3 sea levels.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'); let ctx = cv.getContext('2d');
@@ -29,13 +31,20 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ----------------------------- the game state ----------------------------- */
-const game = { state: 'title', li: 0, lv: null, cave: null, theme: THEMES.blue, t: 0, bat: null, steer: null, auto: null, keys: {}, reveal: null, pending: [], rings: [], calls: [], pups: [], moths: [], trail: [], got: 0, bumps: 0, pingCd: 0, winT: 0, words: [], cam: { x: 0, y: 0 }, cs: 32, homeSaid: false };
+const game = { wt: null, bubbles: [], state: 'title', li: 0, lv: null, cave: null, theme: THEMES.blue, t: 0, bat: null, steer: null, auto: null, keys: {}, reveal: null, pending: [], rings: [], calls: [], pups: [], moths: [], trail: [], got: 0, bumps: 0, pingCd: 0, winT: 0, words: [], cam: { x: 0, y: 0 }, cs: 32, homeSaid: false };
+// words and pictures that change by world
+const WT = {
+  cave: { kid: 'pup', kids: 'pups', kidI: '🦇', snack: 'moths', snackI: '🦋', btn: 'PING', btnI: '🔊', me: 'Dot' },
+  forest: { kid: 'pup', kids: 'pups', kidI: '🦇', snack: 'moths', snackI: '🦋', btn: 'PING', btnI: '🔊', me: 'Dot' },
+  sea: { kid: 'calf', kids: 'calves', kidI: '🐬', snack: 'fish', snackI: '🐟', btn: 'CLICK', btnI: '🔊', me: 'Nim' }
+};
 const MEM = 0.17;                       // how much of the cave Dot remembers after the glow fades
 const FADE = 3.6;                       // seconds for a glow to fade
 
 function loadLevel(i) {
   const lv = LEVELS[i], cave = makeCave(lv);
   game.li = i; game.lv = lv; game.cave = cave; game.theme = THEMES[lv.theme];
+  SPEED = lv.speed || SOUND_SPEED; RANGE = lv.range || PING_RANGE; game.wt = WT[lv.world || 'cave'];
   // a Song Door starts shut: its cells become crystal rock until the song is copied
   game.door = null;
   if (cave.door) { const d = cave.door; d.cells.forEach(c => { cave.grid[c] = 1; cave.mat[c] = MAT.DOOR; });
@@ -44,7 +53,7 @@ function loadLevel(i) {
   // the rock cells that touch air: the cave's walls
   game.edge = new Uint8Array(cave.W * cave.H);
   for (let y = 1; y < cave.H - 1; y++) for (let x = 1; x < cave.W - 1; x++) { const i = y * cave.W + x; if (cave.grid[i] && (!cave.grid[i - 1] || !cave.grid[i + 1] || !cave.grid[i - cave.W] || !cave.grid[i + cave.W])) game.edge[i] = 1; }
-  game.pending = []; game.echoes = []; game.echoT0 = -9; game.listenT = -9; game.listenCd = 0; game.hears = []; game.ripples = []; game.sips = {}; game.pingN = 0; game.rings = []; game.calls = []; game.trail = []; game.words = [];
+  game.pending = []; game.bubbles = []; game.echoes = []; game.echoT0 = -9; game.listenT = -9; game.listenCd = 0; game.hears = []; game.ripples = []; game.sips = {}; game.pingN = 0; game.rings = []; game.calls = []; game.trail = []; game.words = [];
   game.bat = { x: cave.home.x + 1.5, y: cave.home.y, vx: 0, vy: 0, face: 1, flap: 0 };
   game.pups = cave.pups.map((p, k) => ({ x: p.x, y: p.y, hx: p.x, hy: p.y, state: 'lost', seen: -1e9, callT: 1.5 + k * 1.3, ph: Math.random() * 6 }));
   game.moths = cave.moths.map(m => ({ x: m.x, y: m.y, hx: m.x, hy: m.y, got: false, seen: -1e9, ph: Math.random() * 6 }));
@@ -62,19 +71,19 @@ function ping(fromX, fromY, quiet) {
   game.rings.push({ x, y, t0: now }); const id = ++game.pingN;
   const N = 480, sectors = new Array(16).fill(Infinity), smat = new Array(16).fill(0);
   for (let k = 0; k < N; k++) {
-    const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), h = raycast(cave, x, y, dx, dy, PING_RANGE);
-    if (h.cell >= 0) { game.pending.push({ t: now + h.d / SOUND_SPEED, cell: h.cell, d: h.d, id, quiet }); const s = Math.floor(k / N * 16); if (h.d < sectors[s]) { sectors[s] = h.d; smat[s] = cave.mat[h.cell]; } }
+    const a = k / N * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a), h = raycast(cave, x, y, dx, dy, RANGE);
+    if (h.cell >= 0) { game.pending.push({ t: now + h.d / SPEED, cell: h.cell, d: h.d, id, quiet }); const s = Math.floor(k / N * 16); if (h.d < sectors[s]) { sectors[s] = h.d; smat[s] = cave.mat[h.cell]; } }
   }
   // calm pools ripple when the sound reaches them
-  cave.pools.forEach(pl => { const px = clamp(x, pl.x0 + 0.5, pl.x1 + 0.5), py = pl.y + 0.6, dx = px - x, dy = py - y, d = Math.hypot(dx, dy); if (d > PING_RANGE || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.3) game.ripples.push({ x: px, pool: pl, t0: now + d / SOUND_SPEED }); });
+  cave.pools.forEach(pl => { const px = clamp(x, pl.x0 + 0.5, pl.x1 + 0.5), py = pl.y + 0.6, dx = px - x, dy = py - y, d = Math.hypot(dx, dy); if (d > RANGE || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.3) game.ripples.push({ x: px, pool: pl, t0: now + d / SPEED }); });
   // moths and pups light up too, if the sound can reach them
-  const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > PING_RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SOUND_SPEED); };
+  const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SPEED); };
   game.moths.forEach(m => { if (!m.got) see(m); }); game.pups.forEach(p => { if (p.state === 'lost') see(p); }); if (game.friend) see(game.friend);
   // some moths have ears: in the forest, a moth that hears the squeak zips away
-  if (game.lv.dodge && !quiet) game.moths.forEach(m => { if (m.got) return; const dx = m.x - x, dy = m.y - y, d = Math.hypot(dx, dy); if (d > 9 || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) m.hearT = now + d / SOUND_SPEED; });
-  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); });
+  if (game.lv.dodge && !quiet) game.moths.forEach(m => { if (m.got) return; const dx = m.x - x, dy = m.y - y, d = Math.hypot(dx, dy); if (d > 9 || d < 0.01) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) m.hearT = now + d / SPEED; });
+  if (!quiet) { if (game.lv.world === 'sea') { sfx.click(); bubbles(x, y, 4); } else sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); });
     // the Echo Picture: every echo, placed by when it comes back
-    game.echoT0 = now; game.echoes = sectors.map((d, s) => d < Infinity ? { t: now + 2 * d / SOUND_SPEED, d, m: smat[s] } : null).filter(Boolean); }
+    game.echoT0 = now; game.echoes = sectors.map((d, s) => d < Infinity ? { t: now + 2 * d / SPEED, d, m: smat[s] } : null).filter(Boolean); }
   return true;
 }
 // LISTEN: Dot holds still, and every lost pup calls one after another (or Mama, once they are all found)
@@ -86,7 +95,8 @@ function listen() {
   if (lost.length) lost.forEach((p, k) => { p.callT = now + 0.35 + k * 0.55; p.heard = true; });
   else game.hears.push({ x: game.cave.home.x, y: game.cave.home.y, t0: now + 0.35, mama: true });
   if (!lost.length) setTimeout(() => { const b = game.bat, h = game.cave.home; sfx.mama(clamp((h.x - b.x) / 14, -1, 1), Math.hypot(h.x - b.x, h.y - b.y)); }, 350);
-  if (!S.seen.listen) { S.seen.listen = true; save(); tell('Shh! Listen. Two ears tell Dot which way a sound comes from. It is louder in the ear that is closer.', 5000); }
+  if (game.lv.world === 'sea' && !S.seen.listenSea) { S.seen.listenSea = true; save(); tell('Shh! Listen. Dolphins hear sounds through their lower jaw!', 4500); }
+  else if (!S.seen.listen) { S.seen.listen = true; save(); tell('Shh! Listen. Two ears tell Dot which way a sound comes from. It is louder in the ear that is closer.', 5000); }
   return true;
 }
 // Dot can feel the rock right next to her, and Mama's roost is always a little lit
@@ -111,7 +121,7 @@ const MAT_SAY = {
 };
 function touched(p) {
   const cave = game.cave, m = cave.mat[p.cell]; if (!m) return;
-  if (m === MAT.CRYSTAL && !p.quiet) { const c = cave.crystals[cave.cid[p.cell]]; if (c && c.rung !== p.id) { c.rung = p.id; c.lit = game.t; sfx.chime(c.note, clamp((c.x - game.bat.x) / 14, -1, 1), p.d / SOUND_SPEED); } }
+  if (m === MAT.CRYSTAL && !p.quiet) { const c = cave.crystals[cave.cid[p.cell]]; if (c && c.rung !== p.id) { c.rung = p.id; c.lit = game.t; sfx.chime(c.note, clamp((c.x - game.bat.x) / 14, -1, 1), p.d / SPEED); } }
   const name = MAT_NAME[m], cx = p.cell % cave.W, cy = Math.floor(p.cell / cave.W);
   if (game.state === 'play' && !p.quiet && !S.seen[name] && Math.hypot(cx - game.bat.x, cy - game.bat.y) < 13) { S.seen[name] = true; save(); tell(MAT_SAY[name], 4500); }
 }
@@ -124,9 +134,11 @@ function update(dt) {
   // reveal rock as the sound reaches it
   if (game.pending.length) { const keep = []; for (const p of game.pending) { if (p.t <= now) { lightWall(p.cell, now); touched(p); } else keep.push(p); } game.pending = keep; }
   game.ripples = game.ripples.filter(r => now - r.t0 < 1.8);
-  game.rings = game.rings.filter(r => (now - r.t0) * SOUND_SPEED < PING_RANGE + 2);
+  game.rings = game.rings.filter(r => (now - r.t0) * SPEED < RANGE + 2);
   game.calls = game.calls.filter(c => now - c.t0 < 1.6);
   game.words = game.words.filter(w => now - w.t0 < 1.2);
+  game.bubbles = game.bubbles.filter(u => now - u.t0 < 1.8);
+  if (game.lv && game.lv.world === 'sea' && Math.random() < dt * 1.2) bubbles(game.bat.x, game.bat.y, 1);
   if (game.state === 'title') { if (game.rings.length === 0 && Math.random() < dt * 0.9) ping(b.x, b.y, true); b.flap += dt * 9; sense(cave.home.x, cave.home.y, 5, 24, 1.2); return; }
   if (game.state !== 'play' && game.state !== 'won') return;
   // where Dot wants to go
@@ -179,7 +191,7 @@ function update(dt) {
     if (!fr.met && now - fr.seen < 3 && (fr.zT -= dt) < 0) { fr.zT = 1.6; game.words.push({ x: fr.x + 0.5, y: fr.y - 0.9, t0: now, text: 'z' }); }
     if (!fr.met && d < 1.4) {
       fr.met = true; sfx.friend(); game.words.push({ x: fr.x, y: fr.y - 1, t0: now, text: 'hello!' });
-      if (!S.album[fr.id]) { S.album[fr.id] = true; game.newFriend = fr.bat; save(); say('📖 New bat friend! ' + fr.bat.name + '. ' + fr.bat.fact, 7000); }
+      if (!S.album[fr.id]) { S.album[fr.id] = true; game.newFriend = fr.bat; save(); say('📖 New friend! ' + fr.bat.name + '. ' + fr.bat.fact, 7000); }
       else say('Hello again, ' + fr.bat.name + '!', 2500);
     }
   }
@@ -189,8 +201,8 @@ function update(dt) {
     p.ph += dt * 6;
     if (p.state === 'lost') {
       p.y = p.hy + Math.sin(p.ph * 0.5) * 0.15;
-      if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); sfx.eep(clamp(dx / 14, -1, 1), d); if (p.heard) { p.heard = false; game.hears.push({ x: p.x, y: p.y, t0: now }); } }
-      if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a pup! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
+      if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); (game.lv.world === 'sea' ? sfx.whistle : sfx.eep)(clamp(dx / 14, -1, 1), d); if (p.heard) { p.heard = false; game.hears.push({ x: p.x, y: p.y, t0: now }); } }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a ' + game.wt.kid + '! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
       if (Math.hypot(p.x - b.x, p.y - b.y) < 2.8) p.seen = Math.max(p.seen, now - 2.3);
     } else if (p.state === 'follow') {
       following++;
@@ -272,6 +284,7 @@ function draw() {
   const th = game.theme, cave = game.cave, cs = game.cs, now = game.t, rgb = th.wall;
   const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, th.bg1); bg.addColorStop(1, th.bg0); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   if (game.lv && game.lv.world === 'forest') forestBack();
+  if (game.lv && game.lv.world === 'sea') seaBack();
   if (!cave) return;
   // Mama's roost glows warm
   const hm = worldToScreen(cave.home.x, cave.home.y), hg = ctx.createRadialGradient(hm.x, hm.y, 0, hm.x, hm.y, cs * 6);
@@ -326,7 +339,7 @@ function draw() {
   ctx.globalCompositeOperation = 'lighter';
   // the sound rings
   ctx.globalAlpha = 1;
-  game.rings.forEach(r => { const rad = (now - r.t0) * SOUND_SPEED, p = worldToScreen(r.x, r.y), f = 1 - rad / PING_RANGE; if (f <= 0) return;
+  game.rings.forEach(r => { const rad = (now - r.t0) * SPEED, p = worldToScreen(r.x, r.y), f = 1 - rad / RANGE; if (f <= 0) return;
     // a soft band of sound just behind the front of the ring
     const outer = rad * cs, inner = Math.max(0, outer - cs * 1.8);
     if (outer > 2) { const gr = ctx.createRadialGradient(p.x, p.y, inner, p.x, p.y, outer); gr.addColorStop(0, `rgba(${rgb},0)`); gr.addColorStop(0.75, `rgba(${rgb},${(0.1 * f).toFixed(3)})`); gr.addColorStop(1, `rgba(255,255,255,${(0.22 * f).toFixed(3)})`);
@@ -336,22 +349,24 @@ function draw() {
   game.calls.forEach(c => { const age = now - c.t0, p = worldToScreen(c.x, c.y); for (let k = 0; k < 3; k++) { const rr = (age * 3 - k * 0.5) * cs; if (rr <= 0) continue; ctx.strokeStyle = `rgba(255,140,200,${Math.max(0, 0.7 - age * 0.45 - k * 0.15).toFixed(3)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke(); } });
   ctx.globalCompositeOperation = 'source-over';
   // moths
-  game.moths.forEach(m => { if (m.got) return; const a = glowAlpha(now - m.seen, 0); if (a <= 0.02) return; const p = worldToScreen(m.x, m.y); ctx.globalAlpha = a; drawMoth(p.x, p.y, cs * 0.5, m.ph); });
+  game.moths.forEach(m => { if (m.got) return; const a = glowAlpha(now - m.seen, 0); if (a <= 0.02) return; const p = worldToScreen(m.x, m.y); ctx.globalAlpha = a; (game.lv.world === 'sea' ? drawFish : drawMoth)(p.x, p.y, cs * 0.5, m.ph, m.x < game.bat.x ? 1 : -1); });
   ctx.globalAlpha = 1;
   // Mama, hanging upside down at the roost
-  drawBat(hm.x, hm.y - cs * 1.6, cs * 1.25, now * 2, 1, true, '#7a5a9a');
+  critter(hm.x, hm.y - cs * 1.6, cs * 1.25, now * 2, 1, true, '#7a5a9a');
   // the sleeping bat friend, hanging upside down
   const fr = game.friend;
   if (fr) { const a = glowAlpha(now - fr.seen, 0); if (a > 0.02) { const s = worldToScreen(fr.x, fr.y), B = fr.bat, sz = cs * (B.small ? 0.6 : B.big ? 1.25 : 0.85);
     ctx.globalAlpha = a; const gl = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, cs * 1.6); gl.addColorStop(0, 'rgba(255,240,200,.35)'); gl.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = gl; ctx.fillRect(s.x - cs * 1.6, s.y - cs * 1.6, cs * 3.2, cs * 3.2);
-    drawBat(s.x, s.y + Math.sin(fr.ph) * cs * 0.05, sz, 0, 1, true, B.color, null, { ear: B.ear, spots: B.spots, nose: B.nose, sleep: !fr.met }); ctx.globalAlpha = 1; } }
+    (B.sea ? drawDolphin : drawBat)(s.x, s.y + Math.sin(fr.ph) * cs * 0.05, B.sea && B.big ? sz * 1.3 : sz, 0, 1, true, B.color, null, { ear: B.ear, spots: B.spots, nose: B.nose, sleep: !fr.met, beluga: B.id === 'beluga', sperm: B.id === 'sperm' }); ctx.globalAlpha = 1; } }
   // pups
-  game.pups.forEach(p => { const lost = p.state === 'lost', a = lost ? glowAlpha(now - p.seen, 0.0) : 1; if (a <= 0.02) return; const s = worldToScreen(p.x, p.y); ctx.globalAlpha = a; drawBat(s.x, s.y, cs * 0.75, p.ph * 2, p.x < game.bat.x ? 1 : -1, false, '#b08ad0'); });
+  game.pups.forEach(p => { const lost = p.state === 'lost', a = lost ? glowAlpha(now - p.seen, 0.0) : 1; if (a <= 0.02) return; const s = worldToScreen(p.x, p.y); ctx.globalAlpha = a; critter(s.x, s.y, cs * 0.75, p.ph * 2, p.x < game.bat.x ? 1 : -1, false, '#b08ad0'); });
   ctx.globalAlpha = 1;
   // Dot, with a little light of her own
   const b = game.bat, bp = worldToScreen(b.x, b.y), bg2 = ctx.createRadialGradient(bp.x, bp.y, 0, bp.x, bp.y, cs * 2.2);
   bg2.addColorStop(0, `rgba(${rgb},.22)`); bg2.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = bg2; ctx.fillRect(bp.x - cs * 2.2, bp.y - cs * 2.2, cs * 4.4, cs * 4.4);
-  drawBat(bp.x, bp.y, cs * 1.1, b.flap, b.face, false, '#8a64b8', b);
+  critter(bp.x, bp.y, cs * 1.1, b.flap, b.face, false, '#8a64b8', b);
+  // bubbles
+  if (game.bubbles.length) { ctx.strokeStyle = 'rgba(200,240,255,.7)'; ctx.lineWidth = 1.5; game.bubbles.forEach(u => { const age = now - u.t0; if (age < 0) return; const p = worldToScreen(u.x + Math.sin(age * 6 + u.r * 40) * 0.12, u.y - age * 1.6); ctx.globalAlpha = Math.max(0, 1 - age / 1.8); ctx.beginPath(); ctx.arc(p.x, p.y, u.r * cs, 0, Math.PI * 2); ctx.stroke(); }); ctx.globalAlpha = 1; }
   // words that float up
   ctx.textAlign = 'center'; ctx.font = `900 ${Math.round(cs * 0.55)}px ui-rounded, system-ui, sans-serif`;
   game.words.forEach(w => { const age = now - w.t0, p = worldToScreen(w.x, w.y - age * 1.2); ctx.globalAlpha = Math.max(0, 1 - age / 1.2); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.strokeText(w.text, p.x, p.y); ctx.fillText(w.text, p.x, p.y); });
@@ -360,7 +375,7 @@ function draw() {
   game.hears.forEach(h => { const age = now - h.t0; if (age < 0) return; const dx = h.x - b.x, dy = h.y - b.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), loud = clamp(1 - d / 60, 0.25, 1);
     const col = h.mama ? '255,200,90' : '255,140,200';
     for (let k = 0; k < 3; k++) { const rr = cs * (1.5 + k * 0.45 + (age * 1.5) % 0.45); ctx.strokeStyle = `rgba(${col},${(Math.max(0, 1 - age / 2.2) * loud * (1 - k * 0.25)).toFixed(3)})`; ctx.lineWidth = 3 + loud * 3 - k; ctx.beginPath(); ctx.arc(bp.x, bp.y, rr, ang - 0.32, ang + 0.32); ctx.stroke(); }
-    const tx = bp.x + Math.cos(ang) * cs * 3.2, ty = bp.y + Math.sin(ang) * cs * 3.2; ctx.globalAlpha = Math.max(0, 1 - age / 2.2); ctx.font = `${Math.round(cs * (0.55 + loud * 0.4))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.mama ? '🏠' : '🦇', tx, ty); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; });
+    const tx = bp.x + Math.cos(ang) * cs * 3.2, ty = bp.y + Math.sin(ang) * cs * 3.2; ctx.globalAlpha = Math.max(0, 1 - age / 2.2); ctx.font = `${Math.round(cs * (0.55 + loud * 0.4))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.mama ? '🏠' : game.wt.kidI, tx, ty); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; });
   if (game.state === 'play') edgeArrows();
   if (game.state === 'play' || game.state === 'won') echoPicture();
 }
@@ -369,16 +384,16 @@ function draw() {
 const MAT_RGB = { [MAT.MOSS]: [110, 190, 110], [MAT.CRYSTAL]: [235, 200, 255], [MAT.WATER]: [120, 220, 255] };
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function echoPicture() {
-  const now = game.t, small = W < 560, w = Math.min(small ? 230 : 320, W - (small ? 150 : 190)), h = small ? 62 : 74, x = 14, y = H - 14 - h, T = 2 * PING_RANGE / SOUND_SPEED;
+  const now = game.t, small = W < 560, w = Math.min(small ? 230 : 320, W - (small ? 150 : 190)), h = small ? 62 : 74, x = 14, y = H - 14 - h, T = 2 * RANGE / SPEED;
   if (w < 120) return;
   ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,20,44,.78)'; rrect(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = 'rgba(120,200,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
   const ax = x + 30, aw = w - 44, base = y + h - 18, top = y + 20;
   ctx.font = `800 ${small ? 11 : 12}px ui-rounded, system-ui, sans-serif`; ctx.fillStyle = 'rgba(232,246,255,.75)'; ctx.textAlign = 'left'; ctx.fillText('ECHO', x + 10, y + 15);
   ctx.textAlign = 'right'; ctx.fillText('near', ax + 34, base + 14); ctx.fillText('far', ax + aw, base + 14); ctx.textAlign = 'left';
   ctx.strokeStyle = 'rgba(232,246,255,.35)'; ctx.beginPath(); ctx.moveTo(ax, base); ctx.lineTo(ax + aw, base); ctx.stroke();
-  ctx.font = `${small ? 16 : 18}px system-ui`; ctx.fillText('🦇', x + 6, base + 2);
+  ctx.font = `${small ? 16 : 18}px system-ui`; ctx.fillText(game.wt.kidI, x + 6, base + 2);
   const since = now - game.echoT0, fade = since < T + 0.5 ? 1 : Math.max(0.35, 1 - (since - T - 0.5) / 3);
-  game.echoes.forEach(e => { if (now < e.t) return; const px = ax + (e.t - game.echoT0) / T * aw, loud = Math.max(0.15, 1 - e.d / PING_RANGE), bh = (base - top) * loud, fresh = now - e.t < 0.25;
+  game.echoes.forEach(e => { if (now < e.t) return; const px = ax + (e.t - game.echoT0) / T * aw, loud = Math.max(0.15, 1 - e.d / RANGE), bh = (base - top) * loud, fresh = now - e.t < 0.25;
     const c = MAT_RGB[e.m] || game.theme.wall; ctx.fillStyle = fresh ? '#fff' : `rgba(${c},${fade.toFixed(3)})`; ctx.fillRect(px - 2.5, base - bh, 5, bh); });
   if (since < T) { const cx = ax + since / T * aw; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, top - 4); ctx.lineTo(cx, base); ctx.stroke(); }
   if (!game.echoes.length && since > T) { ctx.fillStyle = 'rgba(232,246,255,.55)'; ctx.fillText('Tap PING!', ax + 8, base - 14); }
@@ -401,7 +416,7 @@ function edgeArrows() {
     ctx.rotate(ang); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(16, -9); ctx.lineTo(16, 9); ctx.closePath(); ctx.fill(); ctx.restore();
     ctx.font = '900 20px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, ax, ay + 1); ctx.textBaseline = 'alphabetic';
   };
-  game.calls.forEach(c => { if (now - c.t0 < 1.4) arrow(c.x, c.y, 'rgba(255,120,190,1)', '🦇'); });
+  game.calls.forEach(c => { if (now - c.t0 < 1.4) arrow(c.x, c.y, 'rgba(255,120,190,1)', game.wt.kidI); });
   if (game.pups.every(p => p.state !== 'lost')) arrow(game.cave.home.x, game.cave.home.y, `rgba(255,${Math.round(170 + 40 * Math.sin(now * 5))},70,1)`, '🏠');
 }
 // a cute bat: round body, big ears, big eyes, scalloped wings
@@ -439,6 +454,54 @@ function drawBat(x, y, s, flap, face, upside, color, me, o) {
   ctx.strokeStyle = '#2a1840'; ctx.lineWidth = Math.max(1, s * 0.025); ctx.beginPath(); ctx.arc(0, -s * 0.17, s * 0.05, 0.2, Math.PI - 0.2); ctx.stroke();
   ctx.restore();
 }
+// Dot is a bat; under the sea the same game is played by Nim the dolphin
+function critter(x, y, s, flap, face, upside, color, me) {
+  if (game.lv && game.lv.world === 'sea') { const col = me ? '#6a9ad0' : upside ? '#5a7fae' : '#9cc8ec'; drawDolphin(x, y, upside ? s * 1.3 : s, flap, face, false, col, me); }
+  else drawBat(x, y, s, flap, face, upside, color, me);
+}
+function drawDolphin(x, y, s, ph, face, _u, color, me, o) {
+  o = o || {}; ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+  const tilt = me ? clamp(me.vy / 14, -0.5, 0.5) : 0; ctx.rotate(tilt);
+  const body = o.sperm ? 0.36 : 0.28;
+  ctx.fillStyle = color;
+  // tail flukes, swishing
+  ctx.save(); ctx.translate(-s * 0.7, 0); ctx.rotate(Math.sin(ph) * 0.35); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-s * 0.2, -s * 0.28, -s * 0.34, -s * 0.26); ctx.quadraticCurveTo(-s * 0.18, 0, -s * 0.34, s * 0.26); ctx.quadraticCurveTo(-s * 0.2, s * 0.28, 0, 0); ctx.fill(); ctx.restore();
+  // body
+  ctx.beginPath(); ctx.moveTo(-s * 0.74, 0); ctx.quadraticCurveTo(-s * 0.3, -s * body * 1.1, s * 0.3, -s * body); ctx.quadraticCurveTo(s * 0.62, -s * body * 0.9, s * (o.sperm ? 0.72 : 0.6), -s * 0.02);
+  if (!o.beluga && !o.sperm) { ctx.lineTo(s * 0.9, s * 0.02); ctx.quadraticCurveTo(s * 0.88, s * 0.08, s * 0.6, s * 0.08); }
+  ctx.quadraticCurveTo(s * 0.4, s * body * 1.05, -s * 0.2, s * body * 0.85); ctx.quadraticCurveTo(-s * 0.55, s * 0.12, -s * 0.74, 0); ctx.fill();
+  if (o.beluga) { ctx.beginPath(); ctx.arc(s * 0.5, -s * 0.12, s * 0.2, 0, Math.PI * 2); ctx.fill(); }
+  // dorsal fin and flipper
+  if (!o.beluga) { ctx.beginPath(); ctx.moveTo(-s * 0.05, -s * body * 0.95); ctx.quadraticCurveTo(-s * 0.05, -s * (body + 0.26), -s * 0.24, -s * (body + 0.24)); ctx.quadraticCurveTo(-s * 0.14, -s * body, -s * 0.3, -s * body * 0.8); ctx.fill(); }
+  ctx.fillStyle = shade(color.startsWith('#') ? color : '#6a9ad0', -0.18); ctx.beginPath(); ctx.ellipse(s * 0.12, s * body * 0.75, s * 0.16, s * 0.06, 0.6, 0, Math.PI * 2); ctx.fill();
+  // light belly
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(s * 0.15, s * body * 0.45, s * 0.36, s * body * 0.38, 0.05, 0, Math.PI * 2); ctx.fill();
+  // eye and smile
+  if (o.sleep) { ctx.strokeStyle = '#102030'; ctx.lineWidth = Math.max(1, s * 0.03); ctx.beginPath(); ctx.arc(s * 0.42, -s * 0.06, s * 0.05, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * 0.42, -s * 0.07, s * 0.07, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#102030'; ctx.beginPath(); ctx.arc(s * 0.44, -s * 0.07, s * 0.042, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * 0.455, -s * 0.085, s * 0.014, 0, Math.PI * 2); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(16,32,48,.6)'; ctx.lineWidth = Math.max(1, s * 0.022); ctx.beginPath(); ctx.arc(s * 0.62, -s * 0.02, s * 0.12, 0.5, 1.6); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,130,180,.45)'; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.04, s * 0.04, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawFish(x, y, s, ph, face) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(face || 1, 1);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 1.6); g.addColorStop(0, 'rgba(255,220,150,.4)'); g.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = g; ctx.fillRect(-s * 1.6, -s * 1.6, s * 3.2, s * 3.2);
+  ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.moveTo(-s * 0.4, 0); ctx.lineTo(-s * 0.8, -s * 0.3 + Math.sin(ph * 5) * s * 0.06); ctx.lineTo(-s * 0.8, s * 0.3 + Math.sin(ph * 5) * s * 0.06); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, s * 0.5, s * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-s * 0.12, -s * 0.28, s * 0.1, s * 0.56);
+  ctx.fillStyle = '#102030'; ctx.beginPath(); ctx.arc(s * 0.25, -s * 0.06, s * 0.06, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+// bubbles rise under the sea
+function bubbles(x, y, n) { for (let k = 0; k < n; k++) game.bubbles.push({ x: x + rnd(-0.4, 0.4), y: y + rnd(-0.2, 0.3), t0: game.t + k * 0.05, r: rnd(0.08, 0.2) }); }
+function seaBack() {
+  const now = game.t;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 6; k++) { const x = ((k * 230 - game.cam.x * game.cs * 0.2) % (W + 300) + W + 300) % (W + 300) - 150, sway = Math.sin(now * 0.4 + k) * 30;
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.8); g.addColorStop(0, 'rgba(120,220,255,.07)'); g.addColorStop(1, 'rgba(120,220,255,0)'); ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x - 30, 0); ctx.lineTo(x + 40, 0); ctx.lineTo(x + 120 + sway, H * 0.8); ctx.lineTo(x + 20 + sway, H * 0.8); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
 function drawMoth(x, y, s, ph) {
   const f = 0.55 + 0.45 * Math.abs(Math.sin(ph * 6));
   const g = ctx.createRadialGradient(x, y, 0, x, y, s * 1.6); g.addColorStop(0, 'rgba(255,240,170,.45)'); g.addColorStop(1, 'rgba(255,240,170,0)'); ctx.fillStyle = g; ctx.fillRect(x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
@@ -470,9 +533,12 @@ function tone(f, f2, dur, vol, delay, pan, type) {
 }
 const sfx = {
   // the squeak we hear is much lower than a real bat's: most real bat calls are too high for people to hear
+  // a dolphin's clicks: a quick train of tiny taps
+  click: () => { for (let k = 0; k < 5; k++) { tone(2600, 900, 0.018, 0.12, k * 0.045, 0, 'square'); } },
+  whistle: (pan, d) => { const v = 0.2 * Math.max(0.08, 1 - d / 70); tone(900, 1900, 0.22, v, 0, pan); tone(1900, 1200, 0.2, v, 0.22, pan); },
   squeak: () => { tone(3400, 1500, 0.11, 0.16); tone(6800, 3000, 0.08, 0.03, 0, 0, 'triangle'); },
   // each kind of wall sends back its own echo: rock is strong, moss is quiet and dull, crystal is bright, water is clean like a mirror
-  echo: (delay, pan, d, m) => { const v = 0.16 * Math.pow(Math.max(0, 1 - d / (PING_RANGE + 2)), 1.3) + 0.01;
+  echo: (delay, pan, d, m) => { const v = 0.16 * Math.pow(Math.max(0, 1 - d / (RANGE + 2)), 1.3) + 0.01;
     if (m === MAT.MOSS) tone(1400, 1000, 0.05, v * 0.3, delay, pan);
     else if (m === MAT.CRYSTAL) { tone(2700, 2000, 0.06, v, delay, pan); tone(4200, 0, 0.18, v * 0.35, delay, pan, 'triangle'); }
     else if (m === MAT.WATER) tone(2600, 1800, 0.06, v * 1.2, delay, pan);
@@ -512,22 +578,25 @@ function startLevel(i) {
   audio(); $('songPad').classList.add('hide'); loadLevel(i); game.state = 'play'; S.last = i; save();
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'listenBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
   const wl = LEVELS.filter(l => (l.world || 'cave') === (game.lv.world || 'cave')), wn = wl.indexOf(game.lv) + 1;
-  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>' + (game.lv.world === 'forest' ? 'Forest ' : 'Cave ') + wn + ' of ' + wl.length + '</small>';
+  $('pingBtn').innerHTML = '<b>' + game.wt.btnI + '</b>' + game.wt.btn;
+  $('hint').textContent = 'Touch and hold to ' + (game.lv.world === 'sea' ? 'swim' : 'fly') + '. Tap ' + game.wt.btn + ' to see. Tap LISTEN to hear the ' + game.wt.kids + '.';
+  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>' + ({ forest: 'Forest ', sea: 'Sea ' }[game.lv.world] || 'Cave ') + wn + ' of ' + wl.length + '</small>';
   hud(); say(game.lv.teach, 6500);
   setTimeout(() => $('hint').classList.add('hide'), 9000);
 }
 function hud() {
   const found = game.pups.filter(p => p.state !== 'lost').length;
-  $('pups').textContent = '🦇 ' + found + '/' + game.pups.length; $('pups').classList.toggle('got', found === game.pups.length);
-  $('moths').textContent = '🦋 ' + game.got + '/' + game.moths.length; $('moths').classList.toggle('got', game.got === game.moths.length && game.moths.length > 0);
+  $('pups').textContent = game.wt.kidI + ' ' + found + '/' + game.pups.length; $('pups').classList.toggle('got', found === game.pups.length);
+  $('moths').textContent = game.wt.snackI + ' ' + game.got + '/' + game.moths.length; $('moths').classList.toggle('got', game.got === game.moths.length && game.moths.length > 0);
 }
 function showResult() {
   const i = game.li, last = i === LEVELS.length - 1;
-  $('resT').textContent = last ? 'You did it! Every pup is home!' : 'Everyone is home!';
-  $('resS').textContent = '🦇'.repeat(game.pups.length) + '  🦋 ' + game.got + '/' + game.moths.length;
+  const wt = game.wt;
+  $('resT').textContent = last ? 'You did it! Every ' + wt.kid + ' is home!' : 'Everyone is home!';
+  $('resS').textContent = wt.kidI.repeat(game.pups.length) + '  ' + wt.snackI + ' ' + game.got + '/' + game.moths.length;
   const fr = game.friend, metNew = game.newFriend, more = (game.bonus || []);
-  $('resF').innerHTML = '💡 ' + game.lv.fact + (game.got < game.moths.length ? '<br><br>🦋 You ate ' + game.got + ' of ' + game.moths.length + ' moths. Can you find them all?' : '<br><br>🦋 You found every moth! Yum!')
-    + (metNew ? '<br><br>📖 New in your Bat Album: <b>' + metNew.name + '</b>!' : fr && !S.album[fr.id] ? '<br><br>📖 A bat friend is asleep somewhere in this cave. Squeak in the quiet corners!' : '')
+  $('resF').innerHTML = '💡 ' + game.lv.fact + (game.got < game.moths.length ? '<br><br>' + wt.snackI + ' You ate ' + game.got + ' of ' + game.moths.length + ' ' + wt.snack + '. Can you find them all?' : '<br><br>' + wt.snackI + ' You found every one! Yum!')
+    + (metNew ? '<br><br>📖 New in your Album: <b>' + metNew.name + '</b>!' : fr && !S.album[fr.id] ? '<br><br>📖 A friend is asleep somewhere here. ' + (game.lv.world === 'sea' ? 'Click' : 'Squeak') + ' in the quiet corners!' : '')
     + more.map(b => '<br><br>📖 You earned the <b>' + b.name + '</b> card!').join('');
   const B = $('resB'); B.innerHTML = '';
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
@@ -548,10 +617,10 @@ function showAlbum() {
     const have = !!S.album[b.id], card = document.createElement('div'); card.className = 'acard' + (have ? '' : ' none');
     const c = document.createElement('canvas'); c.width = 200; c.height = 140; const keep = ctx; ctx = c.getContext('2d'); ctx.scale(2, 2);
     const sz = b.small ? 34 : b.big ? 64 : 48;
-    drawBat(50, 40, sz, 1.2, 1, false, have ? b.color : '#25304a', null, { ear: b.ear, spots: have && b.spots, nose: have && b.nose, sleep: !have }); ctx = keep;
+    (b.sea ? drawDolphin : drawBat)(50, 40, b.sea ? sz * 0.9 : sz, 1.2, 1, false, have ? b.color : '#25304a', null, { ear: b.ear, spots: have && b.spots, nose: have && b.nose, sleep: !have, beluga: b.id === 'beluga', sperm: b.id === 'sperm' }); ctx = keep;
     const li = LEVELS.findIndex(l => l.friend === b.id);
     card.appendChild(c);
-    const t = document.createElement('div'); t.innerHTML = have ? '<b>' + b.name + '</b><small>' + b.where + '</small>' + b.fact : '<b>???</b>' + (li >= 0 ? 'Asleep somewhere in Cave ' + (li + 1) + ', ' + LEVELS[li].name + '. Squeak in the quiet corners!' : b.bonus);
+    const t = document.createElement('div'); t.innerHTML = have ? '<b>' + b.name + '</b><small>' + b.where + '</small>' + b.fact : '<b>???</b>' + (li >= 0 ? 'Asleep somewhere in level ' + (li + 1) + ', ' + LEVELS[li].name + '. ' + (b.sea ? 'Click' : 'Squeak') + ' in the quiet corners!' : b.bonus);
     card.appendChild(t); g.appendChild(card);
   });
   $('title').classList.add('hide'); $('album').classList.remove('hide');
@@ -572,7 +641,7 @@ function drawLevels() {
   let next = 0; while (next < LEVELS.length - 1 && (S.done[next] || !unlocked(next))) next++;
   $('bPlay').textContent = S.done[0] ? '🔊 PLAY ' + LEVELS[next].name : '🔊 PLAY';
   $('bPlay').onclick = () => startLevel(next);
-  $('bAlbum').textContent = '📖 Bat Album ' + BATS.filter(b => S.album[b.id]).length + '/' + BATS.length;
+  $('bAlbum').textContent = '📖 Album ' + BATS.filter(b => S.album[b.id]).length + '/' + BATS.length;
 }
 let sayT = null, sayUntil = 0; const sayQ = [];
 function say(t, ms) { const el = $('say'); el.textContent = t; el.classList.remove('hide'); el.style.opacity = 1; clearTimeout(sayT); sayUntil = performance.now() + (ms || 3000); sayT = setTimeout(() => { el.style.opacity = 0; }, ms || 3000); }
