@@ -71,6 +71,15 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     check('the title says today is done', await page.evaluate(() => /Done today/.test(document.getElementById('dayNote').textContent)));
     await page.click('#bSurprise');
     check('🎲 Surprise Sky makes another sky to play any time', await until(() => COMET.game.state === 'aim' && COMET.game.li === -2 && !COMET.dayL.today, 15000));
+    // the Space Album
+    check('waking Earth and the Moon gave their album cards', await page.evaluate(() => COMET.S.album['Earth'] === 1 && COMET.S.album['Moon'] === 1));
+    await page.evaluate(() => COMET.home()); await page.click('#bAlbum');
+    check('📖 Space Album shows a card for every real world', await page.evaluate(() => COMET.game.state === 'album' && document.querySelectorAll('.acard').length === COMET.albumList().length && COMET.albumList().length > 60));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acard')].find(x => /Earth/.test(x.textContent)); b.click(); });
+    check('tapping a card shows the world big, with a true fact', await page.evaluate(() => COMET.game.state === 'look' && /Earth/.test(document.getElementById('lookName').textContent) && /water/.test(document.getElementById('lookFact').textContent)));
+    await page.click('#bNextCard');
+    check('▶ goes to the next card you have', await page.evaluate(() => COMET.game.state === 'look' && !/Earth/.test(document.getElementById('lookName').textContent)));
+    await page.click('#bLookBack'); await page.click('#bAlbumDone');
     // Make a Sky: build your own solar system, then fly through it
     await page.evaluate(() => COMET.home()); await page.click('#bMake');
     check('Make a Sky opens with a star and no worlds yet', await page.evaluate(() => COMET.game.state === 'make' && COMET.bodies.length >= 1 && COMET.bodies[0].star));
@@ -112,6 +121,7 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.evaluate(() => localStorage.setItem('arcade.comet.v1', JSON.stringify({ stars: { 0: 3, 1: 2 }, dust: 7, sound: true, last: 1 })));
     await page.reload({ waitUntil: 'networkidle' }); await until(() => window.COMET && COMET.ok, 8000);
     check('an old save keeps its stars and stardust and gets the new things', await page.evaluate(() => COMET.S.stars[1] === 2 && COMET.S.dust === 7 && COMET.S.tail === 'ice' && COMET.S.owned.includes('ice')));
+    check('...and album cards for the levels it already finished', await page.evaluate(() => COMET.S.album['Mercury'] === 1 && COMET.S.album['Venus'] === 1 && !COMET.S.album['Earth']));
     console.log('  errors: ' + (errs.length ? errs.join(' | ') : 'none')); if (errs.length) fails++;
     await page.close();
   }

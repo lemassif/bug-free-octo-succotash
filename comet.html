@@ -95,7 +95,7 @@
   .tool i { display: block; width: 38px; height: 38px; margin: 0 auto 3px; border-radius: 50%; }
   .tool i.ringed { background: radial-gradient(ellipse 50% 16% at 50% 50%, transparent 70%, #e8d8a8 72% 95%, transparent 97%), radial-gradient(circle, #e8cc90 0 34%, transparent 36%); border-radius: 0; }
   .tool.on { border-color: #8ff0ff; background: rgba(143,240,255,.18); }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 6px; }
   .tile { border-radius: 18px; padding: 10px 4px 9px; background: rgba(255,255,255,.1); font-weight: 900; font-size: 16px; line-height: 1.2; }
   .tile b { display: block; font-size: 32px; margin-bottom: 2px; }
   .tile small { display: block; font-size: 12px; color: var(--mute); font-weight: 700; margin-top: 3px; }
@@ -106,6 +106,18 @@
   .chip { padding: 8px 12px; border-radius: 14px; background: rgba(255,255,255,.08); font-weight: 800; font-size: 14px; border: 3px solid transparent; }
   .chip.on { border-color: #ffd76a; }
   .chip.lock { opacity: .45; }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(3, 1fr); } #bHelp2 { display: none; } }
+  #albumGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+  .acard { border-radius: 16px; padding: 8px 4px 8px; background: rgba(255,255,255,.08); font-weight: 800; font-size: 13px; line-height: 1.2; }
+  .acard img { display: block; width: 64px; height: 64px; margin: 0 auto 4px; }
+  .acard small { display: block; color: var(--mute); font-size: 11px; margin-top: 2px; }
+  .acard.lock { opacity: .4; }
+  .acard.lock img { filter: brightness(0) invert(.35); }
+  #look { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 12px 12px max(14px, env(safe-area-inset-bottom)); }
+  #look .panel { pointer-events: auto; width: min(620px, 96vw); background: rgba(10,6,32,.82); border-radius: 24px; padding: 14px 16px 10px; text-align: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #look h2 { font-size: clamp(26px, 6vw, 36px); }
+  #lookFrom { color: var(--mute); font-weight: 800; font-size: 14px; margin-top: 2px; }
+  #look .fact { margin: 10px 0; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-weight: 800; font-size: 20px; background: #070418; }
 </style>
 </head>
@@ -134,10 +146,12 @@
     <div class="tiles">
       <button class="tile" id="bDay"><b>📅</b>Today's Sky<small id="dayNote">A new star tonight!</small></button>
       <button class="tile" id="bNight"><b>🌌</b>My Night Sky<small id="nightNote">0 stars lit</small></button>
-      <button class="tile" id="bSurprise"><b>🎲</b>Surprise Sky<small>A new sky every time</small></button>
+      <button class="tile" id="bSurprise"><b>🎲</b>Surprise Sky<small>New every time</small></button>
       <button class="tile" id="bMake"><b>🪐</b>Make a Sky<small>Build your own</small></button>
       <button class="tile" id="bSong"><b>🎵</b>Sky Song<small>Play the worlds</small></button>
       <button class="tile" id="bShop"><b>🛍️</b>Comet Shop<small>Tails and sparkles</small></button>
+      <button class="tile" id="bAlbum"><b>📖</b>Space Album<small id="albumNote">0 cards</small></button>
+      <button class="tile" id="bHelp2" aria-hidden="true" style="visibility:hidden"></button>
     </div>
     <div class="row"><button class="btn alt toggle" id="bHelp">⭐ Pip helps: ON</button><span class="pill dustpill">✨ <b id="dustAll">0</b> stardust</span></div>
     <div id="levels"></div>
@@ -198,6 +212,20 @@
   </div>
 </div>
 <div id="busy" class="screen hide"><div class="card"><div style="font-size:64px">⭐</div><h2 id="busyT">Pip is drawing a sky...</h2></div></div>
+
+<div id="album" class="screen hide">
+  <div class="card">
+    <h2>📖 Space Album</h2>
+    <div class="sub" id="albumSub" style="margin:4px 0 8px"></div>
+    <div id="albumGrid"></div>
+    <div class="row"><button class="btn big" id="bAlbumDone">✅ Done</button></div>
+  </div>
+</div>
+<div id="look" class="hide"><div class="panel">
+  <h2 id="lookName"></h2><div id="lookFrom"></div>
+  <div class="fact" id="lookFact"></div>
+  <div class="row" style="margin:4px 0"><button class="btn alt" id="bPrev">◀</button><button class="btn" id="bLookBack">📖 Album</button><button class="btn alt" id="bNextCard">▶</button></div>
+</div></div>
 
 <div id="msg" class="hide"></div>
 <script>setTimeout(function () { if (!window.COMET || !window.COMET.ok) { var m = document.getElementById('msg'); m.textContent = 'Little Comet needs a browser with 3D graphics (WebGL). Try Safari or Chrome.'; m.classList.remove('hide'); } }, 7000);</script>

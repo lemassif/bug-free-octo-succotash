@@ -27,7 +27,7 @@ renderer.toneMappingExposure = 1.1;
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.comet.v1';
-const S = Object.assign({ daily: {}, cstars: 0, sky: null, stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ album: {}, daily: {}, cstars: 0, sky: null, stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -570,6 +570,7 @@ function startLevel(i) {
   game.li = i; if (i >= 0) S.last = i; save();
   $('night').classList.add('hide'); nightG.visible = false;
   level.visible = true; $('shop').classList.add('hide'); $('make').classList.add('hide'); orbitG.visible = false;
+  stopLook(); $('album').classList.add('hide');
   buildLevel(i); sunGroup.visible = !L.noSun;
   Object.assign(game, { state: 'aim', t: 0, shots: 0, dust: 0, flyT: 0, aim: null });
   game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
@@ -594,7 +595,9 @@ function launch(vx, vz) {
 }
 function wakeUp(b) {
   if (b.awake || b.star || b.hole) return;
-  b.awake = true; game.shotWoke = (game.shotWoke || 0) + 1; sfx.wake(b); toast((b.say || b.name) + ' is awake!'); happyT = 1.6;
+  b.awake = true; game.shotWoke = (game.shotWoke || 0) + 1; sfx.wake(b); happyT = 1.6;
+  const key = b.say || b.name, card = game.li >= 0 && !S.album[key]; if (game.li >= 0) { S.album[key] = 1; save(); }
+  toast(card ? '📖 New card: ' + key + '!' : key + ' is awake!');
   for (let k = 0; k < 40; k++) { bodyPos(b, game.t, _bp); emitTail(_bp, new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 6)), 1, 0.4, 1.2, new THREE.Color(b.color).toArray()); }
   hud();
   if (bodies.every(x => x.awake || x.star || x.hole)) { clearTimeout(winT); const li = game.li; winT = setTimeout(() => { if (game.li === li && game.state !== 'title') win(); }, 900); }
@@ -623,13 +626,14 @@ function win() {
 }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
-function home() { clearTimeout(winT); game.state = 'title'; $('make').classList.add('hide'); $('night').classList.add('hide'); nightG.visible = false; orbitG.visible = false; if (game.li < 0) game.li = S.last || 0; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
+function home() { clearTimeout(winT); stopLook(); $('album').classList.add('hide'); game.state = 'title'; $('make').classList.add('hide'); $('night').classList.add('hide'); nightG.visible = false; orbitG.visible = false; if (game.li < 0) game.li = S.last || 0; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
 const CHAPTERS = ['☀️ Our Solar System', '✨ Stars and a Black Hole', '🔭 Real Planets of Other Stars', '🌌 Far, Far Away'];
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
   $('dustAll').textContent = S.dust;
   const done = !!S.daily[todayKey()]; $('bDay').classList.toggle('done', done); $('dayNote').textContent = done ? '✓ Done today!' : S.cstars < CONS_TOTAL ? 'A new star tonight!' : 'A new sky today!';
   $('nightNote').textContent = S.cstars + ' of ' + CONS_TOTAL + ' stars lit';
+  { const [n, all] = albumCount(); $('albumNote').textContent = n + ' of ' + all + ' cards'; }
   const box = $('levels'); box.innerHTML = '';
   LEVELS.forEach((lv, i) => {
     const ch = lv.chapter || (i >= 10 ? 1 : 0);
@@ -1112,6 +1116,133 @@ $('bNight').addEventListener('click', () => openNight(false));
 $('bNightDay').addEventListener('click', todaySky);
 $('bNightDone').addEventListener('click', () => home());
 
+/* ----------------------------- Space Album: a card for every real world you wake -----------------------------
+   Each world woken in a level gets a card with a picture and a true fact. Tap a card to see the world big
+   and spinning. Pretend worlds (in Dancing Stars and the Black Hole) are labeled pretend. */
+const FACTS = {
+  'Mercury': 'Mercury is the smallest planet and the closest to the Sun. It has almost no air.',
+  'Venus': 'Venus spins backward compared to most planets, so there the Sun comes up in the west.',
+  'Earth': 'Earth is the only planet we know of with oceans of water on top. It is our home!',
+  'Moon': 'The Moon is about 4 times narrower than Earth. Twelve astronauts have walked on it.',
+  'Mars': 'Mars has the biggest canyon we know of. Robots called rovers drive around on Mars today.',
+  'Phobos': 'Phobos is so close to Mars that it goes all the way around Mars 3 times a day.',
+  'Deimos': 'Deimos is one of the smallest moons we know of. It is only about as wide as a big city.',
+  'Ceres': 'Ceres is a dwarf planet. A spacecraft called Dawn visited it and found bright, salty spots.',
+  'Vesta': 'Vesta is one of the biggest things in the asteroid belt. It has a giant mountain near its south pole.',
+  'Pallas': 'Pallas is a big asteroid. Its path around the Sun is very tilted.',
+  'Jupiter': 'Jupiter has more than 90 moons, and a giant storm called the Great Red Spot.',
+  'Io': 'Io has more volcanoes than anywhere else we know. Some shoot stuff high up into space.',
+  'Europa': 'Europa has a shell of ice with a big ocean of water hiding under it.',
+  'Ganymede': 'Ganymede is the biggest moon of all. It is even bigger than the planet Mercury!',
+  'Callisto': 'Callisto is covered with craters. It is one of the most cratered places we know.',
+  'Saturn': 'Saturn has more moons than any other planet, and the biggest, brightest rings.',
+  'Enceladus': 'Enceladus shoots fountains of icy water out into space from near its south pole.',
+  'Titan': 'Titan is the only moon with thick air. It rains there, but the rain is not water.',
+  'Uranus': 'Uranus has the coldest air of any planet. It is a pale blue-green ice giant.',
+  'Miranda': 'Miranda has one of the tallest cliffs we know of, much taller than any on Earth.',
+  'Titania': 'Titania is the biggest moon of Uranus.',
+  'Neptune': 'Neptune is the farthest planet from the Sun. People found it by doing math before anyone saw it!',
+  'Triton': 'Triton is so cold that it has geysers of icy nitrogen. Neptune may have caught it long ago.',
+  'Pluto': 'Pluto is a dwarf planet with a big icy plain shaped like a heart.',
+  'Charon': 'Charon is Pluto\'s biggest moon. It is about half as wide as Pluto.',
+  'Proxima d': 'Proxima d is a small planet, lighter than Earth, that goes around its star in about 5 days.',
+  'Proxima b': 'Proxima b is the closest planet we know of outside our solar system.',
+  'TRAPPIST-1 e': 'TRAPPIST-1 e is not too hot and not too cold for water, which makes scientists very curious about it.',
+  'Kepler-16b': 'Kepler-16b goes around two stars. It is about as heavy as Saturn.',
+  '51 Pegasi b': '51 Pegasi b is a hot giant planet. Finding it won a Nobel Prize in 2019.',
+  'Kepler-90 i': 'Kepler-90 i was found in 2017 by a computer program that learned to spot planets.',
+  'S2': 'S2 zooms around the giant black hole every 16 years. Watching it helped prove the black hole is there, and won a Nobel Prize.',
+  'Our Milky Way': 'Our home galaxy! The Sun is one of its hundreds of billions of stars.',
+  'The Large Magellanic Cloud': 'The Large Magellanic Cloud is a small galaxy that goes around ours. People in the south can see it with just their eyes.',
+  'The Small Magellanic Cloud': 'The Small Magellanic Cloud is another little galaxy near ours. It is easy to see from the south, too.',
+  'The Andromeda Galaxy': 'Andromeda is one of the farthest things you can see with just your eyes. Its light takes about 2.5 million years to reach us.',
+  'The Triangulum Galaxy': 'Triangulum is the third biggest galaxy in our group of galaxies, called the Local Group.'
+};
+const LEVEL_FACTS = {
+  10: 'This world is pretend, made up for the game. Real planets that go around two stars have been found, though!',
+  11: 'This world is pretend, made up for the game. A real world would need to stay far away from a black hole!',
+  13: 'One of the seven planets of TRAPPIST-1. They are so close together that from one, the others would look as big as our Moon in the sky.',
+  16: 'One of four giant planets around HR 8799. Each one is several times heavier than Jupiter.',
+  17: 'One of the 8 planets around the star Kepler-90, the same number of planets as our solar system.',
+  18: 'A baby star, just being born from gas and dust. Our Sun was a baby star like this about 4.6 billion years ago.',
+  19: 'A planet around a pulsar. Planets like this were the first ever found outside our solar system, in 1992.',
+  20: 'A star zooming around Sagittarius A*, the giant black hole in the middle of our galaxy.'
+};
+let ALBUM = null;
+function albumList() {
+  if (ALBUM) return ALBUM;
+  const seen = new Set(); ALBUM = [];
+  LEVELS.forEach((lv, li) => lv.bodies.forEach(d => {
+    if (d.star || d.hole) return;
+    const key = d.say || d.name; if (seen.has(key)) return; seen.add(key);
+    ALBUM.push({ key, d, li, fact: FACTS[key] || LEVEL_FACTS[li] || lv.fact, pretend: li === 10 || li === 11 });
+  }));
+  return ALBUM;
+}
+// cards from before the album existed: every world in a level you have finished
+LEVELS.forEach((lv, li) => { if (S.stars[li]) lv.bodies.forEach(d => { if (!d.star && !d.hole) S.album[d.say || d.name] = 1; }); });
+const thumbs = {};
+function thumb(e) {
+  if (thumbs[e.key]) return thumbs[e.key];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), d = e.d;
+  if (d.galaxy) { g.fillStyle = '#000'; g.globalCompositeOperation = 'lighter'; g.drawImage((d.irregular ? cloudyTex : galaxyTex).image, 0, 0, 128, 128); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#' + new THREE.Color(d.color).getHexString(); g.fillRect(0, 0, 128, 128); g.globalCompositeOperation = 'destination-in'; g.drawImage((d.irregular ? cloudyTex : galaxyTex).image, 0, 0, 128, 128); }
+  else if (d.baby) { const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, '#fff'); rg.addColorStop(0.35, '#' + new THREE.Color(d.color).getHexString()); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); }
+  else {
+    const R = d.rings ? 36 : 54, tex = surface(d.look, d.color).image;
+    if (d.rings) { g.strokeStyle = 'rgba(230,210,170,.85)'; g.lineWidth = 9; g.beginPath(); g.ellipse(64, 64, 60, 16, -0.3, 0, Math.PI * 2); g.stroke(); }
+    g.save(); g.beginPath(); g.arc(64, 64, R, 0, 7); g.clip(); g.drawImage(tex, 0, 0, tex.width / 2, tex.height, 64 - R, 64 - R, R * 2, R * 2);
+    const sh = g.createRadialGradient(64 - R * 0.4, 64 - R * 0.4, R * 0.1, 64, 64, R); sh.addColorStop(0, 'rgba(255,255,255,.25)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = sh; g.fillRect(0, 0, 128, 128); g.restore();
+    if (d.rings) { g.strokeStyle = 'rgba(230,210,170,.85)'; g.lineWidth = 9; g.beginPath(); g.ellipse(64, 64, 60, 16, -0.3, 0, Math.PI); g.stroke(); }
+  }
+  return (thumbs[e.key] = c.toDataURL());
+}
+function albumCount() { const l = albumList(); return [l.filter(e => S.album[e.key]).length, l.length]; }
+function openAlbum() {
+  audio(); clearTimeout(winT); stopLook();
+  game.state = 'album'; level.visible = false; sunGroup.visible = false;
+  ['title', 'win', 'hud', 'pip', 'look'].forEach(id => $(id).classList.add('hide')); $('album').classList.remove('hide');
+  const [n, all] = albumCount(); $('albumSub').textContent = n + ' of ' + all + ' cards. Wake worlds in the levels to get more!';
+  const box = $('albumGrid'); box.innerHTML = '';
+  let ch = -1;
+  albumList().forEach((e, i) => {
+    const c = LEVELS[e.li].chapter || (e.li >= 10 ? 1 : 0);
+    if (c !== ch) { ch = c; const h = document.createElement('div'); h.className = 'chap'; h.textContent = CHAPTERS[c]; box.appendChild(h); }
+    const got = !!S.album[e.key], b = document.createElement('button');
+    b.className = 'acard' + (got ? '' : ' lock');
+    b.innerHTML = '<img alt="" src="' + thumb(e) + '">' + (got ? e.key : '?') + '<small>' + (got ? LEVELS[e.li].name : 'Level ' + (e.li + 1)) + '</small>';
+    b.addEventListener('click', () => { if (got) openLook(i); else { toast('Wake it in level ' + (e.li + 1) + '!'); tone(180, 0.3, 0.06, 'triangle'); } });
+    box.appendChild(b);
+  });
+}
+const lookG = new THREE.Group(); lookG.visible = false; scene.add(lookG);
+let lookI = 0, lookMesh = null;
+function openLook(i) {
+  audio(); lookI = i; const e = albumList()[i], d = e.d;
+  game.state = 'look'; $('album').classList.add('hide'); $('look').classList.remove('hide');
+  while (lookG.children.length) lookG.remove(lookG.children[0]);
+  const tall = camera.aspect < 1, size = tall ? 6.5 : 5.2, g = new THREE.Group(); lookG.add(g);
+  if (d.galaxy) { lookMesh = new THREE.Mesh(new THREE.CircleGeometry(size * 1.5, 64), new THREE.MeshBasicMaterial({ map: d.irregular ? cloudyTex : galaxyTex, color: d.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); lookMesh.rotation.x = -Math.PI / 2 + 0.6; g.add(lookMesh); lookMesh.userData.flat = true; }
+  else if (d.baby) { lookMesh = new THREE.Mesh(new THREE.SphereGeometry(size * 0.45, 40, 28), new THREE.MeshBasicMaterial({ color: d.color })); g.add(lookMesh); g.add(glow(d.color, size * 3.5, 0.9)); }
+  else {
+    lookMesh = new THREE.Mesh(new THREE.SphereGeometry(size, 64, 40), new THREE.MeshStandardMaterial({ map: surface(d.look, d.color), roughness: 0.85, emissive: new THREE.Color(d.color), emissiveIntensity: 0.12 })); lookMesh.rotation.z = 0.25; g.add(lookMesh);
+    if (d.rings) { const s = size / d.r, ring = new THREE.Mesh(new THREE.RingGeometry(d.rings[0] * s, d.rings[1] * s, 96), new THREE.MeshBasicMaterial({ color: 0xe8d8a8, transparent: true, opacity: 0.65, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.rotateOnWorldAxis(tall ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), tall ? -1.1 : -1.1); if (d.ringTilt) ring.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), 1.2); g.add(ring); }
+    g.add(glow(d.color, size * 3, 0.25));
+  }
+  songPos(0, tall ? 5 : 3.5, g.position); g.position.y = 2;
+  lookG.visible = true; sunLight.position.set(-20, 18, -10); sunLight.intensity = 2.4; starLight.intensity = 0;
+  $('lookName').textContent = (e.d.say || e.d.name); $('lookFrom').textContent = (e.pretend ? 'Pretend world · ' : '') + 'from ' + LEVELS[e.li].icon + ' ' + LEVELS[e.li].name;
+  $('lookFact').textContent = '💡 ' + e.fact;
+  tone(noteOfKey(i), 1.0, 0.08, 'sine');
+}
+const noteOfKey = (i) => SCALE[i % SCALE.length];
+function stepLook(k) { const l = albumList(); let i = lookI; for (let n = 0; n < l.length; n++) { i = (i + k + l.length) % l.length; if (S.album[l[i].key]) { openLook(i); return; } } }
+function stopLook() { lookG.visible = false; $('look').classList.add('hide'); }
+$('bAlbum').addEventListener('click', openAlbum);
+$('bAlbumDone').addEventListener('click', () => { $('album').classList.add('hide'); home(); });
+$('bLookBack').addEventListener('click', openAlbum);
+$('bPrev').addEventListener('click', () => stepLook(-1));
+$('bNextCard').addEventListener('click', () => stepLook(1));
+
 /* ----------------------------- aiming: pull back and let go ----------------------------- */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
 function toWorld(cx, cy, out) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, out); }
@@ -1158,7 +1289,8 @@ const _a = { x: 0, z: 0 }, _v = new THREE.Vector3(), awayFromSun = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
-  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song' && game.state !== 'make' && game.state !== 'night';
+  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song' && game.state !== 'make' && game.state !== 'night' && game.state !== 'album' && game.state !== 'look';
+  if (game.state === 'look' && lookMesh) { if (lookMesh.userData.flat) lookMesh.rotation.z += dt * 0.2; else lookMesh.rotation.y += dt * 0.35; }
   if (game.state === 'night') nightFrame(dt, now);
   if (game.state === 'make') { game.t += dt; for (const b of bodies) { bodyPos(b, game.t, _bp); b.g.position.copy(_bp); if (b.mesh) b.mesh.rotation.y += dt * 0.4; if (b.zzz) b.zzz.forEach(z => z.material.opacity = 0); if (b.wr) b.wr.material.opacity = 0; if (!b.star && !b.hole) { b.mesh.material.color.set(0xffffff); b.mesh.material.emissiveIntensity = 0.18; b.halo.material.opacity = 0.4; b.label.material.opacity = 0.9; if (b.ring) b.ring.material.color.set(0xffffff); } } const mid = bodies[0]; starLight.position.set(mid.g.position.x, 0.5, mid.g.position.z); }
   if (game.state === 'song') songFrame(dt, now);
@@ -1214,7 +1346,7 @@ function frame(now) {
   comet.position.copy(game.p);
   if (L) { if (L.noSun) awayFromSun.copy(game.v).negate().normalize(); else awayFromSun.set(game.p.x - L.sun[0], 0, game.p.z - L.sun[1]).normalize(); }
   // in the shop, Little Comet flies loops so you can see the tail you picked
-  const loop = game.state === 'shop' || game.state === 'title';
+  const loop = game.state === 'shop' || game.state === 'title' || game.state === 'album';
   if (loop) {
     const a = now * 0.0011, tall = camera.aspect < 1, R = tall ? 7 : 8.5;
     const cx = tall ? 8 : 0, cz = tall ? 0 : -6.5;
@@ -1266,7 +1398,7 @@ function frame(now) {
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
 drawLevels(); wearLook(); level.visible = false; sunGroup.visible = false;
-export const BUILD = { n: 8, date: '2026-12-18', note: 'Far, Far Away: a star nursery, a pulsar with zooming beams, the middle of the Milky Way, and whole galaxies.' };
+export const BUILD = { n: 9, date: '2026-12-18', note: 'The Space Album: a card with a true fact for every world you wake, and a big spinning look at each one.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, extrasTest: (x, z, t, vx, vz) => { const s = { vx, vz, cool: 0 }; extras(x, z, t, s); return Math.hypot(s.vx, s.vz); }, genSky, checkSky, readySky, todaySky, surpriseSky, openNight, todayKey, CONS, CONS_TOTAL, get dayL() { return dayL; }, playSky: (lv) => { dayL = lv; startLevel(DAY); }, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openAlbum, openLook, albumList, albumCount, extrasTest: (x, z, t, vx, vz) => { const s = { vx, vz, cool: 0 }; extras(x, z, t, s); return Math.hypot(s.vx, s.vz); }, genSky, checkSky, readySky, todaySky, surpriseSky, openNight, todayKey, CONS, CONS_TOTAL, get dayL() { return dayL; }, playSky: (lv) => { dayL = lv; startLevel(DAY); }, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });
