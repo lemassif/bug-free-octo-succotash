@@ -1,6 +1,6 @@
 // PING! engine test: every cave is the same each time, and Dot can fly from home
 // to every pup and every moth and back. Run: node tests/ping/engine.mjs
-import { LEVELS, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
+import { LEVELS, BATS, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
 let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 const t0 = Date.now();
 LEVELS.forEach((lv, i) => {
@@ -28,6 +28,12 @@ LEVELS.forEach((lv, i) => {
   ok(c.pools.length === lv.pools, tag + `: ${lv.pools} pools (${c.pools.length})`);
   if (lv.moss) ok(counts[MAT.MOSS] > lv.moss * 3, tag + ': there is moss');
   c.pools.forEach((p, k) => { for (let x = p.x0; x <= p.x1; x++) ok(!c.grid[p.y * c.W + x] && c.grid[(p.y + 1) * c.W + x], tag + `: pool ${k + 1} lies on a floor`); ok(path(c, c.home, { x: (p.x0 + p.x1 + 1) / 2, y: p.y - 0.5 }), tag + `: Dot can fly to pool ${k + 1}`); });
+  // the hidden bat friend: a real species, asleep somewhere Dot can fly to
+  ok(c.friend && BATS.some(b => b.id === c.friend.id), tag + ': a bat friend hides here');
+  if (c.friend) { ok(path(c, c.home, c.friend), tag + ': Dot can fly to the bat friend'); ok(c.friend.x === c2.friend.x && c.friend.y === c2.friend.y, tag + ': the friend is in the same place every time'); }
   console.log(`${tag}: ${c.W}x${c.H}, ${c.pups.length} pups, ${c.moths.length} moths, ${counts[1]} moss, ${c.crystals.length} crystals, ${c.pools.length} pools, farthest pup ${longest} cells away`);
 });
+// every album bat: a cave hides it or a bonus earns it, and every fact is short and has no em dash
+BATS.forEach(b => { ok(LEVELS.some(l => l.friend === b.id) || b.bonus, `album: ${b.name} can be found`); ok(!/\u2014/.test(b.fact + b.name + (b.bonus || '')), `album: ${b.name} has no em dash`); ok(b.fact.split(' ').length <= 26, `album: ${b.name} fact is short`); });
+ok(new Set(LEVELS.map(l => l.friend)).size === LEVELS.length, 'every cave hides a different friend');
 console.log(fails ? fails + ' FAILED' : `all checks passed (${Date.now() - t0} ms)`); process.exit(fails ? 1 : 0);

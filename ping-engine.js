@@ -28,30 +28,45 @@ export const THEMES = {
 };
 
 export const LEVELS = [
-  { name: 'Hello, Dark', icon: '🦇', theme: 'blue', seed: 11, moss: 0, crystals: 1, pools: 1, W: 56, H: 34, len: 34, branches: 0, pups: 1, moths: 5, rad: [2.6, 3.4], twist: 0.5,
+  { name: 'Hello, Dark', icon: '🦇', theme: 'blue', seed: 11, friend: 'littlebrown', moss: 0, crystals: 1, pools: 1, W: 56, H: 34, len: 34, branches: 0, pups: 1, moths: 5, rad: [2.6, 3.4], twist: 0.5,
     teach: 'It is dark! Tap PING. Your squeak bounces off the rock, and the walls light up.',
     fact: 'Bats are the only mammals that can really fly.' },
-  { name: 'Listen!', icon: '👂', theme: 'blue', seed: 27, moss: 2, crystals: 1, pools: 1, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
+  { name: 'Listen!', icon: '👂', theme: 'blue', seed: 27, friend: 'fruit', moss: 2, crystals: 1, pools: 1, W: 64, H: 40, len: 40, branches: 1, pups: 2, moths: 7, rad: [2.4, 3.2], twist: 0.7,
     teach: 'Hear that? A pup is calling eep! Fly toward the sound.',
     fact: 'Most bat squeaks are too high for people to hear. Bats can hear them just fine.' },
-  { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, moss: 9, crystals: 1, pools: 1, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
+  { name: 'Twisty Tunnel', icon: '🌀', theme: 'green', seed: 5, friend: 'white', moss: 9, crystals: 1, pools: 1, W: 72, H: 46, len: 60, branches: 1, pups: 2, moths: 9, rad: [2.1, 2.9], twist: 1.2,
     teach: 'A twisty tunnel! Squeak often so you do not bonk.',
     fact: 'Bats are not blind. Many bats can see, but in the dark they use sound.' },
-  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
+  { name: 'Crystal Cave', icon: '💎', theme: 'purple', seed: 42, friend: 'bumblebee', moss: 1, crystals: 9, pools: 2, W: 80, H: 50, len: 56, branches: 2, pups: 3, moths: 10, rad: [2.2, 3.2], twist: 0.9,
     teach: 'Three pups are lost in the crystals. Find them all, then take them home.',
     fact: 'A bat wing is like a hand. Long finger bones hold up thin, stretchy skin.' },
-  { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, moss: 2, crystals: 3, pools: 2, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
+  { name: 'Far Echo', icon: '📣', theme: 'amber', seed: 77, friend: 'spotted', moss: 2, crystals: 3, pools: 2, W: 90, H: 56, len: 72, branches: 2, pups: 3, moths: 12, rad: [2.0, 3.0], twist: 0.8,
     teach: 'Listen to the echo. A fast echo means the rock is close. A slow echo means it is far.',
     fact: 'Sound moves through air at about 343 meters every second. Bats time their echoes to know how far away things are.' },
-  { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, moss: 10, crystals: 2, pools: 2, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
+  { name: 'Moth Party', icon: '🦋', theme: 'green', seed: 9, friend: 'freetail', moss: 10, crystals: 2, pools: 2, W: 90, H: 60, len: 64, branches: 3, pups: 3, moths: 24, rad: [2.3, 3.3], twist: 1.0,
     teach: 'So many moths! Bats find their dinner by squeaking, too.',
     fact: 'Some bats can catch more than a thousand tiny bugs in one night.' },
-  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
+  { name: 'Deep Down', icon: '⬇️', theme: 'pink', seed: 123, friend: 'bulldog', moss: 3, crystals: 5, pools: 3, W: 100, H: 66, len: 86, branches: 3, pups: 4, moths: 16, rad: [1.9, 2.8], twist: 1.1,
     teach: 'A deep, big cave. Four pups are calling. Who is the farthest?',
     fact: 'A mother bat can find her own pup in a crowded cave by its voice and its smell.' },
-  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
+  { name: 'Big Bat Home', icon: '🏠', theme: 'amber', seed: 2024, friend: 'longnose', moss: 6, crystals: 6, pools: 4, W: 112, H: 72, len: 100, branches: 4, pups: 5, moths: 20, rad: [1.9, 3.0], twist: 1.0,
     teach: 'The biggest cave of all. Bring all five pups home to Mama!',
     fact: 'Bracken Cave in Texas is home to millions of bats in the summer. At sunset they fly out in a long, swirly cloud.' }
+];
+
+// The Bat Album: real bats from around the world, with true facts (checked).
+// Each cave hides one, asleep in a quiet corner. Two more are earned.
+export const BATS = [
+  { id: 'littlebrown', name: 'Little Brown Bat', where: 'North America', color: '#8a6a4a', ear: 1, fact: 'A little brown bat can live more than 30 years. That is a long life for a tiny animal!' },
+  { id: 'fruit', name: 'Egyptian Fruit Bat', where: 'Africa and the Middle East', color: '#7a6858', ear: 0.8, fact: 'It eats fruit. To find its way in a dark cave, it makes clicks with its tongue and listens for the echo.' },
+  { id: 'white', name: 'Honduran White Bat', where: 'Central America', color: '#f2f0ea', ear: 1, nose: '#ffd23a', fact: 'This fluffy white bat nibbles a big leaf so it folds down like a tent. Then it sleeps under it.' },
+  { id: 'bumblebee', name: 'Bumblebee Bat', where: 'Thailand and Myanmar', color: '#a08070', ear: 1.1, small: true, fact: 'One of the smallest mammals in the world. It weighs about as much as a penny!' },
+  { id: 'spotted', name: 'Spotted Bat', where: 'North America', color: '#2a2230', ear: 1.9, spots: true, fact: 'It has giant pink ears and white spots. Its squeak is low enough for people to hear!' },
+  { id: 'freetail', name: 'Mexican Free-tailed Bat', where: 'North and South America', color: '#6a5a50', ear: 1, fact: 'It flies very, very fast. Millions of them live together in Bracken Cave in Texas.' },
+  { id: 'bulldog', name: 'Fishing Bat', where: 'Central and South America', color: '#c88a50', ear: 1, fact: 'The greater bulldog bat listens for ripples on the water. Then it grabs a fish with its big feet!' },
+  { id: 'longnose', name: 'Long-nosed Bat', where: 'Mexico and the southwest United States', color: '#a08870', ear: 0.8, nose: '#d0a080', fact: 'It drinks sweet nectar from cactus flowers and carries pollen from flower to flower.' },
+  { id: 'pallid', name: 'Pallid Bat', where: 'North America', color: '#e2c898', ear: 1.6, bonus: 'Eat every moth in a cave.', fact: 'It can hear a bug walking on the ground. Then it lands and catches it!' },
+  { id: 'flyingfox', name: 'Flying Fox', where: 'Asia and Australia', color: '#5a3a2a', ear: 0.7, big: true, bonus: 'Bring every pup home in all 8 caves.', fact: 'One of the biggest bats. It eats fruit and flowers and finds them with its big eyes and good nose.' }
 ];
 
 /* ----------------------------- carving a cave ----------------------------- */
@@ -85,14 +100,15 @@ export function makeCave(lv) {
     const e = pts[pts.length - 1]; carve(e.x, e.y, lv.rad[1]); ends.push(e);
   }
   // a few dead-end pockets just for exploring
-  for (let k = 0; k < Math.floor(lv.len / 25); k++) { const f = main[Math.floor(r() * main.length)]; walk(f.x, f.y, r() * Math.PI * 2, 8 + Math.floor(r() * 10), lv.rad[0] * 0.8, lv.rad[1] * 0.8); }
+  const pockets = [];
+  for (let k = 0; k < Math.floor(lv.len / 25); k++) { const f = main[Math.floor(r() * main.length)]; const pk = walk(f.x, f.y, r() * Math.PI * 2, 8 + Math.floor(r() * 10), lv.rad[0] * 0.8, lv.rad[1] * 0.8); if (pk.length) pockets.push(pk[pk.length - 1]); }
   // round off the corners: rock with lots of air around it crumbles away
   for (let pass = 0; pass < 2; pass++) {
     const g2 = grid.slice();
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { if (!grid[y * W + x]) continue; let air = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!grid[(y + j) * W + x + i]) air++; if (air >= 5) g2[y * W + x] = 0; }
     grid.set(g2);
   }
-  const cave = { W, H, grid, home, pups: [], moths: [] };
+  const cave = { W, H, grid, home, pups: [], moths: [], pockets };
   // the pups wait at the far ends: farthest from home first
   ends.sort((a, b) => Math.hypot(b.x - home.x, b.y - home.y) - Math.hypot(a.x - home.x, a.y - home.y));
   for (let i = 0; i < lv.pups; i++) { const e = ends[i % ends.length]; const off = i >= ends.length ? 1.2 : 0; cave.pups.push(openNear(cave, e.x + off, e.y)); }
@@ -140,6 +156,14 @@ export function dress(cave, lv) {
     pools.push({ x0, x1, y }); k++;
   }
   Object.assign(cave, { mat, cid, crystals, pools });
+  // a bat friend sleeps in a quiet corner: a dead-end pocket if there is one, away from home and the pups
+  if (lv.friend) {
+    const okSpot = (p) => p && !solid(cave, p.x, p.y) && Math.hypot(p.x - home.x, p.y - home.y) > 10 && cave.pups.every(q => Math.hypot(q.x - p.x, q.y - p.y) > 5) && !!path(cave, home, p);
+    let f = null;
+    for (const pk of (cave.pockets || [])) { const p = openNear(cave, pk.x, pk.y); if (okSpot(p)) { f = p; break; } }
+    for (let t = 0; !f && t < 3000; t++) { const p = { x: 2 + r() * (W - 4), y: 2 + r() * (H - 4) }; if (roomy(cave, p.x, p.y, 1.1) && okSpot(p)) f = p; }
+    cave.friend = f ? { x: f.x, y: f.y, id: lv.friend } : null;
+  }
   return cave;
 }
 export function solid(c, x, y) { const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= c.W || j >= c.H) return true; return c.grid[j * c.W + i] === 1; }

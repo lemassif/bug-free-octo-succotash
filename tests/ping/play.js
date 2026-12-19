@@ -113,6 +113,21 @@ const FLY = `(async (tx, ty, ms) => {
     const near = E2.reduce((a, b) => a[0] < b[0] ? a : b), far = E2.reduce((a, b) => a[0] > b[0] ? a : b);
     ok(near[1] < far[1], `the closest rock answers first (${near[1].toFixed(2)}s before ${far[1].toFixed(2)}s)`);
   }
+  // build 4: a bat friend sleeps in the cave; squeak to see it, touch it to keep its album card
+  {
+    const F = await page.evaluate(async () => {
+      const P = window.PING, g = P.game; P.startLevel(1); await new Promise(r => setTimeout(r, 200));
+      const f = g.friend; P.teleport(f.x - 3, f.y); await new Promise(r => setTimeout(r, 300)); P.ping(); await new Promise(r => setTimeout(r, 500));
+      const lit = g.t - f.seen < 3;
+      return { lit, id: f.id };
+    });
+    await page.screenshot({ path: path.join(OUT, '07e-friend-asleep.png') });
+    ok(F.lit && F.id === 'fruit', 'a squeak shows the sleeping bat friend (' + F.id + ')');
+    const r = await page.evaluate(`${FLY}(window.PING.game.friend.x, window.PING.game.friend.y, 15000)`);
+    await page.waitForTimeout(300);
+    ok(r === 'there' && await page.evaluate(() => window.PING.S.album.fruit === true), 'touching the friend puts its card in the Bat Album (' + r + ')');
+    await page.screenshot({ path: path.join(OUT, '07f-friend-met.png') });
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');
@@ -136,6 +151,11 @@ const FLY = `(async (tx, ty, ms) => {
   const saved = await page.evaluate(() => window.PING.S);
   ok(Object.keys(saved.done).length === 8 && saved.moths[0] >= 0 && saved.sound === true, 'progress survives a reload ' + JSON.stringify(saved.moths));
   ok((await page.$$('#levels .lv.locked')).length === 0, 'all caves open after finishing them');
+  ok(await page.evaluate(() => window.PING.S.album.flyingfox === true), 'finishing every cave earns the Flying Fox card');
+  await page.click('#bAlbum'); await page.waitForTimeout(300);
+  ok((await page.$$('#albG .acard')).length === 10 && (await page.$$('#albG .acard.none')).length <= 8, 'the Bat Album shows 10 cards');
+  await page.screenshot({ path: path.join(OUT, '09b-album.png') });
+  await page.click('#albBack'); await page.waitForTimeout(200);
   await page.waitForTimeout(1500); await page.screenshot({ path: path.join(OUT, '09-title-done.png') });
 
   // a tall screen (iPad portrait)
