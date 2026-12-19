@@ -35,7 +35,12 @@
     box-shadow: 0 0 0 6px rgba(90,220,255,.18), 0 0 40px rgba(90,220,255,.55), 0 6px 0 #073058; text-shadow: 0 2px 0 rgba(0,40,80,.5); }
   #pingBtn b { display: block; font-size: 34px; line-height: 1; }
   #pingBtn:active, #pingBtn.hit { transform: translateY(4px) scale(.97); box-shadow: 0 0 0 14px rgba(90,220,255,.1), 0 0 60px rgba(90,220,255,.8), 0 2px 0 #073058; }
-  #hint { position: fixed; z-index: 3; left: max(14px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); pointer-events: none; font-weight: 800; font-size: 15px; opacity: .65; max-width: 50vw; }
+  #listenBtn { position: fixed; z-index: 4; right: calc(max(18px, env(safe-area-inset-right)) + 22px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 142px); width: 84px; height: 84px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #ffc4e6, #e0559e 62%, #8a2a62); color: #fff; font-weight: 900; font-size: 15px; box-shadow: 0 0 0 5px rgba(255,140,200,.16), 0 0 28px rgba(255,140,200,.45), 0 5px 0 #5a1840; text-shadow: 0 2px 0 rgba(80,0,40,.5); }
+  #listenBtn b { display: block; font-size: 28px; line-height: 1.05; }
+  #listenBtn:active, #listenBtn.hit { transform: translateY(3px) scale(.97); }
+  #listenBtn.wait { opacity: .45; }
+  #hint { position: fixed; z-index: 3; left: max(14px, env(safe-area-inset-left)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 96px); pointer-events: none; font-weight: 800; font-size: 15px; opacity: .65; max-width: 50vw; }
 
   .screen { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .card { width: min(560px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(180deg, rgba(14, 26, 58, .92), rgba(8, 14, 34, .95)); border: 1px solid rgba(120,200,255,.3);
@@ -59,7 +64,7 @@
   #resS { font-size: 30px; margin: 8px 0; }
   #resF { font-size: 17px; font-weight: 700; line-height: 1.4; background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; margin: 10px 0; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 20px; font-weight: 800; background: #050a18; }
-  @media (max-width: 560px) { #levels { grid-template-columns: repeat(2, 1fr); } #pingBtn { width: 108px; height: 108px; font-size: 24px; } #counts .chip { min-width: 60px; font-size: 17px; padding: 6px 9px; } #lvlName { font-size: 15px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #lvlName small { display: none; } #say { top: calc(max(10px, env(safe-area-inset-top)) + 62px); font-size: 15px; } }
+  @media (max-width: 560px) { #levels { grid-template-columns: repeat(2, 1fr); } #pingBtn { width: 108px; height: 108px; font-size: 24px; } #listenBtn { width: 72px; height: 72px; font-size: 13px; right: calc(max(18px, env(safe-area-inset-right)) + 18px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 120px); } #listenBtn b { font-size: 24px; } #hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); } #counts .chip { min-width: 60px; font-size: 17px; padding: 6px 9px; } #lvlName { font-size: 15px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #lvlName small { display: none; } #say { top: calc(max(10px, env(safe-area-inset-top)) + 62px); font-size: 15px; } }
 </style>
 </head>
 <body>
@@ -71,13 +76,14 @@
   <div id="btns"><button id="bSnd" aria-label="Sound">🔊</button><button id="bHome" aria-label="Menu">🏠</button></div>
 </div>
 <div id="say" class="hide"></div>
-<div id="hint" class="hide">Touch and hold to fly. Tap PING to see.</div>
+<div id="hint" class="hide">Touch and hold to fly. Tap PING to see. Tap LISTEN to hear the pups.</div>
+<button id="listenBtn" class="hide" aria-label="Listen"><b>👂</b>LISTEN</button>
 <button id="pingBtn" class="hide" aria-label="Ping"><b>🔊</b>PING</button>
 
 <div id="title" class="screen">
   <div class="card">
     <h1>PING!</h1>
-    <div class="sub">🦇 Dot is a little bat. She sees with sound.<br>Squeak, listen for the echo, and bring the lost pups home.</div>
+    <div class="sub">🦇 Dot is a little bat. She sees with sound.<br>Squeak, listen for the echo, and bring the lost pups home.<br><small style="opacity:.75">🎧 Best with headphones!</small></div>
     <div class="row"><button class="btn big" id="bPlay">🔊 PLAY</button></div>
     <div id="levels"></div>
     
@@ -116,7 +122,7 @@
    ================================================================ */
 import { LEVELS, THEMES, MAT, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
 
-export const BUILD = { n: 2, date: '2026-12-19', note: 'Walls of hard rock, soft moss, singing crystal and mirror water, each with its own glow and echo.' };
+export const BUILD = { n: 3, date: '2026-12-19', note: 'LISTEN: Dot holds still and hears every pup, and the Echo Picture shows near echoes come back fast and far ones slow.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'), ctx = cv.getContext('2d');
@@ -140,7 +146,7 @@ function loadLevel(i) {
   // the rock cells that touch air: the cave's walls
   game.edge = new Uint8Array(cave.W * cave.H);
   for (let y = 1; y < cave.H - 1; y++) for (let x = 1; x < cave.W - 1; x++) { const i = y * cave.W + x; if (cave.grid[i] && (!cave.grid[i - 1] || !cave.grid[i + 1] || !cave.grid[i - cave.W] || !cave.grid[i + cave.W])) game.edge[i] = 1; }
-  game.pending = []; game.ripples = []; game.sips = {}; game.pingN = 0; game.rings = []; game.calls = []; game.trail = []; game.words = [];
+  game.pending = []; game.echoes = []; game.echoT0 = -9; game.listenT = -9; game.listenCd = 0; game.hears = []; game.ripples = []; game.sips = {}; game.pingN = 0; game.rings = []; game.calls = []; game.trail = []; game.words = [];
   game.bat = { x: cave.home.x + 1.5, y: cave.home.y, vx: 0, vy: 0, face: 1, flap: 0 };
   game.pups = cave.pups.map((p, k) => ({ x: p.x, y: p.y, hx: p.x, hy: p.y, state: 'lost', seen: -1e9, callT: 1.5 + k * 1.3, ph: Math.random() * 6 }));
   game.moths = cave.moths.map(m => ({ x: m.x, y: m.y, hx: m.x, hy: m.y, got: false, seen: -1e9, ph: Math.random() * 6 }));
@@ -163,7 +169,21 @@ function ping(fromX, fromY, quiet) {
   // moths and pups light up too, if the sound can reach them
   const see = (o) => { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy); if (d > PING_RANGE) return; const h = raycast(cave, x, y, dx / d, dy / d, d); if (h.d >= d - 0.4) o.seen = Math.max(o.seen, now + d / SOUND_SPEED); };
   game.moths.forEach(m => { if (!m.got) see(m); }); game.pups.forEach(p => { if (p.state === 'lost') see(p); });
-  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); }); }
+  if (!quiet) { sfx.squeak(); sectors.forEach((d, s) => { if (d < Infinity) sfx.echo(2 * d / SOUND_SPEED, Math.cos((s + 0.5) / 16 * Math.PI * 2), d, smat[s]); });
+    // the Echo Picture: every echo, placed by when it comes back
+    game.echoT0 = now; game.echoes = sectors.map((d, s) => d < Infinity ? { t: now + 2 * d / SOUND_SPEED, d, m: smat[s] } : null).filter(Boolean); }
+  return true;
+}
+// LISTEN: Dot holds still, and every lost pup calls one after another (or Mama, once they are all found)
+function listen() {
+  if (game.state !== 'play' || game.listenCd > 0) return false;
+  const now = game.t, lost = game.pups.filter(p => p.state === 'lost');
+  game.listenT = now; game.listenCd = 2.6; game.hears = [];
+  sfx.shh();
+  if (lost.length) lost.forEach((p, k) => { p.callT = now + 0.35 + k * 0.55; p.heard = true; });
+  else game.hears.push({ x: game.cave.home.x, y: game.cave.home.y, t0: now + 0.35, mama: true });
+  if (!lost.length) setTimeout(() => { const b = game.bat, h = game.cave.home; sfx.mama(clamp((h.x - b.x) / 14, -1, 1), Math.hypot(h.x - b.x, h.y - b.y)); }, 350);
+  if (!S.seen.listen) { S.seen.listen = true; save(); tell('Shh! Listen. Two ears tell Dot which way a sound comes from. It is louder in the ear that is closer.', 5000); }
   return true;
 }
 // Dot can feel the rock right next to her, and Mama's roost is always a little lit
@@ -195,7 +215,8 @@ function touched(p) {
 /* ----------------------------- each step of play ----------------------------- */
 const STEP = 1 / 120, MAXV = 7;
 function update(dt) {
-  game.t += dt; game.pingCd -= dt;
+  game.t += dt; game.pingCd -= dt; game.listenCd -= dt;
+  game.hears = game.hears.filter(h => game.t - h.t0 < 2.2);
   const b = game.bat, cave = game.cave, now = game.t;
   // reveal rock as the sound reaches it
   if (game.pending.length) { const keep = []; for (const p of game.pending) { if (p.t <= now) { lightWall(p.cell, now); touched(p); } else keep.push(p); } game.pending = keep; }
@@ -212,10 +233,11 @@ function update(dt) {
   const k = game.keys, kx = (k.ArrowRight || k.d ? 1 : 0) - (k.ArrowLeft || k.a ? 1 : 0), ky = (k.ArrowDown || k.s ? 1 : 0) - (k.ArrowUp || k.w ? 1 : 0);
   if (kx || ky) { const l = Math.hypot(kx, ky); tx = kx / l * MAXV * 0.85; ty = ky / l * MAXV * 0.85; want = true; }
   if (game.state === 'won') want = false;
+  const still = now - game.listenT < 1.8; if (still) want = false;
   let bump = 0;
   for (let s = 0; s < Math.ceil(dt / STEP); s++) {
     const h = Math.min(STEP, dt);
-    if (want) { const f = Math.min(1, h * 4); b.vx += (tx - b.vx) * f; b.vy += (ty - b.vy) * f; } else { b.vx *= 1 - h * 1.6; b.vy *= 1 - h * 1.6; b.vy += Math.sin(now * 3) * 0.6 * h; }
+    if (want) { const f = Math.min(1, h * 4); b.vx += (tx - b.vx) * f; b.vy += (ty - b.vy) * f; } else { const damp = still ? 6 : 1.6; b.vx *= 1 - h * damp; b.vy *= 1 - h * damp; if (!still) b.vy += Math.sin(now * 3) * 0.6 * h; }
     b.x += b.vx * h; b.y += b.vy * h;
     bump = Math.max(bump, collide(cave, b, BAT_R));
   }
@@ -247,7 +269,7 @@ function update(dt) {
     p.ph += dt * 6;
     if (p.state === 'lost') {
       p.y = p.hy + Math.sin(p.ph * 0.5) * 0.15;
-      if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); sfx.eep(clamp(dx / 14, -1, 1), d); }
+      if (now > p.callT) { p.callT = now + rnd(3.2, 5); const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); game.calls.push({ x: p.x, y: p.y, t0: now }); sfx.eep(clamp(dx / 14, -1, 1), d); if (p.heard) { p.heard = false; game.hears.push({ x: p.x, y: p.y, t0: now }); } }
       if (Math.hypot(p.x - b.x, p.y - b.y) < 1.3) { p.state = 'follow'; sfx.join(); game.words.push({ x: p.x, y: p.y - 0.8, t0: now, text: 'found me!' }); hud(); const left = game.pups.filter(q => q.state === 'lost').length; say(left ? 'You found a pup! ' + left + ' more to find.' : 'You found them all! Now take them home to Mama.', 3000); }
       if (Math.hypot(p.x - b.x, p.y - b.y) < 2.8) p.seen = Math.max(p.seen, now - 2.3);
     } else if (p.state === 'follow') {
@@ -352,7 +374,32 @@ function draw() {
   ctx.textAlign = 'center'; ctx.font = `900 ${Math.round(cs * 0.55)}px ui-rounded, system-ui, sans-serif`;
   game.words.forEach(w => { const age = now - w.t0, p = worldToScreen(w.x, w.y - age * 1.2); ctx.globalAlpha = Math.max(0, 1 - age / 1.2); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.strokeText(w.text, p.x, p.y); ctx.fillText(w.text, p.x, p.y); });
   ctx.globalAlpha = 1;
+  // LISTEN: little sound waves around Dot point to each call she hears (bigger when it is close)
+  game.hears.forEach(h => { const age = now - h.t0; if (age < 0) return; const dx = h.x - b.x, dy = h.y - b.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), loud = clamp(1 - d / 60, 0.25, 1);
+    const col = h.mama ? '255,200,90' : '255,140,200';
+    for (let k = 0; k < 3; k++) { const rr = cs * (1.5 + k * 0.45 + (age * 1.5) % 0.45); ctx.strokeStyle = `rgba(${col},${(Math.max(0, 1 - age / 2.2) * loud * (1 - k * 0.25)).toFixed(3)})`; ctx.lineWidth = 3 + loud * 3 - k; ctx.beginPath(); ctx.arc(bp.x, bp.y, rr, ang - 0.32, ang + 0.32); ctx.stroke(); }
+    const tx = bp.x + Math.cos(ang) * cs * 3.2, ty = bp.y + Math.sin(ang) * cs * 3.2; ctx.globalAlpha = Math.max(0, 1 - age / 2.2); ctx.font = `${Math.round(cs * (0.55 + loud * 0.4))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.mama ? '🏠' : '🦇', tx, ty); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; });
   if (game.state === 'play') edgeArrows();
+  if (game.state === 'play' || game.state === 'won') echoPicture();
+}
+// the Echo Picture: the squeak starts at the left, and each echo pops up when it comes back.
+// Close rock answers fast (near the left), far rock answers slow (near the right).
+const MAT_RGB = { [MAT.MOSS]: [110, 190, 110], [MAT.CRYSTAL]: [235, 200, 255], [MAT.WATER]: [120, 220, 255] };
+function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function echoPicture() {
+  const now = game.t, small = W < 560, w = Math.min(small ? 230 : 320, W - (small ? 150 : 190)), h = small ? 62 : 74, x = 14, y = H - 14 - h, T = 2 * PING_RANGE / SOUND_SPEED;
+  if (w < 120) return;
+  ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,20,44,.78)'; rrect(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = 'rgba(120,200,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
+  const ax = x + 30, aw = w - 44, base = y + h - 18, top = y + 20;
+  ctx.font = `800 ${small ? 11 : 12}px ui-rounded, system-ui, sans-serif`; ctx.fillStyle = 'rgba(232,246,255,.75)'; ctx.textAlign = 'left'; ctx.fillText('ECHO', x + 10, y + 15);
+  ctx.textAlign = 'right'; ctx.fillText('near', ax + 34, base + 14); ctx.fillText('far', ax + aw, base + 14); ctx.textAlign = 'left';
+  ctx.strokeStyle = 'rgba(232,246,255,.35)'; ctx.beginPath(); ctx.moveTo(ax, base); ctx.lineTo(ax + aw, base); ctx.stroke();
+  ctx.font = `${small ? 16 : 18}px system-ui`; ctx.fillText('🦇', x + 6, base + 2);
+  const since = now - game.echoT0, fade = since < T + 0.5 ? 1 : Math.max(0.35, 1 - (since - T - 0.5) / 3);
+  game.echoes.forEach(e => { if (now < e.t) return; const px = ax + (e.t - game.echoT0) / T * aw, loud = Math.max(0.15, 1 - e.d / PING_RANGE), bh = (base - top) * loud, fresh = now - e.t < 0.25;
+    const c = MAT_RGB[e.m] || game.theme.wall; ctx.fillStyle = fresh ? '#fff' : `rgba(${c},${fade.toFixed(3)})`; ctx.fillRect(px - 2.5, base - bh, 5, bh); });
+  if (since < T) { const cx = ax + since / T * aw; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, top - 4); ctx.lineTo(cx, base); ctx.stroke(); }
+  if (!game.echoes.length && since > T) { ctx.fillStyle = 'rgba(232,246,255,.55)'; ctx.fillText('Tap PING!', ax + 8, base - 14); }
 }
 // arrows at the edge of the screen: toward a calling pup, or toward home once everyone is found
 function edgeArrows() {
@@ -436,6 +483,8 @@ const sfx = {
     else if (m === MAT.WATER) tone(2600, 1800, 0.06, v * 1.2, delay, pan);
     else tone(2300, 1500, 0.07, v, delay, pan); },
   chime: (n, pan, delay) => { const f = NOTES[n % NOTES.length]; tone(f, 0, 0.9, 0.07, delay, pan); tone(f * 2, 0, 0.5, 0.025, delay + 0.01, pan); },
+  shh: () => tone(500, 300, 0.25, 0.03, 0, 0, 'triangle'),
+  mama: (pan, d) => { const v = 0.2 * Math.max(0.1, 1 - d / 70); tone(1300, 1700, 0.12, v, 0, pan); tone(1500, 1100, 0.14, v, 0.18, pan); },
   plip: (pan) => { tone(900, 1700, 0.06, 0.08, 0, pan); tone(700, 1300, 0.08, 0.04, 0.07, pan); },
   eep: (pan, d) => { const v = 0.22 * Math.max(0.08, 1 - d / 60); tone(1900, 2700, 0.09, v, 0, pan); tone(2100, 3000, 0.1, v, 0.14, pan); },
   moth: () => { tone(1320, 0, 0.25, 0.1, 0, 0, 'triangle'); tone(1760, 0, 0.3, 0.08, 0.06, 0, 'triangle'); },
@@ -451,14 +500,15 @@ cv.addEventListener('pointermove', (e) => { if (game.steer && e.pointerId === ga
 const lift = (e) => { if (game.steer && e.pointerId === game.steer.id) game.steer = null; };
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 $('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (game.state === 'play') { ping(); $('pingBtn').classList.add('hit'); setTimeout(() => $('pingBtn').classList.remove('hit'), 120); } });
-addEventListener('keydown', (e) => { game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); if (game.state === 'play') ping(); } });
+$('listenBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); if (listen()) { $('listenBtn').classList.add('hit'); setTimeout(() => $('listenBtn').classList.remove('hit'), 120); } });
+addEventListener('keydown', (e) => { if (e.key === 'l' || e.key === 'L') { audio(); listen(); } game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); if (game.state === 'play') ping(); } });
 addEventListener('keyup', (e) => { game.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('blur', () => { game.keys = {}; game.steer = null; });
 
 /* ----------------------------- screens ----------------------------- */
 function startLevel(i) {
   audio(); loadLevel(i); game.state = 'play'; S.last = i; save();
-  ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
+  ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'listenBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
   $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>Cave ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
   hud(); say(game.lv.teach, 6500);
   setTimeout(() => $('hint').classList.add('hide'), 9000);
@@ -477,11 +527,11 @@ function showResult() {
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
   btn('↻ Again', 'alt', () => startLevel(i));
   btn(last ? '🏠 Menu' : 'Next cave ▶', 'big go', () => last ? home() : startLevel(i + 1));
-  $('result').classList.remove('hide'); $('pingBtn').classList.add('hide');
+  $('result').classList.remove('hide'); $('pingBtn').classList.add('hide'); $('listenBtn').classList.add('hide');
 }
 function home() {
   game.state = 'title'; game.steer = null; game.auto = null;
-  ['hud', 'pingBtn', 'hint', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
+  ['hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'result'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
   loadLevel(0); drawLevels();
 }
 const unlocked = (i) => i === 0 || !!S.done[i - 1] || !!S.done[i];
@@ -512,6 +562,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - lastT) / 1000); lastT = now;
   update(dt);
+  $('listenBtn').classList.toggle('wait', game.listenCd > 0);
   if (sayQ.length && performance.now() > sayUntil + 300) { if (game.state === 'play') say(...sayQ.shift()); else sayQ.length = 0; }
   if (game.cave) { const b = game.bat, f = Math.min(1, dt * (game.state === 'title' ? 1 : 4)); game.cam.x += (b.x - game.cam.x) * f; game.cam.y += (b.y - game.cam.y) * f; }
   if (game.state === 'play' && ac && S.sound) { dripT -= dt; if (dripT < 0) { dripT = rnd(2.5, 6); sfx.drip(); } }
@@ -519,7 +570,7 @@ function frame(now) {
 }
 { const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 loadLevel(0); drawLevels();
-window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, home,
+window.PING = { ok: true, BUILD, game, S, LEVELS, startLevel, ping, listen, home,
   path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
   _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
 requestAnimationFrame((t) => { lastT = t; frame(t); });

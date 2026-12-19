@@ -15,6 +15,12 @@ and sing a little note back when the sound reaches them. Calm pools of water
 shine like a mirror and ripple when the squeak touches them, and Dot can skim
 a pool to sip, the way real bats drink while they fly.
 
+Tap LISTEN and Dot holds still and listens: every lost pup calls in turn,
+and little sound waves around Dot point to each one (bigger when it is
+close). Once every pup is found, Mama answers instead. The Echo Picture in the
+corner shows each echo as a bar when it comes back: close rock answers fast
+(near the left), far rock answers slow (near the right).
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -68,6 +74,12 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   the time an echo takes tells you how far away the rock is. The echo
   sounds like what it hit: quiet and dull from moss, bright from crystal,
   clean from water.
+- **LISTEN** (`listen()`): Dot stops for a moment and each lost pup's next
+  call is moved up, one after another, so she hears them all in stereo; a
+  wave points to each (`game.hears`). With no pups left, Mama calls.
+- **The Echo Picture** (`echoPicture()`): each of the 16 echoes from the last
+  squeak becomes a bar at time 2 × distance / `SOUND_SPEED` on a line from
+  "near" to "far", taller when louder, colored by what it hit.
 - **Pups** call every 3 to 5 seconds from where they are (panned, quieter
   when far), with a pink ripple and an arrow at the screen edge. A found
   pup follows Dot's own path, so it never goes through rock.
@@ -104,4 +116,5 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 3 | 2026-12-19 | New ways to listen: a LISTEN button (Dot holds still, every lost pup calls in turn and sound waves point to each; Mama answers when all are found), the Echo Picture (each echo pops up as a bar when it comes back, close rock fast and far rock slow), L key, a headphones tip on the title. |
 | 2 | 2026-12-19 | The sound show: walls are hard rock, soft moss (dim glow, quiet echo), crystal (pastel glow, little crystals, each cluster sings a note back) or calm water (mirror echo, ripples when the squeak touches it); Dot sips from pools as she skims them; a softer, prettier sound ring; Dot says what each new kind of wall is the first time she hears it. |

@@ -95,6 +95,24 @@ const FLY = `(async (tx, ty, ms) => {
     ok(sip, 'skimming a pool makes Dot sip');
     ok(await page.evaluate(() => { const g = window.PING.game; return g.cave.mat.some(v => v === 1) || window.PING.LEVELS[3].moss === 0; }), 'the cave has moss');
   }
+  // build 3: LISTEN makes Dot hold still and every lost pup call; the Echo Picture puts close echoes first
+  {
+    await page.evaluate(() => { const P = window.PING; P.startLevel(1); });
+    await page.waitForTimeout(300);
+    ok(await page.isVisible('#listenBtn'), 'the LISTEN button shows');
+    await page.evaluate(() => { const g = window.PING.game; g.bat.vx = 6; });
+    await page.click('#listenBtn'); await page.waitForTimeout(1700);
+    const L = await page.evaluate(() => { const g = window.PING.game; return { hears: g.hears.length, lost: g.pups.filter(p => p.state === 'lost').length, v: Math.hypot(g.bat.vx, g.bat.vy) }; });
+    await page.screenshot({ path: path.join(OUT, '07c-listen.png') });
+    ok(L.hears === L.lost && L.lost === 2, `every lost pup answers when Dot listens (${L.hears} of ${L.lost})`);
+    ok(L.v < 0.6, 'Dot holds still to listen (' + L.v.toFixed(2) + ')');
+    await page.waitForTimeout(1200); await page.click('#pingBtn'); await page.waitForTimeout(1900);
+    const E2 = await page.evaluate(() => { const g = window.PING.game; return g.echoes.map(e => [e.d, e.t - g.echoT0]); });
+    await page.screenshot({ path: path.join(OUT, '07d-echo-picture.png') });
+    ok(E2.length >= 8 && E2.every(([d, t]) => Math.abs(t - 2 * d / 30) < 1e-6), `the Echo Picture shows ${E2.length} echoes, each later when the rock is farther`);
+    const near = E2.reduce((a, b) => a[0] < b[0] ? a : b), far = E2.reduce((a, b) => a[0] > b[0] ? a : b);
+    ok(near[1] < far[1], `the closest rock answers first (${near[1].toFixed(2)}s before ${far[1].toFixed(2)}s)`);
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');
