@@ -156,6 +156,14 @@ async function waitState(page, want, ms) { const t0 = Date.now(); while (Date.no
   await page.screenshot({ path: path.join(OUT, '07e-bent.png') });
   await page.click('#resB .btn.go');
 
+  // Concrete Hills: a truss of plain concrete cracks where it is pulled, and Rivet says to use reinforced concrete there
+  await page.evaluate(() => { const B = window.BRIDGE; B.startLevel(14); const d = []; for (let i = 0; i < 4; i++) { const a = i * 3, b = a + 3, c = a + 1.5; d.push([a, 0, b, 0, 'road'], [a, 0, c, 2, 'concrete'], [c, 2, b, 0, 'concrete']); if (i < 3) d.push([c, 2, c + 3, 2, 'concrete']); } B.setDesign(d); });
+  ok(!!(await page.$('#m-concrete')) && !!(await page.$('#m-rcc')), 'concrete and reinforced concrete are in the tool bar');
+  await page.click('#bHint'); await page.waitForTimeout(200);
+  const ch = await page.evaluate(() => ({ say: document.getElementById('sayT').textContent, hl: window.BRIDGE.game.hl, m: window.BRIDGE.game.hl && window.BRIDGE.game.design[window.BRIDGE.game.hl.i][4] }));
+  ok(ch.hl && ch.hl.pull && ch.m === 'concrete' && /reinforced/.test(ch.say), 'Rivet points at a pulled concrete beam and says to use reinforced concrete ' + JSON.stringify(ch));
+  await page.screenshot({ path: path.join(OUT, '07f-concrete-hint.png') });
+
   // saves survive a reload
   await page.reload(); await page.waitForFunction(() => window.BRIDGE && window.BRIDGE.ok);
   const saved = await page.evaluate(() => ({ stars: window.BRIDGE.S.stars, d1: (window.BRIDGE.S.designs[1] || []).length }));

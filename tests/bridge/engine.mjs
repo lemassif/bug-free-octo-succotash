@@ -23,6 +23,17 @@ LEVELS.forEach((lv, i) => {
   const tc = makeCanyon({ gap: 10, vehicle: 'loco' }), tr = runTest(tc, d(2, 'steel'));
   check('a train can cross My Canyon on track', tc.train.length === 3 && tr.state === 'won', tr.state);
 }
+// Concrete Hills: plain concrete cracks when pulled. An all-concrete truss fails; the same truss in reinforced concrete holds.
+{ console.log('Concrete Hills');
+  const lv = LEVELS.find(l => l.name === 'Steel Inside'), tr = (m) => { const o = deckOnly(0, 12, 4); for (let i = 0; i < 4; i++) { const a = i * 3, b = a + 3, c = a + 1.5; o.push([a, 0, c, 2, m], [c, 2, b, 0, m]); if (i < 3) o.push([c, 2, c + 3, 2, m]); } return o; };
+  const plain = runTest(lv, tr('concrete')), rc = runTest(lv, tr('rcc'));
+  const firstSnap = plain.sim.beams.filter(b => b.broken).sort((a, b) => a.brokeAt - b.brokeAt)[0];
+  check('a plain concrete truss cracks, and the first beam to go was being pulled', plain.state === 'fell' && firstSnap && firstSnap.force > 0, plain.state);
+  check('the same truss in reinforced concrete holds the bus', rc.state === 'won', rc.state);
+  check('concrete is cheaper and stronger in a squeeze than steel, and much weaker in a pull', MATERIALS.concrete.cost < MATERIALS.steel.cost && MATERIALS.concrete.compression > MATERIALS.steel.compression && MATERIALS.concrete.tension < MATERIALS.wood.tension);
+  const arch = LEVELS.find(l => l.name === 'Concrete Arch'), allC = arch.idea.map(b => b[4] === 'wood' ? [...b.slice(0, 4), 'concrete'] : b);
+  check('in the arch, swapping the wood diagonals for concrete makes it fail', runTest(arch, allC).state === 'fell');
+}
 // a bridge that breaks: the snapped beams become two halves that hang from their joints or fall and splash
 { console.log('Broken pieces');
   const lv = LEVELS[1], sim = makeSim(lv, [[0, 0, 3, 0, 'road'], [3, 0, 6, 0, 'road']]);

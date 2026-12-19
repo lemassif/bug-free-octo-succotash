@@ -28,6 +28,9 @@ export const MATERIALS = {
   wood:  { name: 'Wood',  icon: '🪵', cost: 50,  density: 0.5,  maxLen: 3.5, compliance: 3e-5, tension: 300, compression: 260 },
   steel: { name: 'Steel', icon: '🔩', cost: 120, density: 0.8,  maxLen: 4.0, compliance: 6e-6, tension: 900, compression: 800 },
   cable: { name: 'Cable', icon: '🪢', cost: 40,  density: 0.15, maxLen: 11.0, compliance: 1e-5, tension: 800, compression: 0, cable: true },
+  // concrete: very strong when squeezed, weak when pulled (it cracks). Reinforced concrete has steel bars inside, so it can take a pull too.
+  concrete: { name: 'Concrete', icon: '🧱', cost: 35, density: 1.6, maxLen: 4.0, compliance: 8e-6, tension: 90, compression: 1100 },
+  rcc:      { name: 'Reinforced', icon: '🔗', cost: 85, density: 1.7, maxLen: 4.0, compliance: 7e-6, tension: 700, compression: 1100 },
   // railroad track: rails on wooden ties. Trains can only run on track.
   track: { name: 'Track', icon: '🛤️', cost: 110, density: 1.1, maxLen: 3.0, compliance: 1.6e-5, tension: 520, compression: 480, road: true, rail: true }
 };
@@ -105,9 +108,24 @@ export const LEVELS = [
   { world: 'rail', name: 'Freight Train', icon: '🚃', vehicle: 'loco', train: ['loco', 'wagon', 'wagon', 'wagon'], ground: [[-30, 0], [16, 46]], anchors: [[0, 0], [16, 0], [8, -3], [0, -2], [16, -2]], piers: [[8, -3]], towers: [[-0.5, 6], [16.5, 6]], mats: ['track', 'wood', 'steel', 'cable'], maxSag: 16 / 600, budget: 6100,
     teach: 'A long freight train! Use the pier, cables from the towers, and steel.',
     fact: 'Some freight trains are more than 3 kilometers long, with more than 100 cars.',
-    idea: [...deck(0, 16, 8, 'track'), [-0.5, 6, 2, 0, 'cable'], [-0.5, 6, 4, 0, 'cable'], [-0.5, 6, 6, 0, 'cable'], [16.5, 6, 10, 0, 'cable'], [16.5, 6, 12, 0, 'cable'], [16.5, 6, 14, 0, 'cable'], [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel']] }
+    idea: [...deck(0, 16, 8, 'track'), [-0.5, 6, 2, 0, 'cable'], [-0.5, 6, 4, 0, 'cable'], [-0.5, 6, 6, 0, 'cable'], [16.5, 6, 10, 0, 'cable'], [16.5, 6, 12, 0, 'cable'], [16.5, 6, 14, 0, 'cable'], [8, 0, 8, -3, 'steel'], [6, 0, 8, -3, 'steel'], [10, 0, 8, -3, 'steel']] },
+  /* Concrete Hills: concrete is cheap and very strong when it is squeezed, but it
+     cracks if it is pulled. Arches squeeze; reinforced concrete (with steel bars
+     inside) can be pulled too. */
+  { world: 'stone', unlock: 5, name: 'Concrete Arch', icon: '🧱', vehicle: 'truck', ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0], [0, -3], [12, -3]], mats: ['road', 'wood', 'concrete'], budget: 3100,
+    teach: 'Concrete is super strong when you squeeze it, but it cracks when you pull it. Build an arch: an arch only squeezes!',
+    fact: 'The Romans made a kind of concrete about 2,000 years ago. The dome of the Pantheon in Rome is made of it, and it is still standing.',
+    idea: [...deck(0, 12, 4), [0, -3, 3, -1.5, 'concrete'], [3, -1.5, 6, -1, 'concrete'], [6, -1, 9, -1.5, 'concrete'], [9, -1.5, 12, -3, 'concrete'], [3, 0, 3, -1.5, 'concrete'], [6, 0, 6, -1, 'concrete'], [9, 0, 9, -1.5, 'concrete'], [0, 0, 3, -1.5, 'wood'], [3, -1.5, 6, 0, 'wood'], [6, 0, 9, -1.5, 'wood'], [9, -1.5, 12, 0, 'wood']] },
+  { world: 'stone', name: 'Steel Inside', icon: '🔗', vehicle: 'bus', ground: [[-30, 0], [12, 42]], anchors: [[0, 0], [12, 0]], mats: ['road', 'wood', 'concrete', 'rcc'], budget: 4000,
+    teach: 'No low bolts this time. Beams that get pulled need reinforced concrete, with steel bars inside. Use the X-ray to see which ones!',
+    fact: 'Reinforced concrete has steel bars inside it. The concrete takes the squeeze and the steel takes the pull. Most big buildings and bridges today use it.',
+    idea: [...deck(0, 12, 4), [0, 0, 1.5, 2, 'rcc'], [1.5, 2, 3, 0, 'rcc'], [1.5, 2, 4.5, 2, 'concrete'], [3, 0, 4.5, 2, 'rcc'], [4.5, 2, 6, 0, 'rcc'], [4.5, 2, 7.5, 2, 'concrete'], [6, 0, 7.5, 2, 'rcc'], [7.5, 2, 9, 0, 'rcc'], [7.5, 2, 10.5, 2, 'concrete'], [9, 0, 10.5, 2, 'rcc'], [10.5, 2, 12, 0, 'rcc']] },
+  { world: 'stone', name: 'Viaduct', icon: '🏛️', vehicle: 'mixer', ground: [[-30, 0], [18, 48]], anchors: [[0, 0], [18, 0], [0, -3], [18, -3], [6, -3], [12, -3]], piers: [[6, -3], [12, -3]], mats: ['road', 'concrete', 'rcc', 'steel'], budget: 6800,
+    teach: 'A long valley with two piers. Make a row of arches, one from each pier to the next.',
+    fact: 'A viaduct is a long bridge made of many arches or spans in a row. Some carry trains, and some once carried water.',
+    idea: [...deck(0, 18, 12), ...[0, 6, 12].flatMap(x => [[x, -3, x + 1.5, -1.5, 'concrete'], [x + 1.5, -1.5, x + 3, -1, 'concrete'], [x + 3, -1, x + 4.5, -1.5, 'concrete'], [x + 4.5, -1.5, x + 6, -3, 'concrete'], [x + 1.5, 0, x + 1.5, -1.5, 'concrete'], [x + 3, 0, x + 3, -1, 'concrete'], [x + 4.5, 0, x + 4.5, -1.5, 'concrete'], [x, 0, x + 1.5, -1.5, 'rcc'], [x + 1.5, -1.5, x + 3, 0, 'rcc'], [x + 3, 0, x + 4.5, -1.5, 'rcc'], [x + 4.5, -1.5, x + 6, 0, 'rcc']]), [6, 0, 6, -3, 'concrete'], [12, 0, 12, -3, 'concrete']] }
 ];
-export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' } };
+export const WORLDS = { river: { name: 'River Canyon', icon: '🌊' }, rail: { name: 'Rail Valley', icon: '🚂' }, stone: { name: 'Concrete Hills', icon: '🏛️' } };
 
 /* My Canyon: a free-build level made from a few choices. The gap is 4 to 20 m,
    and you can add a rock pier in the middle, tall towers, and low bolts on the
@@ -127,11 +145,11 @@ export function makeCanyon(cfg) {
   if (c.low) anchors.push([0, -2], [g, -2]);
   if (c.pier) anchors.push([g / 2, -2.5]);
   const lv = { name: 'My Canyon', icon: '🏜️', sandbox: true, cfg: c, vehicle: c.vehicle, ground: [[-30, 0], [g, g + 30]], anchors, piers: c.pier ? [[g / 2, -2.5]] : [],
-    mats: ['road', 'wood', 'steel', 'cable'], budget: 0, idea: [],
+    mats: ['road', 'wood', 'steel', 'cable', 'concrete', 'rcc'], budget: 0, idea: [],
     teach: 'Your own canyon! Tap Canyon to change the gap, add a pier or towers, and pick a vehicle.',
     fact: CANYON_FACTS[(g + (c.pier ? 1 : 0) + (c.towers ? 2 : 0)) % CANYON_FACTS.length] };
   if (c.towers) lv.towers = [[-0.5, 6], [g + 0.5, 6]];
-  if (c.vehicle === 'loco') { lv.train = ['loco', 'wagon', 'wagon']; lv.mats = ['track', 'wood', 'steel', 'cable']; lv.maxSag = g / 600; }
+  if (c.vehicle === 'loco') { lv.train = ['loco', 'wagon', 'wagon']; lv.mats = ['track', 'wood', 'steel', 'cable', 'concrete', 'rcc']; lv.maxSag = g / 600; }
   return lv;
 }
 

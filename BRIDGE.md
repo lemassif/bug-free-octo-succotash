@@ -51,7 +51,9 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   vehicle's speed.
 - **Materials**: road (the deck, the only thing wheels touch), wood (cheap,
   weak, up to 3.5 m), steel (strong, stiff, up to 4 m), cable (pull only,
-  up to 11 m), track (the deck for trains, up to 3 m). The cost is coins per meter.
+  up to 11 m), track (the deck for trains, up to 3 m), concrete (cheap and
+  very strong in a squeeze, weak in a pull), reinforced concrete (strong both
+  ways). The cost is coins per meter.
 - **Trains**: `lv.train` lists the cars (`loco`, `wagon`); couplers keep them
   `COUPLER` apart. `lv.maxSag` is the stiffness limit; the engine keeps the
   deepest sag of any track joint while the train is over the river
@@ -101,8 +103,12 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | 12 | Trestle | Train (3 cars) | short wooden legs from pier to pier |
 | 13 | Freight Train | Train (4 cars) | cables, a pier and steel for a long, heavy train |
 
+| 14 | Concrete Arch | Truck | concrete takes a squeeze: an arch, with wood where it pulls |
+| 15 | Steel Inside | School bus | reinforced concrete for beams that are pulled |
+| 16 | Viaduct | Cement mixer | a row of arches from pier to pier |
+
 Levels 1 to 10 are the 🌊 River Canyon; 11 to 13 are 🚂 Rail Valley (open
-after level 4).
+after level 4); 14 to 16 are 🏛️ Concrete Hills (open after level 6).
 
 ## Rules for changes
 
@@ -127,3 +133,4 @@ after level 4).
 | 5 | 2026-12-19 | iPad touch polish and two new tools. Pinch with two fingers to zoom, slide two fingers to look around (the mouse wheel zooms on a computer), and 🔍 shows the whole bridge again. 🦋 Mirror builds and erases on both sides at once and teaches symmetry (saved as `mirror`). ✋ Move drags a joint, and all its beams follow (with the Mirror on, its twin moves too); red bolts stay put. |
 | 6 | 2026-12-19 | 🏜️ My Canyon, a free-build sandbox: ⚙️ Canyon changes the gap (4 to 20 m), adds a rock pier, tall towers or low bolts, and picks the vehicle. No budget, a 🏆 for crossing, and a true engineering fact. 📸 My Bridges: Keep any bridge (from a level or your canyon) with a name and a little picture; open it later from the album, or take it out with two taps. Saved as `sandbox` and `album`. |
 | 7 | 2026-12-19 | 🚂 Rail Valley, a new world with 3 train bridges (it opens after level 4). A train is a locomotive with wagons hooked together. Trains run only on 🛤️ Track. A railroad bridge must be stiff as well as strong: if the track sags more than 1/600 of the gap, the train stops to be safe, and the report shows the sag in cm. Levels are grouped into worlds on the title screen. My Canyon can have a train too. |
+| 8 | 2026-12-19 | 🏛️ Concrete Hills, a new world with 3 levels (it opens after level 6, The Arch). Two new materials: 🧱 Concrete (cheap, very strong when squeezed, cracks when pulled) and 🔗 Reinforced concrete (steel bars inside, so it can take a pull too). An arch of concrete with wood diagonals, a truss that uses concrete where it is squeezed and reinforced concrete where it is pulled, and a viaduct of three arches. Rivet now says "use reinforced concrete here" when plain concrete cracks from a pull. My Canyon has every material. |
