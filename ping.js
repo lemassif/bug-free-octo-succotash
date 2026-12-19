@@ -14,11 +14,11 @@
    space bar work too. The caves come from ping-engine.js.
    Progress is saved in this browser only (localStorage).
    ================================================================ */
-import { LEVELS, THEMES, MAT, BATS, WORLDS, reachMap, roomy, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
+import { LEVELS, THEMES, MAT, BATS, WORLDS, reachMap, roomy, blankMade, checkMade, makeCave, raycast, collide, path, solid, SOUND_SPEED, PING_RANGE, BAT_R } from './ping-engine.js';
 // sound speed and reach for this level (faster and farther under water)
 let SPEED = SOUND_SPEED, RANGE = PING_RANGE;
 
-export const BUILD = { n: 7, date: '2026-12-19', note: 'Under the Sea: Nim the young dolphin clicks to find lost calves in 3 sea levels.' };
+export const BUILD = { n: 8, date: '2026-12-19', note: 'The Cave Maker: draw your own cave, hide pups and moths, and give it to Papa to play.' };
 
 const $ = (id) => document.getElementById(id);
 const cv = $('c'); let ctx = cv.getContext('2d');
@@ -26,7 +26,7 @@ if (!ctx) { $('msg').textContent = 'PING! needs a newer browser. Try Safari or C
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.ping.v1';
-const S = Object.assign({ done: {}, moths: {}, sound: true, last: 0, seen: {}, album: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ done: {}, moths: {}, sound: true, last: 0, seen: {}, album: {}, made: [], madeWins: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -42,8 +42,8 @@ const MEM = 0.17;                       // how much of the cave Dot remembers af
 const FADE = 3.6;                       // seconds for a glow to fade
 
 function loadLevel(i) {
-  const lv = LEVELS[i], cave = makeCave(lv);
-  game.li = i; game.lv = lv; game.cave = cave; game.theme = THEMES[lv.theme];
+  const lv = typeof i === 'object' ? i : LEVELS[i], cave = makeCave(lv);
+  game.li = typeof i === 'object' ? -1 : i; game.lv = lv; game.cave = cave; game.theme = THEMES[lv.theme];
   SPEED = lv.speed || SOUND_SPEED; RANGE = lv.range || PING_RANGE; game.wt = WT[lv.world || 'cave'];
   // a Song Door starts shut: its cells become crystal rock until the song is copied
   game.door = null;
@@ -259,7 +259,7 @@ function flee(m) {
     return;
   }
 }
-function recordWin() { const i = game.li; S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; game.bonus = bonuses(); save(); }
+function recordWin() { const i = game.li; if (i < 0) { S.madeWins = (S.madeWins || 0) + 1; save(); game.bonus = []; return; } S.done[i] = true; S.moths[i] = Math.max(S.moths[i] || 0, game.got); if (i + 1 < LEVELS.length) S.last = i + 1; game.bonus = bonuses(); save(); }
 // the two album bats you earn: every moth in a cave, and every cave done (works for old saves too)
 function bonuses() {
   const got = [];
@@ -554,6 +554,7 @@ const sfx = {
   pad: (n) => { const f = PAD_NOTES[n]; tone(f, 0, 0.5, 0.12, 0, 0, 'triangle'); tone(f * 2, 0, 0.3, 0.03, 0.01); },
   oops: () => tone(330, 260, 0.3, 0.07, 0, 0, 'triangle'),
   doorOpen: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.5, 0.09, i * 0.09, 0, 'triangle')); tone(200, 90, 0.8, 0.08, 0.3); },
+  dig: (t) => t === 'dig' ? tone(180, 90, 0.08, 0.06, 0, 0, 'triangle') : tone(500, 700, 0.06, 0.04, 0, 0, 'triangle'),
   bonk: () => { tone(170, 70, 0.16, 0.25); tone(320, 120, 0.08, 0.08, 0, 0, 'square'); },
   join: () => [880, 1100, 1320, 1760].forEach((f, i) => tone(f, 0, 0.18, 0.1, i * 0.07, 0, 'triangle')),
   win: () => [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.35, 0.11, i * 0.12, 0, 'triangle')),
@@ -575,12 +576,12 @@ addEventListener('blur', () => { game.keys = {}; game.steer = null; });
 
 /* ----------------------------- screens ----------------------------- */
 function startLevel(i) {
-  audio(); $('songPad').classList.add('hide'); loadLevel(i); game.state = 'play'; S.last = i; save();
+  audio(); $('songPad').classList.add('hide'); $('maker').classList.add('hide'); loadLevel(i); game.state = 'play'; if (game.li >= 0) { S.last = i; save(); }
   ['title', 'result'].forEach(id => $(id).classList.add('hide')); ['hud', 'pingBtn', 'listenBtn', 'hint'].forEach(id => $(id).classList.remove('hide'));
-  const wl = LEVELS.filter(l => (l.world || 'cave') === (game.lv.world || 'cave')), wn = wl.indexOf(game.lv) + 1;
+  const wl = game.li < 0 ? [game.lv] : LEVELS.filter(l => (l.world || 'cave') === (game.lv.world || 'cave')), wn = wl.indexOf(game.lv) + 1;
   $('pingBtn').innerHTML = '<b>' + game.wt.btnI + '</b>' + game.wt.btn;
   $('hint').textContent = 'Touch and hold to ' + (game.lv.world === 'sea' ? 'swim' : 'fly') + '. Tap ' + game.wt.btn + ' to see. Tap LISTEN to hear the ' + game.wt.kids + '.';
-  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>' + ({ forest: 'Forest ', sea: 'Sea ' }[game.lv.world] || 'Cave ') + wn + ' of ' + wl.length + '</small>';
+  $('lvlName').innerHTML = game.lv.icon + ' ' + game.lv.name + '<small>' + (game.li < 0 ? 'Made in the Cave Maker' : ({ forest: 'Forest ', sea: 'Sea ' }[game.lv.world] || 'Cave ') + wn + ' of ' + wl.length) + '</small>';
   hud(); say(game.lv.teach, 6500);
   setTimeout(() => $('hint').classList.add('hide'), 9000);
 }
@@ -590,7 +591,7 @@ function hud() {
   $('moths').textContent = game.wt.snackI + ' ' + game.got + '/' + game.moths.length; $('moths').classList.toggle('got', game.got === game.moths.length && game.moths.length > 0);
 }
 function showResult() {
-  const i = game.li, last = i === LEVELS.length - 1;
+  const i = game.li, last = i === LEVELS.length - 1 || i < 0;
   const wt = game.wt;
   $('resT').textContent = last ? 'You did it! Every ' + wt.kid + ' is home!' : 'Everyone is home!';
   $('resS').textContent = wt.kidI.repeat(game.pups.length) + '  ' + wt.snackI + ' ' + game.got + '/' + game.moths.length;
@@ -600,14 +601,97 @@ function showResult() {
     + more.map(b => '<br><br>📖 You earned the <b>' + b.name + '</b> card!').join('');
   const B = $('resB'); B.innerHTML = '';
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.innerHTML = t; b.addEventListener('click', fn); B.appendChild(b); };
-  btn('↻ Again', 'alt', () => startLevel(i));
-  btn(last ? '🏠 Menu' : 'Next ▶', 'big go', () => last ? home() : startLevel(i + 1));
+  if (i < 0) { const lv = game.lv; btn('↻ Again', 'alt', () => startLevel(lv)); btn('✏️ Change it', 'alt', () => openMaker(lv.slot)); btn('🏠 Menu', 'big go', () => home()); }
+  else { btn('↻ Again', 'alt', () => startLevel(i));
+  btn(last ? '🏠 Menu' : 'Next ▶', 'big go', () => last ? home() : startLevel(i + 1)); }
   $('result').classList.remove('hide'); ['pingBtn', 'listenBtn', 'songPad'].forEach(id => $(id).classList.add('hide'));
 }
 function home() {
-  game.state = 'title'; game.steer = null; game.auto = null;
+  $('maker').classList.add('hide'); game.state = 'title'; game.steer = null; game.auto = null;
   ['hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'result', 'songPad'].forEach(id => $(id).classList.add('hide')); $('title').classList.remove('hide');
   loadLevel(0); drawLevels();
+}
+/* ----------------------------- the Cave Maker -----------------------------
+   Draw a cave with your finger: Dig makes tunnels, Rock fills them back in,
+   then hide pups and moths, paint crystal and moss, and press Play. Before it
+   plays, the Maker checks that Dot can reach every pup and moth (checkMade).
+   Three caves are kept in the save (S.made), and each change is saved at once. */
+const MK = { slot: 0, tool: 'dig', d: null, g: null, m: null, cs: 10, ox: 0, oy: 0, bad: null, drawing: false };
+const MK_THEMES = ['blue', 'purple', 'green', 'amber', 'pink'];
+function openMaker(slot) {
+  audio(); MK.slot = slot || 0; mkLoad();
+  ['title', 'result', 'hud', 'pingBtn', 'listenBtn', 'hint', 'say', 'songPad'].forEach(id => $(id).classList.add('hide'));
+  game.state = 'maker'; $('maker').classList.remove('hide'); mkTools(); mkMsg('Dig a tunnel, then hide the pups. Papa has to find them!'); mkDraw();
+}
+function mkLoad() { const d = S.made[MK.slot] || blankMade(); MK.d = d; MK.g = d.g.split(''); MK.m = d.m.split(''); MK.bad = null; }
+function mkSave() { const d = MK.d; d.g = MK.g.join(''); d.m = MK.m.join(''); S.made[MK.slot] = d; save(); }
+function mkTools() {
+  document.querySelectorAll('#mkTools button').forEach(b => b.classList.toggle('on', b.dataset.tool === MK.tool));
+  document.querySelectorAll('#mkSlots button').forEach(b => b.classList.toggle('on', +b.dataset.slot === MK.slot));
+}
+function mkMsg(t, bad) { const el = $('mkMsg'); el.textContent = t; el.classList.toggle('bad', !!bad); }
+function mkLayout() { const c = $('mk'), r = c.getBoundingClientRect(), d = MK.d; MK.cs = Math.min(r.width / d.W, r.height / d.H); MK.ox = (r.width - MK.cs * d.W) / 2; MK.oy = (r.height - MK.cs * d.H) / 2; c.width = Math.round(r.width * DPR); c.height = Math.round(r.height * DPR); return r; }
+function mkDraw() {
+  const c = $('mk'), d = MK.d; mkLayout(); const g = c.getContext('2d'), cs = MK.cs, th = THEMES[d.theme] || THEMES.blue, rgb = th.wall;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = th.bg0; g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < d.H; y++) for (let x = 0; x < d.W; x++) {
+    const i = y * d.W + x, rock = MK.g[i] !== '0' || x === 0 || y === 0 || x === d.W - 1 || y === d.H - 1, px = MK.ox + x * cs, py = MK.oy + y * cs;
+    if (!rock) { g.fillStyle = th.bg1; g.fillRect(px, py, cs + 0.5, cs + 0.5); continue; }
+    const m = MK.m[i]; g.fillStyle = m === '2' ? '#d8b8ff' : m === '1' ? '#4a8a4a' : `rgb(${rgb.map(v => Math.round(v * 0.35)).join()})`; g.fillRect(px, py, cs + 0.5, cs + 0.5);
+  }
+  // walls that touch air glow a little, like a squeak just lit them
+  g.fillStyle = `rgba(${rgb},.55)`;
+  for (let y = 1; y < d.H - 1; y++) for (let x = 1; x < d.W - 1; x++) { const i = y * d.W + x; if (MK.g[i] === '0' || MK.m[i] !== '0') continue; if (MK.g[i - 1] === '0' || MK.g[i + 1] === '0' || MK.g[i - d.W] === '0' || MK.g[i + d.W] === '0') g.fillRect(MK.ox + x * cs + cs * 0.2, MK.oy + y * cs + cs * 0.2, cs * 0.6, cs * 0.6); }
+  const at = (x, y) => [MK.ox + x * cs, MK.oy + y * cs];
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(cs * 1.8)}px system-ui`;
+  const [hx, hy] = at(d.hx, d.hy); g.fillText('🏠', hx, hy);
+  d.moths.forEach((p, k) => { const [x, y] = at(p[0], p[1]); g.font = `${Math.round(cs * 1.4)}px system-ui`; if (MK.bad && MK.bad.badMoths.includes(k)) { g.fillStyle = 'rgba(255,80,80,.6)'; g.beginPath(); g.arc(x, y, cs * 1.3, 0, 7); g.fill(); } g.fillText('🦋', x, y); });
+  d.pups.forEach((p, k) => { const [x, y] = at(p[0], p[1]); g.font = `${Math.round(cs * 1.8)}px system-ui`; if (MK.bad && MK.bad.badPups.includes(k)) { g.fillStyle = 'rgba(255,80,80,.6)'; g.beginPath(); g.arc(x, y, cs * 1.5, 0, 7); g.fill(); } g.fillText('🦇', x, y); });
+  g.textBaseline = 'alphabetic';
+}
+function mkCell(e) { const r = $('mk').getBoundingClientRect(); return { x: (e.clientX - r.left - MK.ox) / MK.cs, y: (e.clientY - r.top - MK.oy) / MK.cs }; }
+function mkBrush(p, first) {
+  const d = MK.d, t = MK.tool, W = d.W, H = d.H;
+  if (t === 'pup' || t === 'moth') {
+    if (!first) return; const list = t === 'pup' ? d.pups : d.moths, near = list.findIndex(q => Math.hypot(q[0] - p.x, q[1] - p.y) < 1.4);
+    if (near >= 0) { list.splice(near, 1); sfx.oops(); return; }
+    const i = Math.floor(p.y) * W + Math.floor(p.x);
+    if (p.x < 1 || p.y < 1 || p.x >= W - 1 || p.y >= H - 1 || MK.g[i] !== '0') { mkMsg(t === 'pup' ? 'Pups go in the tunnels. Dig first!' : 'Moths fly in the tunnels. Dig first!', true); return; }
+    if (t === 'pup' && list.length >= 6) { mkMsg('Six pups is the most. Tap a pup to take it away.', true); return; }
+    if (t === 'moth' && list.length >= 20) { mkMsg('Twenty moths is the most!', true); return; }
+    list.push([Math.floor(p.x) + 0.5, Math.floor(p.y) + 0.5]); t === 'pup' ? sfx.eep(0, 5) : sfx.moth(); return;
+  }
+  const rad = t === 'dig' ? 1.6 : 1.3;
+  for (let y = Math.max(1, Math.floor(p.y - rad)); y <= Math.min(H - 2, Math.ceil(p.y + rad)); y++) for (let x = Math.max(1, Math.floor(p.x - rad)); x <= Math.min(W - 2, Math.ceil(p.x + rad)); x++) {
+    if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > rad) continue; const i = y * W + x;
+    if (t === 'dig') { MK.g[i] = '0'; MK.m[i] = '0'; }
+    else if (t === 'rock') { const keep = Math.hypot(x + 0.5 - d.hx, y + 0.5 - d.hy) < 3 || d.pups.concat(d.moths).some(q => Math.hypot(q[0] - x - 0.5, q[1] - y - 0.5) < 1.2); if (!keep) MK.g[i] = '1'; }
+    else if (MK.g[i] !== '0') MK.m[i] = t === 'crystal' ? '2' : '1';
+  }
+  if (first) sfx.dig(t);
+}
+function mkPlay() {
+  mkSave(); const r = checkMade(MK.d); MK.bad = r;
+  if (r.noPups) { mkMsg('Hide at least one pup for Papa to find! Tap 🦇 Pup, then tap a tunnel.', true); mkDraw(); return false; }
+  if (!r.ok) { mkMsg('Dot cannot get to the ones in red. Dig a wider tunnel to them!', true); sfx.oops(); mkDraw(); return false; }
+  const d = MK.d, lv = { name: 'My Cave ' + (MK.slot + 1), icon: '✏️', theme: d.theme || 'blue', made: JSON.parse(JSON.stringify(d)), slot: MK.slot, pups: d.pups.length, moths: d.moths.length,
+    teach: 'A cave made by you! Find every pup and bring them home to Mama.', fact: 'Real caves are made by water. Over a very, very long time, water slowly melts away rock like limestone.' };
+  startLevel(lv); return true;
+}
+{
+  const c = $('mk');
+  c.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); MK.drawing = true; MK.bad = null; try { c.setPointerCapture(e.pointerId); } catch (x) {} mkBrush(mkCell(e), true); mkDraw(); });
+  c.addEventListener('pointermove', (e) => { if (!MK.drawing) return; mkBrush(mkCell(e), false); mkDraw(); });
+  const up = () => { if (MK.drawing) { MK.drawing = false; mkSave(); } };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  document.querySelectorAll('#mkTools button').forEach(b => b.addEventListener('click', () => { MK.tool = b.dataset.tool; mkTools(); mkMsg({ dig: 'Drag to dig tunnels.', rock: 'Drag to fill rock back in.', pup: 'Tap a tunnel to hide a pup. Tap it again to take it away.', moth: 'Tap a tunnel to add a moth.', crystal: 'Drag on a wall to make singing crystals.', moss: 'Drag on a wall to grow soft moss.' }[MK.tool]); }));
+  document.querySelectorAll('#mkSlots button').forEach(b => b.addEventListener('click', () => { mkSave(); MK.slot = +b.dataset.slot; mkLoad(); mkTools(); mkMsg('Cave ' + (MK.slot + 1) + '.'); mkDraw(); }));
+  $('mkColor').addEventListener('click', () => { const d = MK.d; d.theme = MK_THEMES[(MK_THEMES.indexOf(d.theme) + 1) % MK_THEMES.length]; mkSave(); mkDraw(); });
+  $('mkNew').addEventListener('click', () => { if (!confirm('Start this cave over? The old one goes away.')) return; S.made[MK.slot] = blankMade(); save(); mkLoad(); mkDraw(); mkMsg('A new cave. Start digging!'); });
+  $('mkPlay').addEventListener('click', () => mkPlay());
+  $('mkBack').addEventListener('click', () => { mkSave(); $('maker').classList.add('hide'); home(); });
+  $('bMaker').addEventListener('click', () => openMaker(MK.slot));
+  addEventListener('resize', () => { if (game.state === 'maker') mkDraw(); });
 }
 // the Bat Album screen: a card for every real bat, drawn with the same bat painter as the game
 function showAlbum() {
@@ -666,7 +750,7 @@ function frame(now) {
 { const el = $('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
 if (bonuses().length) save();
 loadLevel(0); drawLevels();
-window.PING = { flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
+window.PING = { MK, openMaker, mkPlay, flee, ok: true, BUILD, game, S, LEVELS, BATS, startLevel, ping, listen, home, openDoor, padTap,
   path: (to) => path(game.cave, game.bat, to), teleport(x, y) { game.trail = []; game.bat.x = x; game.bat.y = y; game.bat.vx = game.bat.vy = 0; game.cam.x = x; game.cam.y = y; },
   _screen: (x, y) => worldToScreen(x, y), solid: (x, y) => solid(game.cave, x, y) };
 requestAnimationFrame((t) => { lastT = t; frame(t); });

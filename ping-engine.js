@@ -104,6 +104,7 @@ export const BATS = [
 
 /* ----------------------------- carving a cave ----------------------------- */
 export function makeCave(lv) {
+  if (lv.made) return madeCave(lv);
   if (lv.world === 'forest') return makeForest(lv);
   const { W, H } = lv, r = rng(lv.seed * 7919 + 1), grid = new Uint8Array(W * H).fill(1);
   const carve = (cx, cy, rad) => { for (let y = Math.max(1, Math.floor(cy - rad)); y <= Math.min(H - 2, Math.ceil(cy + rad)); y++) for (let x = Math.max(1, Math.floor(cx - rad)); x <= Math.min(W - 2, Math.ceil(cx + rad)); x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= rad * rad) grid[y * W + x] = 0; };
@@ -157,6 +158,39 @@ export function makeCave(lv) {
   dress(cave, lv);
   if (lv.door) placeDoor(cave, lv, main);
   return cave;
+}
+
+/* ----------------------------- a cave you made ----------------------------- */
+// The Cave Maker saves a drawing as text: g is one character per cell (1 rock,
+// 0 air), m is what the rock is made of (0 rock, 1 moss, 2 crystal), plus home,
+// pups and moths. madeCave() turns it back into a cave the game can play.
+export const MADE_W = 48, MADE_H = 30;
+export function blankMade() {
+  const W = MADE_W, H = MADE_H, g = new Array(W * H).fill('1'), home = { x: 5.5, y: 15 };
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (Math.hypot(x + 0.5 - home.x, y + 0.5 - home.y) < 3.6 || (y >= 14 && y <= 16 && x >= 5 && x <= 15)) g[y * W + x] = '0';
+  return { W, H, g: g.join(''), m: '0'.repeat(W * H), hx: home.x, hy: home.y, pups: [], moths: [], theme: 'blue' };
+}
+export function madeCave(lv) {
+  const d = lv.made, W = d.W, H = d.H, grid = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) { const x = i % W, y = (i - x) / W; grid[i] = (x === 0 || y === 0 || x === W - 1 || y === H - 1 || d.g.charCodeAt(i) !== 48) ? 1 : 0; }
+  const cave = { W, H, grid, home: { x: d.hx, y: d.hy }, pups: d.pups.map(([x, y]) => ({ x, y })), moths: d.moths.map(([x, y]) => ({ x, y })), pockets: [], pools: [], crystals: [] };
+  const mat = new Uint8Array(W * H), cid = new Int16Array(W * H).fill(-1);
+  for (let i = 0; i < W * H; i++) if (grid[i]) mat[i] = Math.min(2, (d.m.charCodeAt(i) - 48) || 0);
+  // crystal cells that touch make one cluster, and each cluster sings its own note
+  for (let i = 0; i < W * H; i++) if (mat[i] === MAT.CRYSTAL && cid[i] < 0) {
+    const id = cave.crystals.length, q = [i]; cid[i] = id; let sx = 0, sy = 0;
+    for (let h = 0; h < q.length; h++) { const u = q[h]; sx += u % W; sy += Math.floor(u / W); for (const v of [u + 1, u - 1, u + W, u - W]) if (mat[v] === MAT.CRYSTAL && cid[v] < 0) { cid[v] = id; q.push(v); } }
+    cave.crystals.push({ x: sx / q.length + 0.5, y: sy / q.length + 0.5, note: id % 6 });
+  }
+  Object.assign(cave, { mat, cid, friend: null });
+  return cave;
+}
+// can Dot reach everything in a made cave? (the Cave Maker asks before you play)
+export function checkMade(d) {
+  const c = madeCave({ made: d }), reach = reachMap(c), at = (p) => reach[Math.floor(p[1]) * c.W + Math.floor(p[0])] === 1;
+  const badPups = [], badMoths = [];
+  d.pups.forEach((p, k) => { if (!at(p)) badPups.push(k); }); d.moths.forEach((p, k) => { if (!at(p)) badMoths.push(k); });
+  return { ok: d.pups.length > 0 && !badPups.length && !badMoths.length, badPups, badMoths, noPups: !d.pups.length };
 }
 
 /* ----------------------------- the Night Forest ----------------------------- */

@@ -1,6 +1,6 @@
 // PING! engine test: every cave is the same each time, and Dot can fly from home
 // to every pup and every moth and back. Run: node tests/ping/engine.mjs
-import { LEVELS, BATS, closedGrid, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
+import { LEVELS, BATS, closedGrid, blankMade, checkMade, makeCave, path, raycast, collide, solid, BAT_R, MAT } from '../../ping-engine.js';
 let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 const t0 = Date.now();
 LEVELS.forEach((lv, i) => {
@@ -50,4 +50,19 @@ BATS.forEach(b => { ok(LEVELS.some(l => l.friend === b.id) || b.bonus, `album: $
 ok(new Set(LEVELS.map(l => l.friend)).size === LEVELS.length, 'every cave hides a different friend');
 // the Night Forest: moths dodge there, and a forest unlocks from a cave
 LEVELS.forEach((lv, i) => { if (lv.world === 'forest') { ok(lv.dodge, lv.name + ': moths can hear Dot'); const c = makeCave(lv); ok(c.leaf && c.mat.some(v => v === MAT.MOSS), lv.name + ': soft leaves'); } if (lv.unlockAfter != null) ok(lv.unlockAfter < i, lv.name + ': unlocks after an earlier level'); });
+// the Cave Maker: a drawn cave plays only when Dot can reach every pup and moth
+{
+  const d = blankMade(), W = d.W, g = d.g.split('');
+  ok(checkMade(d).noPups && !checkMade(d).ok, 'maker: a cave with no pups cannot be played yet');
+  for (let x = 15; x < 40; x++) for (let y = 13; y <= 17; y++) g[y * W + x] = '0';
+  d.g = g.join(''); d.pups = [[38.5, 15.5]]; d.moths = [[25.5, 15.5]];
+  ok(checkMade(d).ok, 'maker: a pup at the end of a dug tunnel can be reached');
+  const c = makeCave({ made: d }); ok(path(c, c.home, c.pups[0]) && !solid(c, c.home.x, c.home.y), 'maker: the made cave plays like a real one');
+  for (let x = 30; x < 33; x++) for (let y = 3; y <= 6; y++) g[y * W + x] = '0';
+  // a crystal cluster on the tunnel wall
+  const m = d.m.split(''); m[12 * W + 20] = '2'; m[12 * W + 21] = '2'; d.m = m.join('');
+  d.g = g.join(''); d.pups.push([31.5, 4.5]);
+  const r = checkMade(d); ok(!r.ok && r.badPups.join() === '1', 'maker: a pup sealed in rock is found and shown');
+  ok(makeCave({ made: d }).crystals.length === 1, 'maker: touching crystal cells sing as one');
+}
 console.log(fails ? fails + ' FAILED' : `all checks passed (${Date.now() - t0} ms)`); process.exit(fails ? 1 : 0);

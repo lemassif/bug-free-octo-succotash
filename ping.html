@@ -85,6 +85,18 @@
   .acard.none { border-color: rgba(120,200,255,.15); opacity: .8; }
   .acard.none b { color: var(--ink); }
   @media (max-width: 620px) { #albG { grid-template-columns: 1fr; } }
+  #maker { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; background: #050a18; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  #mk { flex: 1; width: 100%; min-height: 0; touch-action: none; }
+  #mkBar { flex: none; text-align: center; }
+  #mkMsg { font-weight: 800; font-size: 16px; margin: 6px 0; min-height: 22px; }
+  #mkMsg.bad { color: #ff9a9a; }
+  #mkTools, .mkRow { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  #mkTools button, .mkRow button { background: rgba(255,255,255,.1); border: 2px solid transparent; border-radius: 14px; padding: 6px 10px; font-weight: 900; font-size: 22px; min-width: 52px; }
+  #mkTools button span { display: block; font-size: 12px; }
+  #mkTools button.on, #mkSlots button.on { border-color: var(--warm); background: rgba(255,200,90,.2); }
+  .mkRow button { font-size: 17px; padding: 9px 12px; }
+  #mkSlots { display: flex; gap: 4px; }
+  #mkPlay.go { background: linear-gradient(180deg, #ffe08a, #ffb43a); color: #3a2000; }
   #msg { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 20px; font-weight: 800; background: #050a18; }
   @media (max-width: 560px) { #levels { grid-template-columns: repeat(2, 1fr); } #pingBtn { width: 108px; height: 108px; font-size: 24px; } #listenBtn { width: 72px; height: 72px; font-size: 13px; right: calc(max(18px, env(safe-area-inset-right)) + 18px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 120px); } #listenBtn b { font-size: 24px; } #hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); } #counts .chip { min-width: 60px; font-size: 17px; padding: 6px 9px; } #lvlName { font-size: 15px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #lvlName small { display: none; } #songPad { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 210px); padding: 6px 8px 10px; } .pads { gap: 6px; } .pads button { width: 52px; height: 52px; } #say { top: calc(max(10px, env(safe-area-inset-top)) + 62px); font-size: 15px; } }
 </style>
@@ -113,7 +125,7 @@
     <div class="sub">🦇 Dot is a little bat. She sees with sound.<br>Squeak, listen for the echo, and bring the lost pups home.<br><small style="opacity:.75">🎧 Best with headphones!</small></div>
     <div class="row"><button class="btn big" id="bPlay">🔊 PLAY</button></div>
     <div id="levels"></div>
-    <div class="row"><button class="btn alt" id="bAlbum">📖 Album</button><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
+    <div class="row"><button class="btn alt" id="bAlbum">📖 Album</button><button class="btn alt" id="bMaker">✏️ Make a Cave</button><a class="btn alt" href="index.html" style="text-decoration:none">🏠 Arcade</a></div>
     <div id="build"></div>
   </div>
 </div>
@@ -124,6 +136,15 @@
     <div id="resS"></div>
     <div id="resF"></div>
     <div class="row" id="resB"></div>
+  </div>
+</div>
+
+<div id="maker" class="hide">
+  <canvas id="mk"></canvas>
+  <div id="mkBar">
+    <div id="mkMsg"></div>
+    <div id="mkTools"><button data-tool="dig">⛏️<span>Dig</span></button><button data-tool="rock">🪨<span>Rock</span></button><button data-tool="pup">🦇<span>Pup</span></button><button data-tool="moth">🦋<span>Moth</span></button><button data-tool="crystal">💎<span>Crystal</span></button><button data-tool="moss">🌿<span>Moss</span></button></div>
+    <div class="mkRow"><span id="mkSlots"><button data-slot="0">1</button><button data-slot="1">2</button><button data-slot="2">3</button></span><button id="mkColor">🎨</button><button id="mkNew">🧽 New</button><button id="mkBack">◀ Back</button><button id="mkPlay" class="go">▶ Play</button></div>
   </div>
 </div>
 

@@ -46,6 +46,12 @@ the ring of sound is faster and reaches farther. Three sea animals that use
 sound hide asleep in the reefs (Harbor Porpoise, Beluga, Sperm Whale), so
 the album is now the **Echo Album**.
 
+**✏️ Make a Cave** (on the title) is a cave maker: drag to dig tunnels (or fill
+rock back in), tap to hide pups and moths, paint singing crystal and soft
+moss on the walls, pick a color, and press Play so Papa can find the pups.
+Before it plays, the Maker checks that Dot can reach every pup and moth; any
+she cannot reach are shown in red. Three caves are kept, saved at every change.
+
 Lost pups call "eep!" from the dark. Follow the sound (a pink ripple and an
 arrow help), touch a pup and it follows Dot. Bring every pup home to Mama
 to finish the cave. Moths are snacks.
@@ -126,6 +132,13 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   instead of 26); the game reads them into `SPEED` and `RANGE`. `WT` holds the
   words and icons for each world (pup or calf, moths or fish, PING or CLICK).
   `critter()` draws Dot, the pups and Mama as bats, or as dolphins in the sea.
+- **The Cave Maker**: a made cave is a 48 x 30 drawing saved as text in
+  `S.made[slot]` (`g`: 1 rock / 0 air per cell, `m`: 0 rock / 1 moss /
+  2 crystal, home, pups, moths, theme). `madeCave()` in the engine turns it
+  into a playable cave (touching crystal cells sing as one cluster), and
+  `checkMade()` uses `reachMap()` to list any pup or moth Dot cannot reach.
+  A made cave plays with `game.li = -1`, so it never touches cave progress
+  (`S.madeWins` counts wins).
 - **Bat friends** (`BATS` in `ping-engine.js`): ten real species with facts
   checked against good sources. Each level names its `friend`; the engine
   puts it in a dead-end pocket away from home and the pups, only where Dot
@@ -163,7 +176,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
   dark is cozy, Dot is cute, a bump is a gentle "bonk", nobody gets hurt.
 - Original work only. No copying another game's levels, art, names or music.
 - Saves are never lost: the key is `arcade.ping.v1`
-  (`{ done, moths, sound, last, seen, album }`). Add fields; never rename or reset.
+  (`{ done, moths, sound, last, seen, album, made, madeWins }`). Add fields; never rename or reset.
 - Every cave must stay finishable: `tests/ping/engine.mjs` must pass.
 - It must run smoothly on an iPad.
 - No em dashes in anything a child reads or hears.
@@ -173,6 +186,7 @@ When files change, bump `CACHE` in `sw.js`, and add any new file to its `ASSETS`
 | Build | Date | What changed |
 |---|---|---|
 | 1 | 2026-12-19 | The first build: 8 dark caves, a squeak you can see, echoes you can hear in stereo, lost pups that call and follow, moths, a true bat fact in each cave, saves, sound. |
+| 8 | 2026-12-19 | The Cave Maker: draw your own cave (Dig, Rock, Pup, Moth, Crystal, Moss, 5 colors, 3 save slots, saved at every change), then press Play so Papa can find the pups; before it plays, any pup or moth Dot cannot reach is shown in red; after a win, "Change it" goes back to the Maker. |
 | 7 | 2026-12-19 | Under the Sea: 3 new levels (opens after cave 5) where you play Nim, a young dolphin who CLICKS; calves whistle (each dolphin has its own whistle), fish are snacks, light shafts and bubbles; the sound ring is twice as fast and reaches farther because sound is faster in water; Harbor Porpoise, Beluga and Sperm Whale join the album, now the Echo Album. |
 | 6 | 2026-12-19 | The Night Forest: 3 new levels among the trees (opens after cave 3), with trunks that echo strong and leafy crowns that echo soft; moths that hear Dot's squeak zip away (true: many moths have ears), so you sneak up close; 3 new album bats (Eastern Red, Hoary, Brown Long-eared); the title groups levels by world. |
 | 5 | 2026-12-19 | Song Doors: in caves 4, 7 and 8 a crystal door blocks the way to a pup; it sings a tune and opens when you copy it on four crystal pads (a listening memory game, wrong notes just replay the song); the tests prove each shut door really blocks a pup and its front is reachable; a fix for a rare bump that could push Dot into rock when she sat exactly on a rock's edge. |

@@ -179,6 +179,38 @@ const FLY = `(async (tx, ty, ms) => {
     ok(N.lit > 30 && Math.abs(N.perCell - 1 / 60) < 1e-6, 'a click lights the reef, and sound goes twice as fast as the cave ring (' + N.lit + ' cells)');
     ok(N.bubbles > 0, 'bubbles rise');
   }
+  // build 8: the Cave Maker: dig, hide a pup and a moth, play it; a sealed pup is shown in red instead
+  {
+    await page.evaluate(() => window.PING.openMaker(0)); await page.waitForTimeout(300);
+    ok(await page.isVisible('#maker'), 'the Cave Maker opens');
+    const at = (x, y) => page.evaluate(([x, y]) => { const r = document.getElementById('mk').getBoundingClientRect(), M = window.PING.MK; return [r.left + M.ox + x * M.cs, r.top + M.oy + y * M.cs]; }, [x, y]);
+    const tool = (t) => page.click(`#mkTools button[data-tool="${t}"]`);
+    await tool('dig'); let p = await at(14, 15.5); await page.mouse.move(p[0], p[1]); await page.mouse.down();
+    for (let x = 14; x <= 40; x += 0.5) { p = await at(x, 15.5); await page.mouse.move(p[0], p[1]); }
+    await page.mouse.up();
+    await tool('pup'); p = await at(38.5, 15.5); await page.mouse.click(p[0], p[1]);
+    await tool('moth'); p = await at(26.5, 15.5); await page.mouse.click(p[0], p[1]);
+    await tool('crystal'); p = await at(30.5, 13.6); await page.mouse.click(p[0], p[1]);
+    await page.screenshot({ path: path.join(OUT, '12-maker.png') });
+    const d = await page.evaluate(() => window.PING.S.made[0]);
+    ok(d && d.pups.length === 1 && d.moths.length === 1 && d.m.includes('2'), 'drawing a cave saves at once (1 pup, 1 moth, crystals)');
+    await page.click('#mkPlay'); await page.waitForTimeout(400);
+    ok(await page.evaluate(() => window.PING.game.state === 'play' && window.PING.game.li === -1), 'the made cave plays');
+    await page.evaluate(() => { const P = window.PING, q = P.game.pups[0]; P.teleport(q.x - 0.4, q.y); }); await page.waitForTimeout(300);
+    const r = await page.evaluate(`${FLY}(window.PING.game.cave.home.x, window.PING.game.cave.home.y, 20000)`);
+    await page.waitForSelector('#result:not(.hide)', { timeout: 6000 }).catch(() => {});
+    ok(r === 'there' && await page.isVisible('#result') && (await page.textContent('#resB')).includes('Change it'), 'Papa can finish the made cave (' + r + ')');
+    await page.click('#resB button:nth-child(2)'); await page.waitForTimeout(300);
+    ok(await page.isVisible('#maker'), '"Change it" goes back to the Cave Maker');
+    await tool('dig'); p = await at(32.5, 5.5); await page.mouse.click(p[0], p[1]);
+    await tool('pup'); p = await at(32.5, 5.5); await page.mouse.click(p[0], p[1]);
+    await page.click('#mkPlay'); await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, '12b-maker-blocked.png') });
+    ok(await page.evaluate(() => window.PING.game.state === 'maker' && window.PING.MK.bad.badPups.length === 1), 'a pup sealed in rock is shown in red, and the cave waits');
+    await page.click('#mkBack'); await page.waitForTimeout(200);
+    ok(await page.isVisible('#title'), 'Back goes to the title');
+    await page.evaluate(() => window.PING.startLevel(1)); await page.waitForTimeout(200);
+  }
   // Dot cannot fly through rock: hold the arrow key into a wall
   await page.evaluate(() => { const P = window.PING; P.teleport(P.game.cave.home.x, P.game.cave.home.y); });
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowLeft');
@@ -204,6 +236,7 @@ const FLY = `(async (tx, ty, ms) => {
   ok(Object.keys(saved.done).length === NL && saved.moths[0] >= 0 && saved.sound === true, 'progress survives a reload ' + JSON.stringify(saved.moths));
   ok((await page.$$('#levels .lv.locked')).length === 0, 'all caves open after finishing them');
   ok(await page.evaluate(() => window.PING.S.album.flyingfox === true), 'finishing every cave earns the Flying Fox card');
+  ok(await page.evaluate(() => window.PING.S.made[0] && window.PING.S.made[0].pups.length === 2), 'made caves survive a reload');
   await page.click('#bAlbum'); await page.waitForTimeout(300);
   const NB = await page.evaluate(() => window.PING.BATS.length);
   ok((await page.$$('#albG .acard')).length === NB, 'the Bat Album shows ' + NB + ' cards');
