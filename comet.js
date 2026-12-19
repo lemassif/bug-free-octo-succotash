@@ -27,7 +27,7 @@ renderer.toneMappingExposure = 1.1;
 
 /* ----------------------------- save ----------------------------- */
 const KEY = 'arcade.comet.v1';
-const S = Object.assign({ stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ sky: null, stars: {}, dust: 0, sound: true, last: 0, tail: 'ice', spark: 'none', owned: ['ice', 'none'], helper: true, metPip: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -237,7 +237,7 @@ function bodyPos(b, t, out) {
   return out.set(c.x + Math.cos(a) * o.R, 0, c.z + Math.sin(a) * o.R);
 }
 function buildLevel(i) {
-  L = LEVELS[i];
+  L = typeof i === 'object' ? i : i === MY ? mySkyLevel() : LEVELS[i];
   while (level.children.length) level.remove(level.children[0]);
   bodies = L.bodies.map((d, k) => {
     const b = Object.assign({}, d, { i: k, awake: !!d.star, wake: d.star ? 1 : 0, g: new THREE.Group() });
@@ -461,7 +461,7 @@ function tone(f, dur, vol, type, delay, f2) {
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
   o.out.connect(g); g.connect(ac.master); o.start(t); o.stop(t + dur + 0.05);
 }
-const noteOf = (b) => SCALE[(b.i * 2 + LEVELS.indexOf(L)) % SCALE.length];
+const noteOf = (b) => SCALE[(b.i * 2 + Math.max(0, LEVELS.indexOf(L))) % SCALE.length];
 const sfx = {
   launch: (k) => tone(300 + k * 25, 0.5, 0.2, 'noise', 0, 1800 + k * 120),
   wake: (b) => { const f = noteOf(b); tone(f, 1.6, 0.18, 'sine'); tone(f * 2, 1.0, 0.07, 'triangle', 0.04); tone(f * 1.5, 1.2, 0.05, 'sine', 0.1); },
@@ -483,13 +483,13 @@ const game = { state: 'title', li: 0, t: 0, shots: 0, dust: 0, p: new THREE.Vect
 let winT = null;
 function startLevel(i) {
   audio(); clearTimeout(winT);
-  game.li = i; S.last = i; save();
-  level.visible = true; $('shop').classList.add('hide');
+  game.li = i; if (i !== MY) S.last = i; save();
+  level.visible = true; $('shop').classList.add('hide'); $('make').classList.add('hide'); orbitG.visible = false;
   buildLevel(i); sunGroup.visible = !L.noSun;
   Object.assign(game, { state: 'aim', t: 0, shots: 0, dust: 0, flyT: 0, aim: null });
   game.p.set(L.start[0], 0, L.start[1]); game.v.set(0, 0, 0);
   $('title').classList.add('hide'); $('win').classList.add('hide'); $('hud').classList.remove('hide');
-  $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>Level ' + (i + 1) + ' of ' + LEVELS.length + '</small>';
+  $('lvlName').innerHTML = L.icon + ' ' + L.name + '<small>' + (i === MY ? 'The sky you made' : 'Level ' + (i + 1) + ' of ' + LEVELS.length) + '</small>';
   PIP.misses = 0; clearHelp();
   $('pip').classList.remove('hide'); placePip();
   pipSay(!S.metPip ? 'Hi! I am Pip, a pretend star. ' + L.pip + '<small>Tap me any time and I will show you a way.</small>' : L.pip, 7000);
@@ -525,18 +525,18 @@ function win() {
   if (game.state === 'won' || !bodies.every(x => x.awake || x.star || x.hole)) return;
   game.state = 'won'; sfx.win();
   const n = game.shots <= L.par ? 3 : game.shots <= L.par + 1 ? 2 : 1;
-  const prev = S.stars[game.li] || 0; if (n > prev) S.stars[game.li] = n;
+  const prev = game.li === MY ? 3 : S.stars[game.li] || 0; if (n > prev) S.stars[game.li] = n;
   const joined = prev ? [] : KEYS.filter(k => k.lv === game.li).map(k => k.name);
   S.dust += game.dust; save();
-  $('winT').textContent = game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
+  $('winT').textContent = game.li === MY ? 'Your sky is awake!' : game.li === LEVELS.length - 1 ? 'You woke them all!' : 'All awake!';
   $('winS').textContent = '⭐'.repeat(n) + '☆'.repeat(3 - n);
   $('winF').innerHTML = '💡 ' + L.fact + (joined.length ? '<br><br>🎵 ' + joined.join(' and ') + (joined.length > 1 ? ' joined' : ' joined') + ' your Sky Song!' : '') + (game.dust ? '<br><br>✨ You caught ' + game.dust + ' stardust. You have ' + S.dust + ' in all for the Comet Shop.' : '');
-  $('bNext').textContent = game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
+  $('bNext').textContent = game.li === MY ? '✏️ Change my sky' : game.li < LEVELS.length - 1 ? 'Next ▶' : '🏠 Menu';
   const li = game.li; setTimeout(() => { if (game.li === li && game.state === 'won') $('win').classList.remove('hide'); }, 600);
 }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1500); }
-function home() { clearTimeout(winT); game.state = 'title'; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
+function home() { clearTimeout(winT); game.state = 'title'; $('make').classList.add('hide'); orbitG.visible = false; if (game.li === MY) game.li = S.last || 0; $('hud').classList.add('hide'); $('pip').classList.add('hide'); clearHelp(); $('win').classList.add('hide'); $('shop').classList.add('hide'); level.visible = false; sunGroup.visible = false; $('title').classList.remove('hide'); drawLevels(); }
 const CHAPTERS = ['☀️ Our Solar System', '✨ Stars and a Black Hole', '🔭 Real Planets of Other Stars'];
 function unlocked(i) { return i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0; }
 function drawLevels() {
@@ -652,11 +652,11 @@ $('bShop').addEventListener('click', openShop);
 $('bShopDone').addEventListener('click', closeShop);
 
 $('bRetry').addEventListener('click', (e) => { e.stopPropagation(); startLevel(game.li); });
-$('bHome').addEventListener('click', (e) => { e.stopPropagation(); home(); });
+$('bHome').addEventListener('click', (e) => { e.stopPropagation(); if (game.li === MY) openMake(); else home(); });
 $('bSnd').addEventListener('click', (e) => { e.stopPropagation(); S.sound = !S.sound; save(); $('bSnd').textContent = S.sound ? '🔊' : '🔇'; audio(); });
 $('bSnd').textContent = S.sound ? '🔊' : '🔇';
 $('bAgain').addEventListener('click', () => startLevel(game.li));
-$('bNext').addEventListener('click', () => { if (game.li < LEVELS.length - 1) startLevel(game.li + 1); else home(); });
+$('bNext').addEventListener('click', () => { if (game.li === MY) openMake(); else if (game.li < LEVELS.length - 1) startLevel(game.li + 1); else home(); });
 
 /* ----------------------------- Sky Song: the worlds you wake become an instrument -----------------------------
    Every planet you wake in the levels joins the Sky Song. Big, far-out planets sing low notes and small,
@@ -787,6 +787,98 @@ function songFrame(dt, now) {
   awayFromSun.copy(game.v).negate().normalize();
 }
 
+/* ----------------------------- Make a Sky: build your own pretend solar system -----------------------------
+   Pick a kind of world and tap space: it goes into orbit around your star at that distance. Worlds far
+   from the star go around more slowly (Kepler's law, true for real planets too: the time for one trip
+   grows with the distance to the power 1.5). Then fly the comet through it and wake everything up. */
+const MY = -1;
+const WORLD_KINDS = [
+  { id: 'rock', name: 'Rocky', look: 'rock', color: 0xc0a088, r: 0.6, mu: 18, sw: 'radial-gradient(circle at 35% 35%,#e8d0b8,#a08068 60%,#5a4434)' },
+  { id: 'ocean', name: 'Ocean', look: 'earth', color: 0x3f8ad8, r: 0.75, mu: 26, sw: 'radial-gradient(circle at 35% 35%,#bfe4ff,#3f8ad8 55%,#2a8a4a)' },
+  { id: 'red', name: 'Red', look: 'mars', color: 0xd0623a, r: 0.6, mu: 18, sw: 'radial-gradient(circle at 35% 35%,#ffb08a,#d0623a 60%,#7a2a14)' },
+  { id: 'giant', name: 'Giant', look: 'jupiter', color: 0xd8a878, r: 1.5, mu: 110, sw: 'repeating-linear-gradient(0deg,#e8c8a0 0 5px,#b8885a 5px 9px)' },
+  { id: 'rings', name: 'Rings', look: 'saturn', color: 0xe8cc90, r: 1.2, mu: 85, rings: true, sw: 'radial-gradient(ellipse 70% 22% at 50% 50%,transparent 60%,#e8d8a8 62% 80%,transparent 82%),radial-gradient(circle,#e8cc90 0 38%,transparent 40%)' },
+  { id: 'ice', name: 'Ice', look: 'ice', color: 0x8fe0e8, r: 1.0, mu: 60, sw: 'radial-gradient(circle at 35% 35%,#f0ffff,#8fe0e8 60%,#3a8aa0)' },
+  { id: 'moon', name: 'Moon', look: 'rock', color: 0xd8d4cc, r: 0.35, mu: 4, moon: true, sw: 'radial-gradient(circle at 35% 35%,#fff,#c8c4bc 60%,#7a7670)' }
+];
+const STAR_KINDS = [
+  { id: 'sun', label: 'Sun-like star', name: 'A star like our Sun', color: 0xffe08a, r: 1.6, mu: 170, fact: 'A star like our Sun! Our Sun is a medium-size star.' },
+  { id: 'red', label: 'Red dwarf', name: 'A red dwarf', color: 0xff6a3a, r: 1.1, mu: 110, fact: 'A red dwarf! These small, cool red stars are the most common stars of all.' },
+  { id: 'blue', label: 'Blue star', name: 'A blue star', color: 0xbfd8ff, r: 2.1, mu: 240, fact: 'A blue star! Blue stars are big, and they are the hottest stars.' }
+];
+const PRETEND_NAMES = ['Pebble', 'Bubbles', 'Ziggy', 'Marble', 'Puff', 'Sprout', 'Biscuit', 'Jelly', 'Noodle', 'Button', 'Waffle', 'Dot'];
+const MAKE = { tool: 'rock', t: 0 }, SKY_C = [2, -2], MAXW = 10;
+const sky = () => S.sky || (S.sky = { star: 'sun', worlds: [], n: 0 });
+const starKind = () => STAR_KINDS.find(s => s.id === sky().star) || STAR_KINDS[0];
+const orbitT = (R) => 0.82 * Math.pow(R, 1.5);      // farther out, slower (Kepler's third law)
+function mySkyLevel() {
+  const sk = sky(), st = starKind(), worlds = sk.worlds;
+  const bodies = [{ name: st.label, x: SKY_C[0], z: SKY_C[1], r: st.r, mu: st.mu, look: 'star', color: st.color, star: true }];
+  const idx = {};
+  worlds.filter(w => !w.moonOf).forEach(w => { const k = WORLD_KINDS.find(x => x.id === w.kind); idx[w.id] = bodies.length; bodies.push({ name: w.name, r: k.r, mu: k.mu, look: k.look, color: k.color, rings: k.rings ? [k.r * 1.35, k.r * 2.1] : undefined, orbit: { around: 0, R: w.R, T: orbitT(w.R), phase: w.phase }, wid: w.id }); });
+  worlds.filter(w => w.moonOf && idx[w.moonOf] != null).forEach(w => { bodies.push({ name: w.name, r: 0.35, mu: 4, look: 'rock', color: 0xd8d4cc, orbit: { around: idx[w.moonOf], R: w.R, T: 4 + w.R, phase: w.phase }, wid: w.id }); });
+  return { name: 'My Sky', icon: '🪐', par: Math.max(1, Math.ceil((bodies.length - 1) / 3)), sun: [0, 0], start: [-15, 10], noSun: true, my: true,
+    fact: 'Worlds far from their star go around more slowly than close ones. That is true for real planets too! (Your sky is pretend, but the gravity is real.)',
+    pip: 'This is the sky you made! Wake up all your worlds.', bodies, dust: [[-9, 6], [-6, -9], [13, -9], [14, 7]] };
+}
+const orbitG = new THREE.Group(); orbitG.visible = false; scene.add(orbitG);
+function drawMake() {
+  buildLevel(MY);
+  bodies.forEach(b => { if (!b.star) { b.awake = true; b.wake = 1; } });      // in the maker, worlds show their colors
+  while (orbitG.children.length) orbitG.remove(orbitG.children[0]);
+  for (const b of bodies) if (b.orbit && b.orbit.around === 0) {
+    const pts = []; for (let k = 0; k <= 96; k++) { const a = k / 96 * Math.PI * 2; pts.push(new THREE.Vector3(SKY_C[0] + Math.cos(a) * b.orbit.R, 0, SKY_C[1] + Math.sin(a) * b.orbit.R)); }
+    orbitG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x8ff0ff, transparent: true, opacity: 0.25 })));
+  }
+  level.children.forEach(c => { if (c.geometry && c.geometry.type === 'TorusGeometry') c.visible = false; });      // no nest while building
+  dusts.forEach(d => d.g.visible = false);
+  const n = sky().worlds.length;
+  $('makeSub').textContent = n ? n + ' of ' + MAXW + ' worlds. Tap ☄️ Fly when you are ready!' : 'Pick a world below, then tap space to put it in orbit!';
+  $('bFly').disabled = !n; $('bFly').style.opacity = n ? 1 : 0.45;
+  document.querySelectorAll('.tool').forEach(t => t.classList.toggle('on', t.dataset.tool === MAKE.tool));
+}
+function openMake() {
+  audio(); clearTimeout(winT);
+  game.state = 'make'; game.li = MY; game.aim = null; game.t = MAKE.t; level.visible = true; sunGroup.visible = false; orbitG.visible = true;
+  ['title', 'win', 'hud', 'pip', 'shop'].forEach(id => $(id).classList.add('hide')); $('make').classList.remove('hide');
+  drawMake();
+}
+function makePlace(x, z) {
+  const sk = sky(), st = starKind(), dx = x - SKY_C[0], dz = z - SKY_C[1], d = Math.hypot(dx, dz);
+  if (d < st.r + 0.6) {      // tapping the star changes what kind of star it is
+    sk.star = STAR_KINDS[(STAR_KINDS.indexOf(st) + 1) % STAR_KINDS.length].id; save(); drawMake(); toast(starKind().name + '!'); pipSay(starKind().fact, 5000); $('pip').classList.remove('hide'); placePip();
+    tone(SCALE[3], 0.5, 0.1, 'sine'); return 'star';
+  }
+  if (MAKE.tool === 'erase') {
+    let best = null, bd = 2.2;
+    for (const b of bodies) if (!b.star) { bodyPos(b, game.t, _bp); const e = Math.hypot(_bp.x - x, _bp.z - z); if (e < bd + b.r) { bd = e - b.r; best = b; } }
+    if (!best) return null;
+    sk.worlds = sk.worlds.filter(w => w.id !== best.wid && w.moonOf !== best.wid); save(); drawMake(); tone(500, 0.25, 0.08, 'triangle', 0, 200); toast('Pop!'); return 'erase';
+  }
+  if (sk.worlds.length >= MAXW) { toast('Your sky is full!'); return null; }
+  const kind = WORLD_KINDS.find(k => k.id === MAKE.tool), name = PRETEND_NAMES[(sk.n || 0) % PRETEND_NAMES.length];
+  let w;
+  if (kind.moon) {
+    let host = null, hd = 4;
+    for (const b of bodies) if (b.orbit && b.orbit.around === 0) { bodyPos(b, game.t, _bp); const e = Math.hypot(_bp.x - x, _bp.z - z); if (e < hd) { hd = e; host = b; } }
+    if (!host) { toast('Tap next to a planet to give it a moon!'); return null; }
+    const R = host.r + 1.1 + sk.worlds.filter(v => v.moonOf === host.wid).length * 0.7;
+    bodyPos(host, game.t, _bp); const ang = Math.atan2(z - _bp.z, x - _bp.x);
+    w = { id: 'w' + Date.now() + Math.floor(Math.random() * 999), kind: 'moon', name, moonOf: host.wid, R, phase: ang - game.t / (4 + R) * Math.PI * 2 };
+  } else {
+    const R = clamp(d, st.r + 2.2, 11.5), ang = Math.atan2(dz, dx);
+    w = { id: 'w' + Date.now() + Math.floor(Math.random() * 999), kind: kind.id, name, R, phase: ang - game.t / orbitT(R) * Math.PI * 2 };
+  }
+  sk.worlds.push(w); sk.n = (sk.n || 0) + 1; save(); drawMake();
+  tone(SCALE[Math.min(9, sk.worlds.length - 1)], 0.6, 0.1, 'triangle'); toast(name + '!');
+  return w;
+}
+function flyMySky() { if (!sky().worlds.length) return; MAKE.t = game.t; orbitG.visible = false; $('make').classList.add('hide'); startLevel(MY); game.t = MAKE.t; }      // the worlds carry on from where they were
+document.querySelectorAll('.tool').forEach(t => t.addEventListener('click', () => { MAKE.tool = t.dataset.tool; audio(); tone(SCALE[2], 0.15, 0.06, 'sine'); drawMake(); }));
+$('bMake').addEventListener('click', openMake);
+$('bFly').addEventListener('click', flyMySky);
+$('bMakeDone').addEventListener('click', () => { MAKE.t = game.t; game.li = S.last || 0; home(); });
+
 /* ----------------------------- aiming: pull back and let go ----------------------------- */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
 function toWorld(cx, cy, out) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, out); }
@@ -795,6 +887,7 @@ function aimVel(from, to) { const dx = from.x - to.x, dz = from.z - to.z, d = Ma
 canvas.addEventListener('pointerdown', (e) => {
   audio();
   if (game.state === 'song') { tapSong(e.clientX, e.clientY); return; }
+  if (game.state === 'make') { const w = toWorld(e.clientX, e.clientY, new THREE.Vector3()); if (w) makePlace(w.x, w.z); return; }
   if (game.state !== 'aim') return;
   const w = toWorld(e.clientX, e.clientY, new THREE.Vector3()); if (!w) return;
   game.aim = { id: e.pointerId, from: w.clone(), to: w.clone() };
@@ -832,7 +925,8 @@ const _a = { x: 0, z: 0 }, _v = new THREE.Vector3(), awayFromSun = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
-  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song';
+  const playing = game.state !== 'title' && game.state !== 'shop' && game.state !== 'song' && game.state !== 'make';
+  if (game.state === 'make') { game.t += dt; for (const b of bodies) { bodyPos(b, game.t, _bp); b.g.position.copy(_bp); if (b.mesh) b.mesh.rotation.y += dt * 0.4; if (b.zzz) b.zzz.forEach(z => z.material.opacity = 0); if (b.wr) b.wr.material.opacity = 0; if (!b.star && !b.hole) { b.mesh.material.color.set(0xffffff); b.mesh.material.emissiveIntensity = 0.18; b.halo.material.opacity = 0.4; b.label.material.opacity = 0.9; if (b.ring) b.ring.material.color.set(0xffffff); } } const mid = bodies[0]; starLight.position.set(mid.g.position.x, 0.5, mid.g.position.z); }
   if (game.state === 'song') songFrame(dt, now);
   if (playing && L) {
     // fly: fixed little steps, with the worlds' clock moving exactly with them, so a launch always flies the same
@@ -932,7 +1026,7 @@ function frame(now) {
 fitCamera();
 buildLevel(Math.min(S.last || 0, LEVELS.length - 1));
 drawLevels(); wearLook(); level.visible = false; sunGroup.visible = false;
-export const BUILD = { n: 5, date: '2026-12-18', note: 'Real planets of other stars: Proxima Centauri, TRAPPIST-1, Kepler-16, 51 Pegasi, HR 8799 and Kepler-90.' };
+export const BUILD = { n: 6, date: '2026-12-18', note: 'Make a Sky: build your own pretend solar system, then fly through it.' };
 { const el = document.getElementById('build'); if (el) el.textContent = 'Build ' + BUILD.n + ' · ' + BUILD.date; }
-window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
+window.COMET = { ok: true, BUILD, game, LEVELS, S, startLevel, launch, simulate, openMake, makePlace, flyMySky, MAKE, WORLD_KINDS, openShop, closeShop, shopPick, pipHelp, PIP, openSong, closeSong, playKey, keyScreen: (i) => { const p = SONG.keys[i].g.getWorldPosition(new THREE.Vector3()).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, startRec, stopRec, playSong, pipSong, KEYS, SONG, TAILS, SPARKS, get bodies() { return bodies; }, wakeR, bodyPos, home };
 requestAnimationFrame((t) => { last = t; frame(t); });

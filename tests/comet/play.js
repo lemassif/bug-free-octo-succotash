@@ -48,6 +48,19 @@ const until = async (fn, ms, arg) => { const t0 = Date.now(); while (Date.now() 
     await page.click('#bHome'); await page.click('#bHelp');
     check('the helper switch turns off (and is saved)', await page.evaluate(() => COMET.S.helper === false && JSON.parse(localStorage.getItem('arcade.comet.v1')).helper === false));
     await page.click('#bHelp');
+    // Make a Sky: build your own solar system, then fly through it
+    await page.evaluate(() => COMET.home()); await page.click('#bMake');
+    check('Make a Sky opens with a star and no worlds yet', await page.evaluate(() => COMET.game.state === 'make' && COMET.bodies.length >= 1 && COMET.bodies[0].star));
+    await page.click('.tool[data-tool="giant"]'); await page.mouse.click(W * 0.3, H * 0.4);
+    check('picking Giant and tapping space puts a giant planet in orbit (and saves it)', await page.evaluate(() => COMET.bodies.length === 2 && JSON.parse(localStorage.getItem('arcade.comet.v1')).sky.worlds[0].kind === 'giant'));
+    check('a moon goes around a planet', await page.evaluate(() => { COMET.MAKE.tool = 'ocean'; const w = COMET.makePlace(8, -2); COMET.MAKE.tool = 'moon'; const p = COMET.bodyPos(COMET.bodies.find(b => b.wid === w.id), COMET.game.t, { set(x, y, z) { this.x = x; this.z = z; return this; } }); const m = COMET.makePlace(p.x + 1, p.z); return !!m && m.moonOf === w.id && COMET.bodies.length === 4; }));
+    check('farther worlds go around more slowly', await page.evaluate(() => { const o = COMET.bodies.filter(b => b.orbit && b.orbit.around === 0).map(b => b.orbit).sort((a, b) => a.R - b.R); return o.length === 2 && o[1].T > o[0].T; }));
+    await page.click('#bFly');
+    check('☄️ Fly! starts a flight through your own sky', await page.evaluate(() => COMET.game.state === 'aim' && COMET.game.li === -1 && COMET.bodies.filter(b => !b.star && !b.awake).length === 3));
+    await page.click('#bHome');
+    check('🏠 goes back to your sky to change it', await page.evaluate(() => COMET.game.state === 'make'));
+    await page.click('#bMakeDone');
+    check('Done goes to the title, and the levels did not change', await page.evaluate(() => COMET.game.state === 'title' && COMET.S.stars[-1] === undefined));
     // Sky Song: the worlds you woke become an instrument
     await page.evaluate(() => COMET.home()); await page.click('#bSong');
     check('Sky Song opens with 12 worlds to play', await page.evaluate(() => COMET.game.state === 'song' && COMET.SONG.keys.length === 12));
