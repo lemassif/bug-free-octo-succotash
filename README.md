@@ -242,11 +242,13 @@ event) or any single event.
   crowd, flapping gate flags that swing when you clip a pole, and snow that
   sprays off your edges. The camera follows the rider and swings out to the
   side on jumps.
-- **The rider:** a realistic, freckled rider with curly red hair to the
-  shoulders. The hair is simulated: it streams at speed, floats in the air and
-  settles on the jacket. Boots stay locked in the bindings, knees and elbows
-  really bend, and hands reach the board or ski on every grab. Jacket colors
-  tell the players apart.
+- **The riders:** four realistic people. The first rider is freckled, with long
+  curly red hair to the shoulders, and is the only one with red hair. The
+  others have short dark tight curls, straight blond hair, and a straight black
+  bob, each with their own skin and jacket. The crowd is eight more mixes, none
+  of them red-haired. The hair is simulated: it streams at speed, floats in the
+  air and settles on the jacket. Boots stay locked in the bindings, knees and
+  elbows really bend, and hands reach the board or ski on every grab.
 - **Downhill:** the fastest race, over 110 km/h. The course is slick and icy:
   skis keep sliding sideways after you turn, and shiny blue bands of sheet ice
   are slicker still. Three big jumps.

@@ -16,17 +16,36 @@ const rx = a => new Q4().setFromAxisAngle(X, a), ry = a => new Q4().setFromAxisA
 const mulberry = (a) => () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 const KIT = {   // everything that goes with each jacket colour
-  '#ff3d6e': { main: '#d81f4f', yoke: '#1d2440', pants: '#20263c', trim: '#ffffff', lens: ['#ffb321', '#ff3d2e'], helmet: '#f3f5f8', accent: '#ff3d6e' },
-  '#3da5ff': { main: '#1f7fe0', yoke: '#f1f4f8', pants: '#d9d0bb', trim: '#ffd23d', lens: ['#38d6ff', '#4a4dff'], helmet: '#15233c', accent: '#3da5ff' },
-  '#ffc23d': { main: '#f0a81c', yoke: '#23402f', pants: '#24402f', trim: '#ffffff', lens: ['#ff6ac0', '#7a3dff'], helmet: '#20262b', accent: '#ffc23d' },
-  '#4fe08a': { main: '#1fae66', yoke: '#2f2748', pants: '#2f2748', trim: '#ffffff', lens: ['#ffd84a', '#ff3d6e'], helmet: '#f3f5f8', accent: '#4fe08a' }
+  '#ff3d6e': { who: 0, main: '#d81f4f', yoke: '#1d2440', pants: '#20263c', trim: '#ffffff', lens: ['#ffb321', '#ff3d2e'], helmet: '#f3f5f8', accent: '#ff3d6e' },
+  '#3da5ff': { who: 1, main: '#1f7fe0', yoke: '#f1f4f8', pants: '#d9d0bb', trim: '#ffd23d', lens: ['#38d6ff', '#4a4dff'], helmet: '#15233c', accent: '#3da5ff' },
+  '#ffc23d': { who: 2, main: '#f0a81c', yoke: '#23402f', pants: '#24402f', trim: '#ffffff', lens: ['#ff6ac0', '#7a3dff'], helmet: '#20262b', accent: '#ffc23d' },
+  '#4fe08a': { who: 3, main: '#1fae66', yoke: '#2f2748', pants: '#2f2748', trim: '#ffffff', lens: ['#ffd84a', '#ff3d6e'], helmet: '#f3f5f8', accent: '#4fe08a' },
+  // only seen in the crowd
+  teal: { who: 4, main: '#159a9c', yoke: '#f1f4f8', pants: '#2b3038', trim: '#ff8a3d', lens: ['#ffd84a', '#ff3d6e'], helmet: '#2b3038', accent: '#159a9c' },
+  plum: { who: 5, main: '#6d3fb0', yoke: '#2a2140', pants: '#8b8f98', trim: '#ffffff', lens: ['#38d6ff', '#4a4dff'], helmet: '#f3f5f8', accent: '#9a6bff' },
+  rust: { who: 6, main: '#e06a22', yoke: '#2b3038', pants: '#3a3128', trim: '#ffffff', lens: ['#ff6ac0', '#7a3dff'], helmet: '#7fb8d8', accent: '#e06a22' },
+  coal: { who: 7, main: '#3a4048', yoke: '#e9e2d0', pants: '#7a2f38', trim: '#ffd23d', lens: ['#ffb321', '#ff3d2e'], helmet: '#7a2f38', accent: '#ffd23d' }
 };
+/* Who is under the helmet. Only person 0, the first rider, has the long curly red hair.
+   hair: root, middle and tip colours. len: 1 is just past the shoulders. curl: how wide the curls are, tight: how close together. skin: which picture */
+const PEOPLE = [
+  { hair: ['#2e1009', '#6e2611', '#a9512a'], len: 1, curl: 1, tight: 1, skin: 0 },
+  { hair: ['#070505', '#120c0a', '#23170f'], len: .36, curl: .62, tight: 2.6, skin: 1 },      // short, dark, tight curls
+  { hair: ['#66523a', '#b39c76', '#e6d8b4'], len: .92, curl: .22, tight: .6, skin: 2 },       // blond, nearly straight
+  { hair: ['#060608', '#0e0d10', '#1c1a1f'], len: .5, curl: .08, tight: .5, skin: 3 },        // black, straight, to the chin
+  { hair: ['#130f0c', '#261e18', '#41352b'], len: .75, curl: .6, tight: .8, skin: 3 },        // brown waves
+  { hair: ['#3d3d40', '#77777a', '#b4b4b6'], len: .36, curl: .3, tight: .8, skin: 2 },        // short and grey
+  { hair: ['#070505', '#140d0a', '#2a1c12'], len: .8, curl: .9, tight: 2, skin: 1 },          // long dark curls
+  { hair: ['#1d1814', '#3a322a', '#5a4e42'], len: .3, curl: .3, tight: .8, skin: 2 }          // short, light brown
+];
 
 export async function loadRider(renderer, base = './winter/', shared = './soccer/') {
   const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r; });
   const loader = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const tex = (u, srgb) => loader.loadAsync(u).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; return t; });
   const [B, buf, sbody, skinT, skinN, folds] = await Promise.all([get(base + 'rider.json').then(r => r.json()), get(base + 'rider.bin').then(r => r.arrayBuffer()), get(shared + 'body.json').then(r => r.json()), tex(base + 'skin.jpg', 1), tex(shared + 'skin-n.webp'), tex(base + 'folds.webp')]);
+  const small = t => { const c = document.createElement('canvas'); c.width = c.height = 1024; c.getContext('2d').drawImage(t.image, 0, 0, 1024, 1024); const o = new THREE.CanvasTexture(c); o.colorSpace = THREE.SRGBColorSpace; o.flipY = t.flipY; o.anisotropy = aniso; t.dispose(); return o; };
+  const skins = [skinT, ...(await Promise.all(['d', 'a', 'c'].map(k => tex(shared + 'skin-' + k + '.jpg', 1)))).map(small)];
   const AT = { Float32Array, Int8Array, Uint8Array, Uint16Array, Uint32Array }, A = {}; for (const [k, l] of Object.entries(B.layout)) A[k] = new AT[l.type](buf, l.off, l.len);
   const FACE = Object.fromEntries(Object.entries(sbody.face).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([n, q]) => [n, new Q4(...q)]))])), faceBones = [...new Set(Object.values(FACE).flatMap(o => Object.keys(o)))];
 
@@ -163,14 +182,14 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
     }
     for (let k = 0; k < NS; k++) { const q = rnd() * (NG - 1.001), g0 = Math.floor(q), a = rnd() * TAU, r = .01 + rnd() * .024; ribbon(g0, q - g0, .5 + rnd() * .5, rnd(), rnd() * TAU, .006 + rnd() * .011, (.08 + rnd() * .08) * (rnd() < .5 ? -1 : 1), .0004 + rnd() * .0003, [Math.cos(a) * r, Math.sin(a) * r], .5 + rnd() * .5, sseg); }
     const geo = new THREE.BufferGeometry(), at = (nm, a, k) => geo.setAttribute(nm, new THREE.Float32BufferAttribute(a, k)); at('position', new Float32Array(n * 3), 3); at('normal', new Float32Array(n * 3), 3); at('uv', new Float32Array(n * 2), 2); at('aT', aT, 4); at('aL', aL, 4); at('aH', aH, 3); at('aO', aO, 2); geo.setIndex(ix);
-    const U = { tG: { value: dt }, uSize: { value: new THREE.Vector2(NN, NG) }, tHair: { value: strandTex }, uRoot: { value: new THREE.Color('#2e1009') }, uMid: { value: new THREE.Color('#6e2611') }, uTip: { value: new THREE.Color('#a9512a') }, uPix: { value: .001 } };     // uPix: how wide one screen dot is, a metre away, so far strands never get thinner than that and flicker
-    const VERT = `attribute vec4 aT; attribute vec4 aL; attribute vec3 aH; attribute vec2 aO; uniform sampler2D tG; uniform vec2 uSize; uniform float uPix; varying vec3 vTan; varying vec4 vInfo; varying vec3 vOut;
+    const U = { tG: { value: dt }, uSize: { value: new THREE.Vector2(NN, NG) }, tHair: { value: strandTex }, uRoot: { value: new THREE.Color('#2e1009') }, uMid: { value: new THREE.Color('#6e2611') }, uTip: { value: new THREE.Color('#a9512a') }, uPix: { value: .001 }, uLen: { value: 1 }, uCurl: { value: 1 }, uTight: { value: 1 } };     // uPix: how wide one screen dot is, a metre away, so far strands never get thinner than that and flicker
+    const VERT = `attribute vec4 aT; attribute vec4 aL; attribute vec3 aH; attribute vec2 aO; uniform sampler2D tG; uniform vec2 uSize; uniform float uPix, uLen, uCurl, uTight; varying vec3 vTan; varying vec4 vInfo; varying vec3 vOut;
       vec4 gp( float i, float g, float row ) { return texelFetch( tG, ivec2( int( clamp( i, 0., uSize.x - 1. ) ), int( g + row * uSize.y ) ), 0 ); }
       void curve( float s, float g, out vec3 p, out vec3 d, out vec3 nn ) { float x = s * ( uSize.x - 1. ), i = min( floor( x ), uSize.x - 2. ), f = x - i; vec3 a = gp( i - 1., g, 0. ).xyz, b = gp( i, g, 0. ).xyz, c = gp( i + 1., g, 0. ).xyz, e = gp( i + 2., g, 0. ).xyz; if ( i < .5 ) a = b + b - c; if ( i > uSize.x - 2.5 ) e = c + c - b;
         vec3 m1 = ( c - a ) * .5, m2 = ( e - b ) * .5; float f2 = f * f, f3 = f2 * f; p = ( 2. * f3 - 3. * f2 + 1. ) * b + ( f3 - 2. * f2 + f ) * m1 + ( 3. * f2 - 2. * f3 ) * c + ( f3 - f2 ) * m2; d = ( 6. * f2 - 6. * f ) * ( b - c ) + ( 3. * f2 - 4. * f + 1. ) * m1 + ( 3. * f2 - 2. * f ) * m2; nn = mix( gp( i, g, 1. ).xyz, gp( i + 1., g, 1. ).xyz, f ); }
-      vec3 hairPos( out vec3 nrm, out vec3 tan_ ) { float s = aT.x * aL.z; vec3 p0, d0, n0, p1, d1, n1; curve( s, aL.x, p0, d0, n0 ); curve( s, aL.x + 1., p1, d1, n1 ); vec3 P = mix( p0, p1, aL.y ), T = normalize( mix( d0, d1, aL.y ) ), N = mix( n0, n1, aL.y ); N = normalize( N - T * dot( N, T ) ); vec3 Bn = cross( T, N );
-        float L = float( ${HAIR.length.toFixed(3)} ) * s, open = smoothstep( .02, .5, s ), k = 6.2831853 / aH.z; float jig = sin( s * 6. + aL.x * 4. + aL.y * 31. ) * .5, ang = aH.x + k * L + jig * .9;
-        float R = aH.y * open * ( 1. + .2 * sin( s * 7. + aL.y * 90. ) ); vec3 e = N * cos( ang ) + Bn * sin( ang ) * aL.w, de = - N * sin( ang ) + Bn * cos( ang ) * aL.w;
+      vec3 hairPos( out vec3 nrm, out vec3 tan_ ) { float s = aT.x * aL.z * uLen; vec3 p0, d0, n0, p1, d1, n1; curve( s, aL.x, p0, d0, n0 ); curve( s, aL.x + 1., p1, d1, n1 ); vec3 P = mix( p0, p1, aL.y ), T = normalize( mix( d0, d1, aL.y ) ), N = mix( n0, n1, aL.y ); N = normalize( N - T * dot( N, T ) ); vec3 Bn = cross( T, N );
+        float L = float( ${HAIR.length.toFixed(3)} ) * s, open = smoothstep( .02, .5, s / uLen ), k = 6.2831853 * uTight / aH.z; float jig = sin( s * 6. + aL.x * 4. + aL.y * 31. ) * .5, ang = aH.x + k * L + jig * .9;
+        float R = aH.y * uCurl * open * ( 1. + .2 * sin( s * 7. + aL.y * 90. ) ); vec3 e = N * cos( ang ) + Bn * sin( ang ) * aL.w, de = - N * sin( ang ) + Bn * cos( ang ) * aL.w;
         vec2 o = aO * ( .4 + .9 * smoothstep( 0., .6, s ) ) * mix( 1., .72, smoothstep( .6, 1., aT.x ) ); vec3 H = normalize( T + de * ( k * R ) ); vec3 E = normalize( e ), S = normalize( cross( H, E ) ); float w = aT.w * smoothstep( 0., .04, aT.x ) * mix( 1., .1, smoothstep( .6, 1., aT.x ) ); w = max( w, uPix * - ( modelViewMatrix * vec4( P, 1. ) ).z * mix( .75, .3, smoothstep( .85, 1., aT.x ) ) );
         nrm = normalize( E * .55 + N ); tan_ = H; return P + N * o.x + Bn * o.y + e * R + S * aT.y * w; }`;
     const patchV = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT); };
@@ -259,9 +278,14 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
     const st = { root, rig, man, joints, BI, b, hv, R, mats, uj, up, mesh, hair, gear: {}, looks: {}, face: { blink: 0, shout: 0, smile: .7, effort: 0, sad: 0, breathe: 0 }, P: {}, V: new V3(), color: '', equip: '', smooth: {} };
     return st;
   }
+  function dress(st, color, who) {   // jacket, helmet and goggles, then the person inside
+    const K = KIT[color] || KIT['#ff3d6e'], w = who == null ? K.who : who, H = PEOPLE[w], U = st.hair.U; st.color = color;
+    const c = st.looks[color] || (st.looks[color] = { hel: helmetTex(K), lens: lensTex(K), strap: strapTex(K), boots: {} }); const m = st.mats; m.helmet.map = c.hel[0]; m.helmet.roughnessMap = c.hel[1]; m.lens.map = c.lens; m.strap.map = c.strap; m.jacket.color.set(K.main); st.uj.uYoke.value.set(K.yoke); st.uj.uTrim.value.set(K.trim); m.pants.color.set(K.pants); st.up.uTrim.value.set(K.accent); m.collar.color.set(K.yoke); for (const n of ['helmet', 'lens', 'strap']) m[n].needsUpdate = true;
+    st.who = w; U.uRoot.value.set(H.hair[0]); U.uMid.value.set(H.hair[1]); U.uTip.value.set(H.hair[2]); U.uLen.value = H.len; U.uCurl.value = H.curl; U.uTight.value = H.tight; m.skin.map = skins[H.skin];
+  }
   function look(st, color, equip) {
     const K = KIT[color] || KIT['#ff3d6e'];
-    if (st.color !== color) { st.color = color; const c = st.looks[color] || (st.looks[color] = { hel: helmetTex(K), lens: lensTex(K), strap: strapTex(K), boots: {} }); const m = st.mats; m.helmet.map = c.hel[0]; m.helmet.roughnessMap = c.hel[1]; m.lens.map = c.lens; m.strap.map = c.strap; m.jacket.color.set(K.main); st.uj.uYoke.value.set(K.yoke); st.uj.uTrim.value.set(K.trim); m.pants.color.set(K.pants); st.up.uTrim.value.set(K.accent); m.collar.color.set(K.yoke); for (const n of ['helmet', 'lens', 'strap']) m[n].needsUpdate = true; st.equip = ''; }
+    if (st.color !== color) { dress(st, color); st.equip = ''; }
     if (st.equip !== equip) {
       st.equip = equip; const c = st.looks[color], bt = c.boots[equip] || (c.boots[equip] = bootTex(K, equip !== 'board')); st.mats.boots.map = bt; st.mats.boots.roughness = equip === 'board' ? .7 : .3; st.mats.boots.needsUpdate = true;
       for (const g of Object.values(st.gear)) g.visible = false; const id = color + equip; let g = st.gear[id]; if (!g) { g = st.gear[id] = new THREE.Group(); st.rig.add(g); if (equip === 'board') { g.add(g.userData.board = makeBoard(K)); } else { g.userData.ski = { L: makeSki(K, -1), R: makeSki(K, 1) }; g.userData.pole = { L: makePole(K), R: makePole(K) }; g.add(g.userData.ski.L, g.userData.ski.R, g.userData.pole.L, g.userData.pole.R); } } g.visible = true; st.g = g.userData; st.fresh = true;
@@ -366,5 +390,5 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
     if (st.fresh) { st.hair.reset(); st.V.copy(s.vel || O); st.A = new V3(); } const v = s.vel || O; if (dt > 0) { acc.copy(v).sub(st.V).multiplyScalar(1 / dt); if (acc.length() > 45) acc.setLength(45); st.A.lerp(acc, 1 - Math.exp(-dt * 25)); st.V.copy(v); }
     if (dt > 0 || st.fresh) { const lay = T1.setFromMatrixPosition(st.b('spine04').matrixWorld).sub(T2.setFromMatrixPosition(st.b('spine01').matrixWorld)).normalize().addScaledVector(T3.set(-1, 0, 0).transformDirection(st.b('spine02').matrixWorld), .45).normalize(); st.hair.step(HM, capsules, v, st.A, Math.min(dt, .034), lay); } void lastV; void tmpD;
   }
-  clock.value = 0; return { create, update, look, KIT, GRAB };
+  clock.value = 0; return { create, update, look, dress, KIT, PEOPLE, GRAB };
 }
