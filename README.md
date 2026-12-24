@@ -60,11 +60,27 @@
 An eighteen-hole golf game in the spirit of the 1990s console classics, in
 real 3D (WebGL, using three.js stored in the repo as `three.module.min.js`, so
 it still works offline). Rolling hills, sunken bunkers, tilted greens, ponds,
-3D trees with shadows, and round, smooth-shaded golfers that swing the club.
-Original characters and courses. `golf3d.js` draws the scene; the rules and
+3D trees with shadows, and three realistic golfers with a real golf swing.
+Original characters and courses. `golf3d.js` draws the scene and
+`golf-players.js` the golfers; the rules and
 physics stay in `golf.html`, which falls back to its older 2D view on devices
 without WebGL.
 
+- **The golfers** are full 3D people: Pip (all-rounder), Boulder (the big,
+  bearded hitter) and Zippy (pinpoint, with a ponytail that hangs and sways).
+  The swing and the putt are motion capture of a real golfer, played by the power
+  meter: back as the power climbs, down when you tap, and a follow-through to
+  match. Both hands stay on the grip, the club meets the ball, the feet stay
+  planted, and each club has its own length, loft and ball position. They look
+  down the line, blink, breathe and pump a fist when a putt drops. If their files
+  cannot load, simple golfers stand in.
+- **Rebuilding the golfers:** `tools/build-golf-body.js` (bodies and clothes),
+  `tools/build-golf-textures.py` (cloth, shoes, hair) and
+  `tools/build-golf-motion.js` (swing and putt) write everything in `golf/`.
+  Skin, eyes and some hair are shared with `soccer/`.
+- **Credits:** bodies, skins, hair and clothes from MakeHuman (CC0). The motion
+  data used in this project was obtained from mocap.cs.cmu.edu. The database was
+  created with funding from NSF EIA-0196217.
 - **Swing** with three taps: start the meter, lock in power, then hit the green
   impact mark on the way back. Early slices, late hooks. A slice curves right
   for right-handers and left for left-handers.

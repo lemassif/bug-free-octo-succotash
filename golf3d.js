@@ -1,9 +1,10 @@
 /* Mulligan Cup 3D view: real-time 3D course, golfers and ball on WebGL (three.js).
    The game rules, physics and camera path live in golf.html; this file only draws them.
+   The realistic golfers are in golf-players.js; the simple ones here are the stand-ins.
    World units: x across, y down the hole, z up. three.js: X = x, Y = z, Z = y. */
 import * as THREE from './three.module.min.js';
 
-const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const G3 = { ok: false };
 window.Golf3D = G3;
 
@@ -140,6 +141,7 @@ function start() {
     const pz = api.groundZ(h, h.pin[0], h.pin[1]);
     const cup = new THREE.Mesh(new THREE.CircleGeometry(api.CUP_R, 24), MAT.dark); cup.rotation.x = -Math.PI / 2; cup.position.set(h.pin[0], pz + .25, h.pin[1]); group.add(cup);
     const rim = new THREE.Mesh(new THREE.RingGeometry(api.CUP_R, api.CUP_R + 1.2, 24), MAT.white); rim.rotation.x = -Math.PI / 2; rim.position.set(h.pin[0], pz + .22, h.pin[1]); group.add(rim);
+    { const e = 6, n = new THREE.Vector3(gz(h.pin[0] - e, h.pin[1]) - gz(h.pin[0] + e, h.pin[1]), 2 * e, gz(h.pin[0], h.pin[1] - e) - gz(h.pin[0], h.pin[1] + e)).normalize(); for (const o of [cup, rim]) o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); }   // the cup lies with the slope of the green
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 64, 8), MAT.white); pole.position.set(h.pin[0], pz + 32, h.pin[1]); pole.castShadow = true; group.add(pole);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), MAT.gold); knob.position.set(h.pin[0], pz + 64.5, h.pin[1]); group.add(knob);
     const flagGeo = new THREE.PlaneGeometry(24, 15, 10, 3); flagGeo.translate(12, -7.5, 0);
@@ -261,9 +263,57 @@ function start() {
     rig.head.material.color.set(ck === 'w' ? 0x39475f : 0xcfd8e6);
   }
 
+  /* ---------------- the real golfers (golf-players.js) ----------------
+     The simple golfers above stand in until these have loaded, or if they cannot. */
+  let ballK = 1; const UNIT = 20.4, crowd = []; let folk = null, act = { ph: '', cheer: 0, tau: 0, fin: 3 }; const lookAt = new THREE.Vector3(), off = new THREE.Vector3();
+  import('./golf-players.js').then(m => m.loadGolfers(renderer)).then(async f => { folk = f; for (const i of [G.ch, 0, 1, 2]) if (!crowd[i]) { const st = await f.person(i); st.root.visible = false; scene.add(st.root); st.eye = 1; crowd[i] = st; } }).catch(e => console.warn('Simple golfers in use:', e));
+  function poseReal(st, t, dt) {
+    if (golfer) golfer.g.visible = rig.armL.visible = rig.armR.visible = rig.glove.visible = rig.club.visible = false;
+    for (const o of crowd) if (o && o !== st) o.root.visible = false;
+    const M = api.M, ph = G.phase, playing = G.mode === 'play', after = ph === 'settle' || ph === 'result', r = st.root, left = G.hand < 0, key = CLUBS[G.club].k, putt = !!CLUBS[G.club].putter;
+    if (!playing || (after && !act.hit)) { r.visible = false; act.ph = ''; return; }
+    const fresh = act.ph !== ph; if (fresh) { act.ph = ph; act.t = 0; } act.t += dt; if (r.parent !== scene) scene.add(r);
+    folk.handed(st, left); if (ph !== 'fly' && !after) { act.key = key; act.hit = false; act.pw = 1; } folk.setup(st, act.key);
+    const s = { act: 'swing', key: act.key, tau: 0, top: 1, pw: 1, look: null, mood: {} }, backOf = v => putt ? .25 * Math.min(1, v * 6) + .75 * v : 1 - Math.pow(1 - v, 1.7), wait = .2;
+    if (ph === 'intro') { s.act = 'stand'; s.look = lookAt.set(.8, 1.3, -30); s.mood.smile = .3; act.wasIntro = true; }
+    else if (ph === 'aim') { s.fade = .7; act.top = 0; const g = (t * .16 + .35) % 1; if (g < .3 && act.t > .8) s.look = lookAt.set(putt ? 6 : 3, putt ? .2 : 1.2, -30); if (fresh && !act.wasIntro) s.snap = true; act.wasIntro = false; }
+    else if (ph === 'meter') { if (M.ph === 'up') s.tau = act.top = backOf(M.v); else { s.top = act.top = backOf(M.pw); s.tau = 1 + wait * (putt ? .5 : 1) * Math.pow(clamp(1 - M.v / Math.max(.05, M.pw), 0, 1), 2); act.from = s.tau; } }
+    else if (ph === 'strike') { s.top = act.top; s.pw = act.pw = M.pw; s.tau = lerp(act.from || 1, 2, Math.pow(clamp(G.strikeT / api.STRIKE, 0, 1), 1.25)); }
+    else {
+      act.hit = true; s.top = act.top; s.pw = act.pw; const full = clamp(putt ? .25 + .75 * act.pw : .3 + .95 * act.pw, 0, 1), T = putt ? .8 : .95, u = clamp((t - G.flyStart) / T, 0, 1); s.tau = 2 + full * (1 - Math.pow(1 - u, 2.2));
+      r.updateMatrixWorld(); s.look = r.worldToLocal(lookAt.set(ball.x, gz(ball.x, ball.y) + ball.z, ball.y)); const i = G.shotInfo || {}; if (ph === 'fly' && u === 1) { if (i.sweet) s.mood.smile = .5; else if (Math.abs(i.eff) > .07) s.mood.sad = .8; }
+      const long = ph === 'fly' && t - G.flyStart > (putt ? 1.6 : 2.6);
+      if (long || after) { s.act = 'stand'; s.fade = .8; if (after && ball.result === 'holed') { act.cheer += (1 - act.cheer) * Math.min(1, dt * 6); s.cheer = act.cheer; s.mood.smile = 1; s.mood.shout = .5; s.look = null; } else if (after && (ball.result === 'water' || ball.result === 'ob')) { s.mood.sad = 1; s.mood.smile = 0; } }
+    }
+    if (ph !== 'result') act.cheer = 0;
+    // he stands where his club reaches the ball; once it is hit he stays there
+    if (!act.hit) {
+      const a = G.aim, sn = Math.sin(a), cs = Math.cos(a), bz = gz(ball.x, ball.y); r.scale.set(UNIT, UNIT, left ? -UNIT : UNIT); r.rotation.set(0, left ? Math.atan2(cs, sn) : Math.atan2(-cs, -sn), 0, 'YXZ');
+      off.copy(st.ball); off.z += Math.max(0, api.BALL_R * ballK / UNIT - .0214); const h = left ? -1 : 1, px = ball.x + sn * h * off.x * UNIT + cs * off.z * UNIT, py = ball.y - cs * h * off.x * UNIT + sn * off.z * UNIT, gg = gz(px, py);
+      r.position.set(px, gg, py); r.rotation.z = clamp(Math.atan2(bz - gg, off.x * UNIT), -.2, .2);
+    }
+    r.visible = !after || Math.hypot(cam.x - r.position.x, cam.y - r.position.z) > 30; folk.update(st, s, dt, t);
+  }
+
   /* ---------------- character select cards ---------------- */
   let cardR = null, cardScene, cardCam, cardModels = [];
+  let cardN = 0, stage = null;
+  function realCards() {
+    // one card a frame, drawn in a corner of the main picture before the course covers it
+    const i = cardN++ % 3, st = crowd[i], cv = document.querySelectorAll('.char canvas')[i]; if (!st || !cv) return;
+    if (!stage) {
+      const s = new THREE.Scene(), h = new THREE.HemisphereLight(0xe8f6ff, 0x6a8a4a, 1.0), d = new THREE.DirectionalLight(0xfff4dd, 1.05); d.position.set(3.4, 4.4, 2.6); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); Object.assign(d.shadow.camera, { left: -1.4, right: 1.4, top: 2.2, bottom: -1.4, near: .5, far: 12 }); d.shadow.normalBias = .012;
+      const bg = document.createElement('canvas'); bg.width = 16; bg.height = 128; const g = bg.getContext('2d'), k = g.createLinearGradient(0, 0, 0, 128); k.addColorStop(0, '#5fb4f0'); k.addColorStop(.66, '#cfeeff'); k.addColorStop(.7, '#3f7d3a'); k.addColorStop(.76, '#5fae3e'); k.addColorStop(1, '#4b9a34'); g.fillStyle = k; g.fillRect(0, 0, 16, 128); s.background = new THREE.CanvasTexture(bg); s.background.colorSpace = THREE.SRGBColorSpace;
+      s.add(h, d); stage = { s, cam: new THREE.PerspectiveCamera(24, cv.width / cv.height, .1, 20) };
+    }
+    const t = G.time, left = G.hand < 0, r = st.root, w = cv.width, h = cv.height, pr = renderer.getPixelRatio(); folk.handed(st, left); r.visible = true; r.position.set(0, 0, 0); r.scale.set(1, 1, left ? -1 : 1); r.rotation.set(0, Math.sin(t * .5 + i * 2) * .3, 0);
+    folk.update(st, { act: 'stand', key: ['7I', 'DR', '5I'][i], look: stage.look || (stage.look = new THREE.Vector3(4, 1.6, 0)), mood: { smile: .55 } }, .05, t);
+    stage.s.add(r); const c = stage.cam, H0 = st.k * 1.79; c.position.set(2.05, H0 * .9, 0); c.lookAt(0, H0 * .815, 0);
+    renderer.setViewport(0, 0, w / pr, h / pr); renderer.setScissor(0, 0, w / pr, h / pr); renderer.setScissorTest(true); renderer.render(stage.s, c); renderer.setScissorTest(false); renderer.setViewport(0, 0, api.W, api.H);
+    const g = cv.getContext('2d'), el = renderer.domElement; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(el, 0, el.height - h, w, h, 0, 0, w, h); stage.s.remove(r);
+  }
   G3.drawCards = function (ctxs) {
+    if (crowd[0] && crowd[1] && crowd[2]) return;                             // the real golfers are drawn from render()
     if (!cardR) {
       const cv = document.createElement('canvas'); cv.width = 220; cv.height = 240;
       try { cardR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return; }
@@ -279,7 +329,7 @@ function start() {
     cardModels.forEach((m, i) => {
       cardScene.add(m.g); m.g.rotation.y = Math.sin(t * .8 + i) * .5; m.g.scale.set(G.hand < 0 ? -1 : 1, 1, 1);
       cardR.render(cardScene, cardCam); cardScene.remove(m.g);
-      const c = ctxs[i]; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 220, 240); c.drawImage(cardR.domElement, 0, 0);
+      const c = ctxs[i]; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.drawImage(cardR.domElement, 0, 0, c.canvas.width, c.canvas.height);
     });
   };
 
@@ -311,9 +361,11 @@ function start() {
     const fx = G.phase === 'fly' ? ball.x : (ball.x + cam.x) / 2, fy = G.phase === 'fly' ? ball.y : (ball.y + cam.y) / 2;
     sun.target.position.set(fx, gz(fx, fy), fy); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 500); sun.target.updateMatrixWorld();
     // ball
-    const by = bz + ball.z + api.BALL_R * .9;
-    ballMesh.visible = !(ball.sink >= 1); ballMesh.position.set(ball.x, by - (ball.sink || 0) * 3, ball.y); ballMesh.scale.setScalar(1 - (ball.sink || 0) * .6);
-    blob.visible = ballMesh.visible && !ball.sink; blob.position.set(ball.x, bz + .35, ball.y); const bs = 2.4 + ball.z * .02; blob.scale.setScalar(bs); MAT.shadow.opacity = clamp(.45 - ball.z * .002, .12, .45);
+    // close up it is near its true size next to the golfer; far away it stays big enough to follow
+    const bd = Math.hypot(ball.x - cam.x, ball.y - cam.y), bk = crowd[G.ch] ? clamp(.42 + (bd - 90) / 260, .42, 1) : 1; ballK = bk;
+    const by = bz + ball.z + api.BALL_R * .9 * bk;
+    ballMesh.visible = !(ball.sink >= 1); ballMesh.position.set(ball.x, by - (ball.sink || 0) * 3, ball.y); ballMesh.scale.setScalar(bk * (1 - (ball.sink || 0) * .6));
+    blob.visible = ballMesh.visible && !ball.sink; blob.position.set(ball.x, bz + .35, ball.y); const bs = 2.4 * bk + ball.z * .02; blob.scale.setScalar(bs); MAT.shadow.opacity = clamp(.45 - ball.z * .002, .12, .45);
     // flag waves in the wind
     { const f = course.flag, p = f.geometry.attributes.position, b0 = course.flagBase, sp = G.hole.wind[0];
       for (let i = 0; i < p.count; i++) { const x = b0[i * 3]; p.setZ(i, Math.sin(t * (5 + sp * .3) - x * .35) * x * .07); } p.needsUpdate = true; f.geometry.computeVertexNormals();
@@ -337,11 +389,11 @@ function start() {
     const tr = ball.trail; for (let i = 0; i < 16; i++) { const q = tr[Math.min(i, tr.length - 1)] || [ball.x, ball.y, ball.z]; tPos[i * 3] = q[0]; tPos[i * 3 + 1] = gz(q[0], q[1]) + q[2] + 1; tPos[i * 3 + 2] = q[1]; }
     tGeo.attributes.position.needsUpdate = true; trail.visible = tr.length > 1 && G.phase === 'fly';
     clouds.rotation.y = t * .004;
-    poseGolfer(t);
+    if (crowd[G.ch]) poseReal(crowd[G.ch], t, dt); else poseGolfer(t);
+    if (G.mode === 'select') { if (crowd[0] && crowd[1] && crowd[2]) realCards(); else if (window.__mc.drawCards && Math.floor(t * 20) % 2 === 0) window.__mc.drawCards(); }
     renderer.render(scene, camera);
-    if (G.mode === 'select' && window.__mc.drawCards && Math.floor(t * 20) % 2 === 0) window.__mc.drawCards();
   };
-  G3.ok = true; G3.THREE = THREE; G3.quality = () => quality; G3.dbg = () => ({ golfer: !!(golfer && golfer.g.visible), quality, camZ, ball: ballMesh.visible }); G3.scene = scene; G3.renderer = renderer;
+  G3.ok = true; G3.THREE = THREE; G3.quality = () => quality; G3.dbg = () => ({ golfer: !!((golfer && golfer.g.visible) || crowd.some(o => o && o.root.visible)), real: crowd.filter(Boolean).length, quality, camZ, ball: ballMesh.visible }); G3.scene = scene; G3.crowd = crowd; G3.golferAt = () => crowd[G.ch] && act.hit && act.ph ? { x: crowd[G.ch].root.position.x, y: crowd[G.ch].root.position.z } : null; G3.camera = camera; G3.renderer = renderer;
   window.dispatchEvent(new Event('golf3d-ready'));
   if (api.drawCards) api.drawCards();
 }

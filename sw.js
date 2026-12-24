@@ -1,5 +1,5 @@
 /* Retro Arcade service worker — caches the whole arcade for offline play. */
-const CACHE = 'arcade-v97';
+const CACHE = 'arcade-v98';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,23 @@ const ASSETS = [
   './ferrow-light.html',
   './golf.html',
   './golf3d.js',
+  './golf-players.js',
+  './golf/boulder.bin',
+  './golf/boulder.json',
+  './golf/brows2.webp',
+  './golf/hairTail.webp',
+  './golf/lashes2.webp',
+  './golf/motion.bin',
+  './golf/motion.json',
+  './golf/pip.bin',
+  './golf/pip.json',
+  './golf/shoe-m.webp',
+  './golf/shoe-n.webp',
+  './golf/skin-e.jpg',
+  './golf/wear-m.webp',
+  './golf/wear-n.webp',
+  './golf/zippy.bin',
+  './golf/zippy.json',
   './three.module.min.js',
   './giraffe.html',
   './decathlon.html',

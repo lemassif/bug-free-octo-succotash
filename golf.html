@@ -115,7 +115,7 @@
   .char{width:148px;background:rgba(13,27,58,.85);border:3px solid rgba(255,255,255,.18);border-radius:18px;padding:10px 8px 12px;
     display:flex;flex-direction:column;align-items:center;gap:4px}
   .char[aria-pressed="true"]{border-color:var(--sun);background:rgba(255,211,77,.14);box-shadow:0 0 0 3px rgba(255,211,77,.25)}
-  .char canvas{width:110px;height:120px}
+  .char canvas{width:110px;height:120px;border-radius:12px}
   .char b{font-size:18px;letter-spacing:.06em}
   .char em{font-style:normal;font-size:11px;color:var(--sun);letter-spacing:.12em;text-transform:uppercase;font-weight:800}
   .stat{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:6px;width:100%;font-size:10px;letter-spacing:.08em;color:var(--mute);text-align:left}
@@ -900,7 +900,7 @@ function addressAngle() {
 function swingAngle() {
   const a0 = G.phase === 'fly' ? (G.a0 || .9) : addressAngle(); G.a0 = a0; const back = -1.95;
   if (G.phase === 'meter') { if (M.ph === 'up') return a0 + back * (.3 + .7 * M.v) * Math.min(1, M.v * 4 + .0); if (M.ph === 'down') return a0 + back * (.3 + .7 * M.pw) * clamp(M.v / Math.max(.05, M.pw), 0, 1); }
-  if (G.phase === 'strike') { const t = G.strikeT / .16, top = a0 + back * (.3 + .7 * M.pw); return lerp(top, a0, clamp(t, 0, 1)); }
+  if (G.phase === 'strike') { const t = G.strikeT / STRIKE, top = a0 + back * (.3 + .7 * M.pw); return lerp(top, a0, clamp(t, 0, 1)); }
   if (G.phase === 'fly') { const t = clamp((G.time - G.flyStart) / .45, 0, 1); return a0 + t * 2.6; }
   return a0;
 }
@@ -1136,7 +1136,7 @@ function savedGame() {
   if (!d || d.v !== 2 || !(d.idx >= 0 && d.idx < HOLES.length) || !Array.isArray(d.scores) || !Array.isArray(d.ball) || !Array.isArray(d.last)) return null;
   return d;
 }
-function snapCamera() { const pt = CLUBS[G.club].putter, dist = pt ? 72 : 95; cam.x = ball.x - Math.cos(G.aim) * dist; cam.y = ball.y - Math.sin(G.aim) * dist; cam.h = pt ? 40 : 52; cam.pitch = pt ? .36 : .27; cam.yaw = G.aim; }
+function snapCamera() { const pt = CLUBS[G.club].putter, dist = pt ? 74 : 76; cam.x = ball.x - Math.cos(G.aim) * dist; cam.y = ball.y - Math.sin(G.aim) * dist; cam.h = pt ? 50 : 41; cam.pitch = pt ? .44 : .27; cam.yaw = G.aim; }
 function continueRound() {
   const d = savedGame(); if (!d) return;
   G.ch = CHARS[d.ch] ? d.ch : 0; G.hand = d.hand === -1 ? -1 : 1; G.diff = DIFF[d.diff] ? d.diff : 'casual'; G.scores = HOLES.map((_, i) => d.scores[i] == null ? undefined : d.scores[i]);
@@ -1191,6 +1191,7 @@ function swingPress() {
   }
 }
 function beginDown() { M.ph = 'down'; const dd = D().down, dur = dd[0] + dd[1] * M.pw; M.ds = M.pw / dur; sfx('tick'); $('swing').textContent = 'NOW!'; $('meterWrap').querySelector('.pmark').hidden = false; }
+const STRIKE = .24;   // the downswing, from the tap to the ball
 function strikeStart() { M.ph = 'off'; G.phase = 'strike'; G.strikeT = 0; sfx('swish'); $('swing').textContent = 'SWING'; hudMeter(false); }
 function cancelSwing() { if (G.phase !== 'meter') return; M.ph = 'off'; G.phase = 'aim'; $('swing').textContent = 'SWING'; hudMeter(false); sfx('click'); }
 function updateMeter(dt) {
@@ -1307,16 +1308,21 @@ function updateCamera(dt) {
   if (ph === 'intro') {
     const u = clamp(G.introT / 3.2, 0, 1), e = u * u * (3 - 2 * u);
     const d = Math.atan2(h.pin[1] - h.tee[1], h.pin[0] - h.tee[0]), ux = Math.cos(d), uy = Math.sin(d);
-    const sx = h.pin[0] - ux * 170, sy = h.pin[1] - uy * 170, ex = h.tee[0] - Math.cos(G.aim) * 95, ey = h.tee[1] - Math.sin(G.aim) * 95;
-    cam.x = lerp(sx, ex, e); cam.y = lerp(sy, ey, e); cam.yaw = d + angDiff(d, G.aim) * e; cam.h = lerp(130, 52, e); cam.pitch = lerp(.5, .27, e); return;
+    const sx = h.pin[0] - ux * 170, sy = h.pin[1] - uy * 170, ex = h.tee[0] - Math.cos(G.aim) * 76, ey = h.tee[1] - Math.sin(G.aim) * 76;
+    cam.x = lerp(sx, ex, e); cam.y = lerp(sy, ey, e); cam.yaw = d + angDiff(d, G.aim) * e; cam.h = lerp(130, 41, e); cam.pitch = lerp(.5, .27, e); return;
+  }
+  // it is in: turn round to see the golfer enjoy it
+  if (ph === 'result' && ball.result === 'holed' && G.after && G.timer < 1.75 && window.Golf3D && window.Golf3D.golferAt) {
+    const g = window.Golf3D.golferAt(); if (g) { const a = G.aim + 1.1 * G.hand, u = clamp((1.75 - G.timer) / 1.75, 0, 1), d = 60 - 10 * u; cam.x = g.x + Math.cos(a) * d; cam.y = g.y + Math.sin(a) * d; cam.yaw = a + Math.PI; cam.h = 38; cam.pitch = .4; return; }
   }
   if (ph === 'fly' || ph === 'settle' || ph === 'result') {
     const dx = Math.cos(cam.yaw), dy = Math.sin(cam.yaw); const dist = ph === 'fly' ? 105 : 95;
     tx = ball.x - dx * dist; ty = ball.y - dy * dist; th = ph === 'fly' ? 74 : 60; tp = .25; rate = ph === 'fly' ? 2.6 : 3;
+    if (ph === 'fly') { const u = clamp((G.flyT - (putting ? .7 : .35)) / .6, 0, 1); rate *= u * u * (3 - 2 * u) * (putting ? 1 : 1.35); }   // stay with the golfer for the finish, then chase
     if (ph !== 'fly' && G.aim !== undefined) { /* glide to the new aim after a shot */ }
     const k = 1 - Math.exp(-rate * dt); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.h += (th - cam.h) * k; cam.pitch += (tp - cam.pitch) * k; return;
   }
-  const dist = putting ? 72 : 95; th = putting ? 40 : 52; tp = putting ? .36 : .27;
+  const dist = putting ? 74 : 76; th = putting ? 50 : 41; tp = putting ? .44 : .27;
   tx = ball.x - Math.cos(G.aim) * dist; ty = ball.y - Math.sin(G.aim) * dist;
   const k = 1 - Math.exp(-9 * dt); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.h += (th - cam.h) * k; cam.pitch += (tp - cam.pitch) * k; cam.yaw += angDiff(cam.yaw, G.aim) * k;
 }
@@ -1332,7 +1338,7 @@ function update(dt) {
       if (G.aimDir) { G.aimHold += dt; G.aim += G.aimDir * (.45 + Math.min(G.aimHold, 1.6) * .7) * dt; } else G.aimHold = 0;
       hudT += dt; if (hudT > .1) { hudT = 0; refreshHud(); }
     } else if (G.phase === 'meter') { updateMeter(dt); }
-    else if (G.phase === 'strike') { G.strikeT += dt; if (G.strikeT >= .16) launch(M.pw, M.e); }
+    else if (G.phase === 'strike') { G.strikeT += dt; if (G.strikeT >= STRIKE) launch(M.pw, M.e); }
     else if (G.phase === 'fly') {
       acc += dt; let n = 0; while (acc >= 1 / 120 && n < 40) { stepBall(1 / 120); acc -= 1 / 120; n++; if (ball.done) break; }
       G.flyT += dt; if (ball.done || G.flyT > 14) { acc = 0; if (!ball.done) { ball.done = true; ball.result = 'rest'; } afterShot(); }
@@ -1423,10 +1429,10 @@ $('bResume').addEventListener('click', () => { sfx('click'); closeModals(); });
 $('bPHoles').addEventListener('click', openHoles); $('bPCard').addEventListener('click', () => showCard(false));
 $('bPQuit').addEventListener('click', () => { sfx('click'); goTitle(); }); $('bHolesClose').addEventListener('click', () => { $('holes').hidden = true; syncPause(); }); $('bHolesX').addEventListener('click', () => { $('holes').hidden = true; syncPause(); });
 const cardsEl = $('cards'), cardCtx = [];
-function drawCards() { if (window.Golf3D && window.Golf3D.ok) return window.Golf3D.drawCards(cardCtx); CHARS.forEach((ch, i) => { const c = cardCtx[i]; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 220, 240); c.translate(110, 220); if (G.hand < 0) c.scale(-1, 1); drawGolfer(c, ch, 0, 0, 3.4, 'front', undefined, undefined, 'w'); }); }
+function drawCards() { if (window.Golf3D && window.Golf3D.ok) return window.Golf3D.drawCards(cardCtx); CHARS.forEach((ch, i) => { const c = cardCtx[i]; c.setTransform(1.5, 0, 0, 1.5, 0, 0); c.clearRect(0, 0, 220, 240); c.translate(110, 220); if (G.hand < 0) c.scale(-1, 1); drawGolfer(c, ch, 0, 0, 3.4, 'front', undefined, undefined, 'w'); }); }
 CHARS.forEach((ch, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'char'; b.setAttribute('aria-pressed', i === G.ch ? 'true' : 'false');
-  b.innerHTML = '<canvas width="220" height="240"></canvas><b>' + ch.name + '</b><em>' + ch.tag + '</em>' +
+  b.innerHTML = '<canvas width="330" height="360"></canvas><b>' + ch.name + '</b><em>' + ch.tag + '</em>' +
     ['Power', 'Aim', 'Curve'].map((n, j) => '<div class="stat"><span>' + n.toUpperCase() + '</span><i><u style="width:' + Math.round(ch.stats[j] * 100) + '%"></u></i></div>').join('');
   cardCtx.push(b.querySelector('canvas').getContext('2d'));
   b.addEventListener('click', () => { G.ch = i; sfx('click'); savePrefs(); [...cardsEl.children].forEach((x, j) => x.setAttribute('aria-pressed', j === i ? 'true' : 'false')); });
@@ -1450,7 +1456,7 @@ window.__mc = {
     while (G.after && guard++ < 6) { const f = G.after; G.after = null; f(); if (G.phase === 'intro') endIntro(); }
     return ball.result;
   },
-  parts, golferPos, swingAngle, groundZ, BALL_R, CUP_R, drawCards, get W() { return W; }, get H() { return Hh; },
+  parts, STRIKE, golferPos, swingAngle, groundZ, BALL_R, CUP_R, drawCards, get W() { return W; }, get H() { return Hh; },
   swingPress, launch, update, render, M, drawMini, openMap, cam, endIntro, stepBall, DIFF, D, applyDiff, setWind, clubFor, aimAtMark, closeMap, mapInfo, savedGame, continueRound, openHoles, pickHole, showCard, goTitle, openPause, recordScore, nextHole, startRound
 };
 
