@@ -216,18 +216,18 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
     /* the strands: a chain of points each, held at the helmet's edge */
     const total = NG * NN, p = new Float32Array(total * 3), o = new Float32Array(total * 3), inv = new Float32Array(NG), L0 = HAIR.length, rl = L0 / (NN - 1), rootsIn = [], rootsOut = [];
     for (let g = 0; g < NG; g++) { const u = g / (NG - 1), az = lerp(76, 284, u) + (g % 2 ? 0 : 0), k = az / 360 * B.rim.length, i = Math.floor(k) % B.rim.length, j = (i + 1) % B.rim.length, f = k - Math.floor(k), P = (a) => lerp(B.rim[i][a], B.rim[j][a], f); rootsIn.push(new V3(P(0), P(1), P(2))); rootsOut.push(new V3(P(3), P(4), P(5))); inv[g] = 1; }
-    const W1 = new V3(), W2 = new V3(), D = new V3(), Nn = new V3(), Tn = new V3(), PT = new V3(), Hd = new V3(); let ready = false, time = 0;
+    const W1 = new V3(), W2 = new V3(), D = new V3(), Nn = new V3(), Tn = new V3(), PT = new V3(), Hd = new V3(); let ready = false, time = 0, hWas = 0;
     /* head: matrix of the head bone (rest pose to hair space). caps: [{a, b, r}] capsules to stay out of. vel: speed of the hair's frame. acc: its acceleration */
     function step(headM, caps, vel, acc, dt2, up) {
-      const sub = ready ? Math.max(1, Math.min(4, Math.ceil(dt2 / .0085))) : 90, h = ready ? dt2 / sub : 1 / 100; const sp = vel.length(), eff = sp > .01 ? 8.2 * (1 - Math.exp(-sp / 9)) / sp : 0, wx = -vel.x * eff, wy = -vel.y * eff, wz = -vel.z * eff, windy = Math.min(1, sp / 9), lift = 2.6 * windy;      // air that meets the body rises over it
+      const sub = ready ? Math.max(1, Math.min(4, Math.ceil(dt2 / .0085))) : 90, h = ready ? dt2 / sub : 1 / 100; if (!ready) hWas = h; const sp = vel.length(), eff = sp > .01 ? 8.2 * (1 - Math.exp(-sp / 9)) / sp : 0, wx = -vel.x * eff, wy = -vel.y * eff, wz = -vel.z * eff, windy = Math.min(1, sp / 9), lift = 2.6 * windy;      // air that meets the body rises over it
       if (!ready) { for (let g = 0; g < NG; g++) { W1.copy(rootsIn[g]).applyMatrix4(headM); W2.copy(rootsOut[g]).applyMatrix4(headM); for (let i = 0; i < NN; i++) { const q = (g * NN + i) * 3; D.copy(W1).addScaledVector(W2.clone().sub(W1).normalize(), Math.min(i, 1) * rl).addScaledVector(up, Math.max(0, i - 1) * rl); p[q] = o[q] = D.x; p[q + 1] = o[q + 1] = D.y; p[q + 2] = o[q + 2] = D.z; } } }
       for (let s = 0; s < sub; s++) {
-        time += h; const damp = Math.pow(.965, h * 100);
+        time += h; const damp = Math.pow(.965, h * 100), hv = hWas; hWas = h;      // steps are not all the same length: speed is measured with the step that made it
         for (let g = 0; g < NG; g++) {
           W1.copy(rootsIn[g]).applyMatrix4(headM); W2.copy(rootsOut[g]).applyMatrix4(headM); D.copy(W2).sub(W1).normalize(); const b = g * NN * 3;
           p[b] = o[b] = W1.x; p[b + 1] = o[b + 1] = W1.y; p[b + 2] = o[b + 2] = W1.z; p[b + 3] = o[b + 3] = W1.x + D.x * rl; p[b + 4] = o[b + 4] = W1.y + D.y * rl; p[b + 5] = o[b + 5] = W1.z + D.z * rl;
           const gu = Math.sin(time * 5.1 + g * .9) * .5 + Math.sin(time * 11.7 + g * 2.3) * .35 + Math.sin(time * 2.3 + g * .31) * .6, gv = Math.sin(time * 6.3 + g * 1.7) * .55 + Math.sin(time * 13.1 + g * .7) * .3;
-          for (let i = 2; i < NN; i++) { const q = b + i * 3, t = i / (NN - 1), vx = (p[q] - o[q]) / h, vy = (p[q + 1] - o[q + 1]) / h, vz = (p[q + 2] - o[q + 2]) / h, kd = 1.75, fl = (1.2 + 9 * windy) * t, ph = Math.sin(time * 9 - i * .8 + g * .5);
+          for (let i = 2; i < NN; i++) { const q = b + i * 3, t = i / (NN - 1), vx = clamp((p[q] - o[q]) / hv, -14, 14), vy = clamp((p[q + 1] - o[q + 1]) / hv, -14, 14), vz = clamp((p[q + 2] - o[q + 2]) / hv, -14, 14), kd = 1.75, fl = (1.2 + 9 * windy) * t, ph = Math.sin(time * 9 - i * .8 + g * .5);
             const ax = kd * (wx - vx) - acc.x + (gu * .5 + ph * .5) * fl * (wz ? .5 : .3), ay = -9.2 + lift * t + kd * (wy - vy) - acc.y + gv * fl * .55 + ph * fl * .25, az = kd * (wz - vz) - acc.z + (gv * .6 - ph * .4) * fl * .8;
             o[q] = p[q]; o[q + 1] = p[q + 1]; o[q + 2] = p[q + 2]; p[q] += vx * h * damp + ax * h * h; p[q + 1] += vy * h * damp + ay * h * h; p[q + 2] += vz * h * damp + az * h * h; }
         }
@@ -237,8 +237,10 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
           for (let g = 0; g < NG - 1; g++) for (let i = 3; i < NN; i++) { const q = (g * NN + i) * 3, r = q + NN * 3, dx = p[r] - p[q], dy = p[r + 1] - p[q + 1], dz = p[r + 2] - p[q + 2], d = Math.hypot(dx, dy, dz) || 1e-6, lo = .009 + .005 * i / NN, hi = .022 + .012 * i / NN, w = d < lo ? lo : d > hi ? hi : d; if (w === d) continue; const m = (d - w) / d * (d < lo ? .3 : .12); p[q] += dx * m; p[q + 1] += dy * m; p[q + 2] += dz * m; p[r] -= dx * m; p[r + 1] -= dy * m; p[r + 2] -= dz * m; }
           for (let k = 2 * 3; k < total * 3; k += 3) { const i = (k / 3) % NN; if (i < 2) continue; for (const c of caps) { const dx = p[k] - c.a.x, dy = p[k + 1] - c.a.y, dz = p[k + 2] - c.a.z, u = clamp((dx * c.d.x + dy * c.d.y + dz * c.d.z) * c.q, 0, 1), ex = dx - c.d.x * u, ey = dy - c.d.y * u, ez = dz - c.d.z * u, e2 = ex * ex + ey * ey + ez * ez, R = c.r + .012 + .007 * Math.sin(i * 1.3 + k); if (e2 < R * R) { const e = Math.sqrt(e2) || 1e-6, m = (R - e) / e; p[k] += ex * m; p[k + 1] += ey * m; p[k + 2] += ez * m; o[k] = lerp(o[k], p[k], .12); o[k + 1] = lerp(o[k + 1], p[k + 1], .12); o[k + 2] = lerp(o[k + 2], p[k + 2], .12); } } }
         }
+        // hair does not stretch, however fast the head whips round: whatever is left over is taken out from the root to the tip
+        for (let g = 0; g < NG; g++) { const b = g * NN * 3; for (let i = 2; i < NN; i++) { const q = b + i * 3, r = q - 3, dx = p[q] - p[r], dy = p[q + 1] - p[r + 1], dz = p[q + 2] - p[r + 2], d = Math.hypot(dx, dy, dz) || 1e-6; if (d > rl * 1.04) { const m = 1 - rl * 1.04 / d; p[q] -= dx * m; p[q + 1] -= dy * m; p[q + 2] -= dz * m; } } }
       }
-      ready = true;
+      ready = true; if (!isFinite(p[total * 3 - 1] + p[total * 3 >> 1])) ready = false;
       // into the picture the graphics card reads: points, then a sideways direction carried along each strand without twisting
       Hd.setFromMatrixPosition(headM); for (let g = 0; g < NG; g++) { W1.copy(rootsIn[g]).applyMatrix4(headM); W2.copy(rootsOut[g]).applyMatrix4(headM); Nn.copy(W2).sub(PT.set(.11, 1.62, 0).applyMatrix4(headM)).normalize(); for (let i = 0; i < NN; i++) { const k = (g * NN + i) * 3, a = Math.max(0, i - 1), c = Math.min(NN - 1, i + 1), ka = (g * NN + a) * 3, kc = (g * NN + c) * 3; Tn.set(p[kc] - p[ka], p[kc + 1] - p[ka + 1], p[kc + 2] - p[ka + 2]).normalize(); Nn.addScaledVector(Tn, -Nn.dot(Tn)); if (Nn.lengthSq() < 1e-6) Nn.set(Tn.y, Tn.z, Tn.x).addScaledVector(Tn, -(Tn.y * Tn.x + Tn.z * Tn.y + Tn.x * Tn.z)); Nn.normalize(); const e = (g * NN + i) * 4, f = ((g + NG) * NN + i) * 4; data[e] = p[k]; data[e + 1] = p[k + 1]; data[e + 2] = p[k + 2]; data[f] = Nn.x; data[f + 1] = Nn.y; data[f + 2] = Nn.z; } } dt.needsUpdate = true;
     }
@@ -338,10 +340,11 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
     const o = st.g.board, cr = clamp(Math.max(P.crouch, P.tuck * .75), 0, 1), gr = P.gr, tilt = P.lean * 1.15 - Math.sign(G[2]) * (G[3] < -.5 ? .75 : .42) * gr, heel = sm(.02, -.35, P.lean), toe = sm(-.02, .35, P.lean); o.quaternion.copy(rx(tilt)); o.position.set(0, .149 * Math.abs(Math.sin(tilt)) * .9, 0); const N = tmpN.set(0, 1, 0).applyQuaternion(o.quaternion).clone();
     // the body balances over the edge: the hips move into the turn, knees over the toes or weight back on the heels
     const h = lerp(lerp(.86, .885, P.stand), .5, cr) - .02 * P.air - .2 * gr - .06 * flail, bodyL = P.lean * .82, bend = lerp(lerp(.2, .06, P.stand), .55, cr) + .25 * heel + .3 * gr + .15 * P.tuck, pos = new V3(-.015 + .05 * P.tuck, h * Math.cos(bodyL) + o.position.y, Math.sin(bodyL) * h - .06 - .1 * cr - .1 * heel + .1 * toe - .06 * gr); pos.x += .02 * sw * (1 - P.air); pos.y += .006 * sw2;
-    const arch = G[3] * gr, yaw = -Math.PI / 2 + .42 + .2 * P.tuck; let bb = bend; for (let n = 0; n < 7; n++) {
+    const arch = G[3] * gr, yaw = -Math.PI / 2 + .42 + .2 * P.tuck; let bb = bend; const low = Math.max(.34, pos.y - .4);
+    for (let n = 0; n < 7; n++) {
       trunk(st, pos, yaw, bb * .5 + .05 + arch * -.1, rx(bodyL * .45), bb * .75 + arch * .8, .5 - .35 * gr + .12 * P.turn + .06 * sw, P.tuck * .1 + (G[0] === 'R' ? -.25 : .3) * gr);
       for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : -1, sole = T3.set(f * .255, .04, 0).applyQuaternion(o.quaternion).add(o.position).clone(), an = (f > 0 ? .262 : -.262), hd = new V3(Math.sin(an), 0, Math.cos(an)).applyQuaternion(o.quaternion), pole = new V3(f * lerp(.3, .62, cr), .15, 1).applyQuaternion(rx(bodyL * .5)); legTo(st, s, sole, hd, N, pole); }
-      if (gr < .5) break; const tg = T3.set(G[1], .015, G[2]).applyQuaternion(o.quaternion).add(o.position), S = chainP(st, 'upperarm01.' + G[0], new V3()), A2 = st.R.ARM[G[0]], over = S.distanceTo(tg) - (A2.a + A2.b + .06); if (over < 0) break; bb += over * 1.35; pos.y -= over * .75;
+      if (gr < .5) break; const tg = T3.set(G[1], .015, G[2]).applyQuaternion(o.quaternion).add(o.position), S = chainP(st, 'upperarm01.' + G[0], new V3()), A2 = st.R.ARM[G[0]], over = S.distanceTo(tg) - (A2.a + A2.b + .06); if (over < 0) break; bb = Math.min(bend + .9, bb + over * 1.35); pos.y = Math.max(low, pos.y - over * .75);
     }
     const chest = chainP(st, 'spine01', new V3()), fl = (a, b2) => Math.sin(t * a + b2) * .3 * flail;
     const hands = { L: [new V3(.44 - .1 * P.tuck, -.16 + .06 * sw + .22 * P.air + .1 * heel, .2 - .12 * P.turn), new V3(.2, -.7, -.7)], R: [new V3(-.46 + .16 * P.tuck, -.1 - .05 * sw + .26 * P.air + .08 * toe, .1 + .15 * P.turn), new V3(-.3, -.7, -.7)] };
@@ -353,15 +356,15 @@ export async function loadRider(renderer, base = './winter/', shared = './soccer
   }
   const vaTmp = new V3();
   function poseSki(st, P, G, sw, sw2, flail, t) {
-    const tk = P.tuck, cr = clamp(P.crouch, 0, 1), gr = P.gr, tilt = P.lean * 1.1, w = lerp(.135, .115, tk) + .02 * Math.abs(P.lean) + .02 * P.air, ski = st.g.ski, lead = P.lean * .16, N = {}, F = {}, sole = {};
+    const tk = P.tuck, cr = clamp(P.crouch, 0, 1), gr = P.gr, tilt = P.lean * 1.1, w = lerp(.135, .115, tk) + .02 * Math.abs(P.lean) + .02 * P.air, ski = st.g.ski, lead = P.lean * .16, tail = st.grab === 'Tail Grab' ? gr : 0, N = {}, F = {}, sole = {};
     const h = lerp(lerp(lerp(.79, .885, P.stand), .5, cr), .55, tk) - .08 * gr - .02 * P.air, bodyL = P.lean * .86, bend = lerp(lerp(lerp(.5, .08, P.stand), .8, cr), 1.14, tk) + .35 * gr, up = rx(bodyL);
     for (const s of ['L', 'R']) { const f = s === 'L' ? -1 : 1, g = ski[s], inside = f * P.lean > 0 ? 1 : 0, ln = f * lead * (inside ? 1 : .6);
-      const cross = gr * (st.grab === 'Mute' || st.grab === 'Japan' ? f * .12 : 0); g.quaternion.copy(rx(tilt)).multiply(rz(.05 * P.air * (1 - gr))).multiply(ry(cross + flail * f * .35 * Math.sin(t * 6 + f))); const lift = inside * Math.abs(Math.sin(P.lean)) * w * 1.6; g.position.set(ln + .02, Math.abs(Math.sin(tilt)) * .034 + lift * (1 - P.air), f * w + (inside ? .0 : 0)); if (flail) g.position.y += flail * .08 * (1 + Math.sin(t * 7 + f));
+      const cross = gr * (st.grab === 'Mute' || st.grab === 'Japan' ? f * .12 : 0); g.quaternion.copy(rx(tilt)).multiply(rz(.05 * P.air * (1 - gr) - .95 * tail)).multiply(ry(cross + flail * f * .35 * Math.sin(t * 6 + f))); const lift = inside * Math.abs(Math.sin(P.lean)) * w * 1.6; g.position.set(ln + .02 - .2 * tail, Math.abs(Math.sin(tilt)) * .034 + lift * (1 - P.air) + .16 * tail, f * w + (inside ? .0 : 0)); if (flail) g.position.y += flail * .08 * (1 + Math.sin(t * 7 + f));
       N[s] = new V3(0, 1, 0).applyQuaternion(g.quaternion); F[s] = new V3(1, 0, 0).applyQuaternion(g.quaternion); sole[s] = new V3(0, .034, 0).applyQuaternion(g.quaternion).add(g.position); }
-    const pos = new V3(lerp(lerp(-.13, -.045, P.stand), -.28, Math.max(tk, cr * .8)), h * Math.cos(bodyL) + .03, Math.sin(bodyL) * h); pos.y += .006 * sw2 * (1 - P.air); let bb = bend; const arch = G[3] * gr;
+    const pos = new V3(lerp(lerp(-.13, -.045, P.stand), -.28, Math.max(tk, cr * .8)), h * Math.cos(bodyL) + .03, Math.sin(bodyL) * h); pos.y += .006 * sw2 * (1 - P.air); let bb = bend; const arch = G[3] * gr, low = Math.max(.42, pos.y - .22);
     for (let n = 0; n < 7; n++) {
       trunk(st, pos, -P.turn * .12, bb * .55 + arch * .15, rx(bodyL * .62), bb * .62 + arch * .5, -P.turn * .3 + (G[0] === 'R' ? -.25 : .25) * gr, -P.lean * .35 + (G[0] === 'R' ? .3 : -.3) * gr); for (const s of ['L', 'R']) legTo(st, s, sole[s], F[s], N[s], new V3(1, .1, (s === 'L' ? -.08 : .08) + P.lean * .5).applyQuaternion(rx(bodyL * .3)));
-      if (gr < .5) break; const g = ski[G[0]], tg = T3.set(G[1], .02, G[2] * (G[0] === 'L' ? -1 : 1)).applyQuaternion(g.quaternion).add(g.position), S = chainP(st, 'upperarm01.' + G[0], new V3()), A2 = st.R.ARM[G[0]], over = S.distanceTo(tg) - (A2.a + A2.b + .06); if (over < 0) break; bb += over * 1.2; pos.y -= over * .8;
+      if (gr < .5) break; const g = ski[G[0]], tg = T3.set(G[1], .02, G[2] * (G[0] === 'L' ? -1 : 1)).applyQuaternion(g.quaternion).add(g.position), S = chainP(st, 'upperarm01.' + G[0], new V3()), A2 = st.R.ARM[G[0]], over = S.distanceTo(tg) - (A2.a + A2.b + .06); if (over < 0) break; bb = Math.min(bend + .5, bb + over * 1.2); pos.y = Math.max(low, pos.y - over * .8);      // a stretch, never a dive
     }
     const chest = chainP(st, 'spine01', new V3()), fl = (a, b2) => Math.sin(t * a + b2) * .3 * flail; void up;
     for (const s of ['L', 'R']) {
