@@ -352,10 +352,20 @@ be solved by reasoning alone. The generator checks this before you ever see it.
 Five-a-side 3D soccer built for young players (the Easy level is tuned for a
 7-year-old) that still gives grown-ups a game on Hard.
 
-- **Real 3D players** with jointed arms and legs, full kits, shirt numbers and
-  names, running, dribbling, kicking, slide tackling and goalkeepers who dive.
+- **Realistic 3D players:** ten different people, each with his own face, build,
+  skin, hair and eyes, in a loose match shirt, shorts, ribbed socks and studded
+  boots, with names and numbers. They run, kick and backflip with motion capture
+  of real people. The boot swings and then the ball leaves, planted feet stay
+  put, players lean into turns, watch the ball, blink, breathe hard after a
+  sprint and shout when they score. Shirts and shorts fill with air at a sprint,
+  some players have beards or stubble, a tackled player stumbles, and teammates
+  in space put an arm up for the ball. Keepers wear gloves, dive and hold the
+  ball, and relax with hands on hips when play is far away.
   Your name goes on the back of the #10 shirt, and your #10 has giant legs:
   his shots fly a bit harder and the ball bursts into flames (FIREBALL!).
+- **A real crowd:** more than 4,000 fans in covered stands, dressed in the colors of
+  the team they follow, with scarves and waving flags. Each side only jumps up
+  for its own goals, and your fans sit behind the goal you attack.
 - **Controls:** slide a thumb on the left half of the screen to run. **PASS**
   passes toward the stick (or switches player when you don't have the ball).
   Hold **SHOOT** to power up and let go to shoot; push the stick up or down to
@@ -372,6 +382,15 @@ Five-a-side 3D soccer built for young players (the Easy level is tuned for a
 - Upright phones get a behind-the-play camera; sideways phones and computers
   get the TV view from the touchline. `soccer3d.js` draws everything with
   three.js; without WebGL the match still plays on a top-down pitch.
+- `soccer-players.js` builds and moves the players from the files in `soccer/`
+  (5 MB, kept offline). If they cannot load, the older simple figures play.
+  To rebuild them: `tools/build-soccer-body.js`, `tools/build-soccer-motion.js`,
+  then `tools/build-soccer-textures.py`.
+- `soccer-crowd.js` builds the stands and the fans. The fans are pictures of the
+  same 3D people, taken by `tools/build-soccer-crowd.js`.
+- **Credits:** bodies, skins, hair and clothes from MakeHuman (CC0). The motion
+  data used in this project was obtained from mocap.cs.cmu.edu. The database was
+  created with funding from NSF EIA-0196217.
 
 ---
 
