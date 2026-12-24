@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#0d2a4a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Powder Cup — ski and snowboard games</title>
+<title>Powder Cup: ski and snowboard games</title>
 <style>
   :root{
     --ink:#0a1c33; --deep:#0d2a4a; --ice:#eaf6ff; --sky:#8fd0ff; --mute:#9dbbd8; --hot:#ff3d6e; --gold:#ffc93c; --good:#5be08d; --bad:#ff6b6b;
@@ -23,7 +23,7 @@
   button,input{font:inherit;color:inherit}
   button{cursor:pointer}
   button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #gl,#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   #safe{position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);pointer-events:none}
 
   #pad{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr .9fr .9fr 1fr;gap:10px;align-items:end;
@@ -41,6 +41,11 @@
 
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
     padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));overflow-y:auto;background:radial-gradient(130% 90% at 50% 20%,rgba(13,42,74,.35),rgba(8,24,44,.9) 72%)}
+  /* the title leaves room for the rider: words above, buttons below, or all to the left on a wide screen */
+  #title{background:linear-gradient(180deg,rgba(8,24,44,.5),rgba(8,24,44,0) 34%,rgba(8,24,44,0) 52%,rgba(8,24,44,.86))}
+  #title .tag{margin-top:auto}
+  @media (orientation:landscape){ #title{align-items:flex-start;text-align:left;padding-left:max(6vw,env(safe-area-inset-left));background:linear-gradient(90deg,rgba(8,24,44,.82),rgba(8,24,44,.35) 45%,rgba(8,24,44,0) 62%)} #title .tag{margin-top:0} #title .stack{align-items:flex-start} }
+  @media (orientation:landscape) and (max-height:500px){ #title{gap:7px} #title .logo{font-size:52px} #title .tag{font-size:13px} #title .stack{flex-direction:row;flex-wrap:wrap;max-width:52vw} #title .btn{font-size:14px;padding:11px 20px} }
   .logo{margin:0;font-weight:900;font-size:clamp(50px,14vw,112px);line-height:.88;letter-spacing:.02em;font-style:italic;
     background:linear-gradient(180deg,#ffffff 0%,#d6f0ff 45%,#7cc8ff 70%,#3d8bff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 0 #0a1c33)}
   .logo small{display:block;font-size:.2em;letter-spacing:.45em;text-indent:.45em;font-style:normal;color:var(--gold);-webkit-text-fill-color:var(--gold);margin-top:.55em}
@@ -100,6 +105,7 @@
 </style>
 </head>
 <body>
+<canvas id="gl" aria-hidden="true"></canvas>
 <canvas id="c" aria-label="Powder Cup slopes"></canvas>
 <div id="safe"></div>
 
@@ -207,6 +213,7 @@ function wind(level) {
    Canvas, layout
    ================================================================ */
 const cv = $('c'), ctx = cv.getContext('2d');
+let on3D = false;   // true while winter3d.js is drawing the mountain
 let DPR = 1, W = 0, H = 0, SAFE_T = 0, SAFE_B = 0, PADH = 0, HUDB = 0, WIDE = false;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2); W = window.innerWidth; H = window.innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
@@ -225,8 +232,9 @@ function hudTop(title, p, big, sub) {
   const y = SAFE_T + 10, w = Math.min(430, W - 70);
   ctx.fillStyle = 'rgba(10,28,51,.82)'; rr(10, y, w, 56, 12); ctx.fill(); ctx.fillStyle = p.color; rr(10, y, 8, 56, 4); ctx.fill();
   text(title.toUpperCase(), 28, y + 17, 15, '#bfe6ff', 'left', 900, false);
-  text(p.name + (sub ? ' · ' + sub : ''), 28, y + 39, 13, '#dcefff', 'left', 700, false);
-  if (big) text(big, w + 2, y + 28, 24, '#fff', 'right', 900, false);
+  let room = w - 40; if (big) { text(big, w + 2, y + 28, 24, '#fff', 'right', 900, false); room -= ctx.measureText(big).width; }
+  const line = p.name + (sub ? ' · ' + sub : ''); let px = 13; ctx.font = ctx.font.replace(/[\d.]+px/, '13px'); const need = ctx.measureText(line).width; if (need > room) px = Math.max(9, 13 * room / need);
+  text(line, 28, y + 39, px, '#dcefff', 'left', 700, false);
 }
 function mountains(off) {
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2f7fd8'); g.addColorStop(.45, '#8fd0ff'); g.addColorStop(1, '#dff3ff');
@@ -459,6 +467,7 @@ function RaceCtl(ev, pi, done) {
   const camBack = 13, camH = 5.5;
   return {
     dbg: () => ({ phase, x: s.x, y: s.y, v: Math.hypot(s.vx, s.vy), th: s.th, t: s.t, gi: s.gi, missed: s.missed, len: c.len, gates: c.gates }),
+    view: () => ({ kind: 'race', key: 'run' + G.run, c, s, phase, cd, steer: phase === 'run' ? steerOf() : 0, tuck: held.A && phase === 'run', look, cheer: phase === 'finish' || c.len - s.y < 60 }),
     onPress(k) { if (phase === 'gate' && cd < 3) { /* early push: ignore */ } },
     update(dt) {
       if (phase === 'gate') { cd -= dt; if (cd < beepN && beepN > 0) { sfx('beep'); beepN--; } if (cd <= 0) { phase = 'run'; sfx('go'); } wind(0); return; }
@@ -479,6 +488,7 @@ function RaceCtl(ev, pi, done) {
     draw() {
       const hor = Math.max(HUDB + 24, H * .28), riderY = H - PADH - 34, f = (riderY - hor) * camBack / camH, camY = s.y - camBack;
       const P = (wx, wy, wz) => { const d = wy - camY; if (d < .5) return null; const k = f / d; return { x: W / 2 + (wx - camX) * k, y: hor + (camH - (wz || 0)) * k, k, d }; };
+      if (!on3D) {   // the flat drawing, for devices without 3D
       // sky and distant mountains
       const ridge = mountains(0); ridge(hor, H * .09, '#7aa6d6', '#eef8ff', .006, camX * 2); ridge(hor + 2, H * .05, '#5f8fc6', '#e4f3ff', .011, camX * 4);
       // snow
@@ -515,13 +525,14 @@ function RaceCtl(ev, pi, done) {
       const rp = P(s.x, s.y), air = s.air > 0 ? Math.sin(Math.PI * (1 - s.air / s.airMax)) * Math.min(2.2, s.airMax * 2) : 0, u = Math.min(rp.k, (H - PADH - hor) * .3);
       ctx.fillStyle = 'rgba(40,70,110,.22)'; ctx.beginPath(); ctx.ellipse(rp.x, rp.y, u * .55, u * .12, 0, 0, TAU); ctx.fill();
       drawRiderBack(rp.x, rp.y - air * rp.k, u, s.th, phase === 'run' ? steerOf() : 0, Object.assign({ tuck: held.A && phase === 'run' }, look));
+      }
       // HUD
       const v = Math.hypot(s.vx, s.vy), tShow = s.t + s.missed * S.MISS_PENALTY;
       hudTop(ev.name, p, phase === 'gate' ? '0.00' : S.fmt(ev, tShow), 'Gate ' + Math.min(s.gi + 1, c.gates.length) + '/' + c.gates.length + (s.missed ? ' · missed ' + s.missed : ''));
       text(Math.round(v * 3.6) + ' km/h', W - 14, HUDB + 22, 18, '#ffffff', 'right', 900);
       if (leader) text('To beat ' + S.fmt(ev, leader.perf), 14, HUDB + 22, 13, '#ffe07a', 'left', 800);
-      if (phase === 'gate') text(cd > 2.2 ? 'READY' : cd > 0 ? String(Math.ceil(cd)) : 'GO!', W / 2, hor + (riderY - hor) * .35, Math.min(80, W / 6), '#ffc93c');
-      if (phase === 'gate' && cd > 1) text(c.ice ? 'Icy course: turn early, you will slide' : c.id === 'slalom' ? 'Tight gates: quick left-right turns' : 'Hold TUCK on the straights for speed', W / 2, hor + (riderY - hor) * .55, 15, '#fff');
+      if (phase === 'gate') text(cd > 2.2 ? 'READY' : cd > 0 ? String(Math.ceil(cd)) : 'GO!', W / 2, on3D ? HUDB + 56 : hor + (riderY - hor) * .35, Math.min(80, W / 6), '#ffc93c');
+      if (phase === 'gate' && cd > 1) text(c.ice ? 'Icy course: turn early, you will slide' : c.id === 'slalom' ? 'Tight gates: quick left-right turns' : 'Hold TUCK on the straights for speed', W / 2, on3D ? HUDB + 108 : hor + (riderY - hor) * .55, 15, '#fff');
       if (msg) text(msg.s, W / 2, hor + (riderY - hor) * .4, 24, msg.col);
       if (phase === 'finish') { text(S.fmt(ev, result.perf), W / 2, hor + (riderY - hor) * .3, Math.min(64, W / 7), '#ffc93c'); if (result.missed) text(result.missed + ' missed gate' + (result.missed > 1 ? 's' : '') + ' (+' + result.missed * S.MISS_PENALTY + 's)', W / 2, hor + (riderY - hor) * .3 + 44, 16, '#ff9a9a'); }
     }
@@ -559,6 +570,7 @@ function SideJump(p, cfg, onDone) {
   return {
     get phase() { return phase; }, air,
     dbg: () => ({ phase, x, y, vx, vy, spin: air.spin, flip: air.flip, apex }),
+    state: () => ({ phase, x, y, vx, vy, spin: air.spin, flip: air.flip, grab: air.grab, grabbing: air.grabbing, res, tumble, cfg }),
     onPress(k) { if (phase === 'in' && k === 'B' && x > -4) { pop = 1 + .08 * (1 - Math.abs(x + 1) / 3); sfx('pop'); } },
     update(dt) {
       t += dt;
@@ -578,6 +590,7 @@ function SideJump(p, cfg, onDone) {
       }
     },
     draw(sideLabel) {
+      if (!on3D) {
       const u = Math.min(W / cfg.view, (H - PADH - HUDB) / (cfg.view * .75)), fx = W * (WIDE ? .38 : .4), fy = HUDB + (H - PADH - HUDB) * .45;
       const camX = x, camY = phase === 'air' ? lerp(y, 0, .35) : y;
       const SX = wx => fx + (wx - camX) * u, SY = wy => fy - (wy - camY) * u;
@@ -600,6 +613,7 @@ function SideJump(p, cfg, onDone) {
       const sp = phase === 'air' ? air.spin : 0;
       ctx.save(); ctx.translate(SX(x), SY(y)); ctx.restore();
       drawRiderSide(SX(x), SY(y), Math.max(u * cfg.rider, Math.min(W, H) * .11), bodyAng, sp, Object.assign({ grab: phase === 'air' && air.grabbing, crouch: cr }, look));
+      }
       if (phase === 'air') { const lab = air.label(); if (lab) text(lab, W / 2, HUDB + 40, 22, '#ffe07a'); text((apex > 0 ? 'Height ' + apex.toFixed(1) + ' m' : ''), W / 2, HUDB + 66, 13, '#fff'); }
       if (phase === 'in') text(x > -5 ? 'POP!' : 'Press POP at the lip for extra air', W / 2, HUDB + 40, x > -5 ? 30 : 15, x > -5 ? '#ffc93c' : '#fff');
     }
@@ -622,11 +636,12 @@ function BigAirCtl(ev, pi, done) {
     dbg: () => ({ phase, n, scores, jump: jump && jump.dbg() }),
     onPress(k) { if (phase === 'ready' && k === 'B') next(); else if (phase === 'between' && k === 'B' && waitT < 1.6) { if (n < 3) next(); else { phase = 'done'; done({ perf: total(), jumps: scores }); } } else if (jump) jump.onPress(k); },
     update(dt) { if (jump) jump.update(dt); if (phase === 'between') { waitT -= dt; if (waitT <= -4) this.onPress('B'); } wind(jump && jump.phase === 'air' ? .6 : .15); },
+    view: () => ({ kind: 'air', key: 'run' + G.run, phase, jump: jump && jump.state(), look: riderLook(p), last: scores[scores.length - 1], cheer: phase === 'between' && scores.length && scores[scores.length - 1].land !== 'crash' || jump && jump.phase === 'land' }),
     draw() {
-      if (jump) jump.draw(); else { const ridge = mountains(0); ridge(H * .42, H * .12, '#7aa6d6', '#eef8ff', .007, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, H * .6, W, H); }
+      if (jump) jump.draw(); else if (!on3D) { const ridge = mountains(0); ridge(H * .42, H * .12, '#7aa6d6', '#eef8ff', .007, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, H * .6, W, H); }
       hudTop(ev.name, p, total().toFixed(1), 'Jump ' + Math.max(1, Math.min(3, n)) + ' of 3 · best two count');
-      if (phase === 'ready') { text('BIG AIR', W / 2, H * .3, Math.min(64, W / 6), '#ffc93c'); text('Hold ◀ or ▶ to spin, FLIP to flip, GRAB to grab', W / 2, H * .3 + 46, 15, '#fff'); text('Stop spinning in time to land straight', W / 2, H * .3 + 70, 15, '#fff'); }
-      scores.forEach((q, i) => text((i + 1) + '. ' + (q.land === 'crash' ? 'Crash' : q.name) + '  ' + q.score.toFixed(1), 14, HUDB + 100 + i * 20, 13, q.land === 'crash' ? '#ff9a9a' : '#fff', 'left', 800));
+      if (phase === 'ready') { const y = on3D ? HUDB + 44 : H * .3; text('BIG AIR', W / 2, y, Math.min(64, W / 6), '#ffc93c'); text('Hold ◀ or ▶ to spin, FLIP to flip, GRAB to grab', W / 2, y + 46, 15, '#fff'); text('Stop spinning in time to land straight', W / 2, y + 70, 15, '#fff'); }
+      scores.forEach((q, i) => text((i + 1) + '. ' + (q.land === 'crash' ? 'Crash' : q.name) + '  ' + q.score.toFixed(1), 14, HUDB + (on3D ? 166 : 100) + i * 20, 13, q.land === 'crash' ? '#ff9a9a' : '#fff', 'left', 800));
     }
   };
 }
@@ -652,6 +667,7 @@ function MogulCtl(ev, pi, done) {
   }
   return {
     dbg: () => ({ phase, y: s.y, v: s.v, t: s.t, turns: turnQ.length, q: turnQ.reduce((a, b) => a + b, 0), next: bumps.find(b => !b.done), jump: jump && jump.dbg() }),
+    view: () => ({ kind: 'moguls', key: 'run' + G.run, m, bumps, kick, s, xs, side, phase, cd, look, jump: phase === 'air' && jump ? jump.state() : null, cheer: phase === 'finish' || phase === 'air' }),
     onPress(k) { if (phase === 'run' && (k === 'L' || k === 'R')) judge(k); else if (jump) jump.onPress(k); },
     update(dt) {
       if (phase === 'gate') { cd -= dt; if (cd < beepN && beepN > 0) { sfx('beep'); beepN--; } if (cd <= 0) { phase = 'run'; sfx('go'); s.v = 6; } return; }
@@ -676,6 +692,7 @@ function MogulCtl(ev, pi, done) {
       if (phase === 'air' && jump) { jump.draw(); hudTop(ev.name, p, s.t.toFixed(2), 'Air ' + (airs.length + 1) + ' of 2'); return; }
       const hor = Math.max(HUDB + 24, H * .26), riderY = H - PADH - 30, f = (riderY - hor) * camBack / camH, camY = s.y - camBack, camX = xs * .6;
       const P = (wx, wy, wz) => { const d = wy - camY; if (d < .5) return null; const k = f / d; return { x: W / 2 + (wx - camX) * k, y: hor + (camH - (wz || 0)) * k, k, d }; };
+      if (!on3D) {
       const ridge = mountains(0); ridge(hor, H * .09, '#7aa6d6', '#eef8ff', .006, 0); ridge(hor + 2, H * .05, '#5f8fc6', '#e4f3ff', .011, 40);
       ctx.fillStyle = '#f2f9ff'; ctx.fillRect(0, hor, W, H - hor);
       // course edges and the zipper line
@@ -691,10 +708,11 @@ function MogulCtl(ev, pi, done) {
       const rp = P(xs, s.y), u = Math.min(rp.k, (H - PADH - hor) * .3);
       ctx.fillStyle = 'rgba(40,70,110,.22)'; ctx.beginPath(); ctx.ellipse(rp.x, rp.y, u * .5, u * .12, 0, 0, TAU); ctx.fill();
       drawRiderBack(rp.x, rp.y, u, -side * .35, side * .6, Object.assign({ tuck: false }, look));
+      }
       const q = turnQ.length ? turnQ.reduce((a, b) => a + b, 0) / turnQ.length : 0;
       hudTop(ev.name, p, phase === 'gate' ? '0.00' : s.t.toFixed(2), 'Turns ' + Math.round(q * 100) + '% · streak ' + streak);
-      if (phase === 'gate') { text(cd > 2.2 ? 'READY' : String(Math.max(1, Math.ceil(cd))), W / 2, hor + (riderY - hor) * .3, Math.min(80, W / 6), '#ffc93c'); text('Tap ◀ or ▶ as each bump arrives, in the arrow’s direction', W / 2, hor + (riderY - hor) * .5, 15, '#fff'); }
-      if (fb) text(fb.s, W / 2, hor + (riderY - hor) * .38, 30, fb.col);
+      if (phase === 'gate') { text(cd > 2.2 ? 'READY' : String(Math.max(1, Math.ceil(cd))), W / 2, on3D ? HUDB + 56 : hor + (riderY - hor) * .3, Math.min(80, W / 6), '#ffc93c'); text('Tap ◀ or ▶ as each bump arrives, in the arrow’s direction', W / 2, on3D ? HUDB + 108 : hor + (riderY - hor) * .5, 15, '#fff'); }
+      if (fb) text(fb.s, W / 2, on3D ? HUDB + 40 : hor + (riderY - hor) * .38, 30, fb.col);
       if (phase === 'finish') { text(result.total.toFixed(1), W / 2, hor + (riderY - hor) * .26, Math.min(64, W / 7), '#ffc93c'); text('Turns ' + result.turns + ' · Air ' + result.air + ' · Speed ' + result.speed, W / 2, hor + (riderY - hor) * .26 + 44, 16, '#fff'); }
     }
   };
@@ -738,6 +756,7 @@ function PipeCtl(ev, pi, done) {
   }
   return {
     dbg: () => ({ phase, s: st.s, v: st.v, hits, x: ax, y: ay, apex, tricks: tricks.length, score, air: air && { spin: air.spin, flip: air.flip } }),
+    view: () => ({ kind: 'pipe', key: 'run' + G.run, phase, st, ax, ay, avy, aT, aDur, wall, air, crash: crashT, hold: pumpHold, extend: extendT, pumped, more: hits < PP.hits, look, cheer: phase === 'air' || phase === 'end' }),
     onPress(k) {
       if (phase === 'ready' && k === 'B') { phase = 'ride'; st.v = 8.4; padPipe(); sfx('go'); return; }
       if (phase === 'ride' && k === 'B') { pumpHold = true; holdT = 0; }
@@ -776,6 +795,7 @@ function PipeCtl(ev, pi, done) {
     draw() {
       const top = HUDB + 10, bot = H - PADH - 14, u = Math.min(W / (2 * PP.W + 3.4), (bot - top) / (PP.H + 8.5)), cx = W / 2, by = bot - u * .6;
       const X = x => cx + x * u, Y = y => by - y * u;
+      if (!on3D) {
       const ridge = mountains(0); ridge(Y(PP.H) - u * 2, H * .12, '#7aa6d6', '#eef8ff', .007, 0); ridge(Y(PP.H) - u * .5, H * .06, '#5f8fc6', '#e4f3ff', .013, 30);
       // decks with a crowd
       ctx.fillStyle = '#f4faff'; ctx.fillRect(0, Y(PP.H), X(-PP.W), H); ctx.fillRect(X(PP.W), Y(PP.H), W, H);
@@ -813,11 +833,16 @@ function PipeCtl(ev, pi, done) {
         // speedometer
         text(kmh(st.v) + ' km/h', X(q.x), Y(q.y) - u * 2.6, 13, '#0a1c33', 'center', 800, false);
       } else { const q = S.pipeAt(0); drawRiderSide(X(q.x) - u * .9, Y(PP.H), u * 1.9, 0, 0, Object.assign({ crouch: .2 }, look)); }
+      } else {
+        const lab = phase === 'air' && air.label(); if (lab) text(lab, W / 2, HUDB + 34, 22, '#ffe07a');
+        if (phase === 'air') text('+' + Math.max(0, ay - PP.H).toFixed(1) + ' m', W / 2, HUDB + 62, 18, '#ffffff'); else if (phase === 'ride') text(kmh(st.v) + ' km/h', W - 14, HUDB + 22, 18, '#ffffff', 'right', 900);
+      }
       hudTop(ev.name, p, (phase === 'end' || phase === 'done' ? score : S.pipeScore(tricks)).toFixed(1), 'Hit ' + Math.min(hits + (phase === 'air' ? 0 : 1), PP.hits) + ' of ' + PP.hits);
-      if (pumpFb) text(pumpFb.s, W / 2, Y(1.6), 18, pumpFb.col);
-      tricks.slice(-4).forEach((t, i) => text(t.land === 'crash' ? 'Crash' : t.name, 14, HUDB + 64 + i * 18, 12, t.land === 'crash' ? '#ff9a9a' : t.land === 'sketchy' ? '#ffd27a' : '#0a1c33', 'left', 800, false));
-      if (phase === 'ready') { text('HALFPIPE', W / 2, Y(PP.H + 6), Math.min(56, W / 7), '#ffc93c'); text('Hold PUMP as you drop in, let go on the green part of the wall', W / 2, Y(PP.H + 6) + 40, 14, '#0a1c33', 'center', 800, false); text('In the air: ◀ ▶ spin, FLIP, GRAB. Land straight!', W / 2, Y(PP.H + 6) + 60, 14, '#0a1c33', 'center', 800, false); }
-      if (phase === 'end') text(score.toFixed(1) + ' points', W / 2, Y(PP.H + 5), Math.min(52, W / 8), '#ffc93c');
+      if (pumpFb) text(pumpFb.s, W / 2, on3D ? HUDB + 172 : Y(1.6), on3D ? 22 : 18, pumpFb.col);
+      tricks.slice(-4).forEach((t, i) => text(t.land === 'crash' ? 'Crash' : t.name, 14, HUDB + 64 + i * 18, 12, t.land === 'crash' ? '#ff9a9a' : t.land === 'sketchy' ? '#ffd27a' : on3D ? '#ffffff' : '#0a1c33', 'left', 800, on3D));
+      if (phase === 'ready' && on3D) { const y = HUDB + 44; text('HALFPIPE', W / 2, y, Math.min(56, W / 7), '#ffc93c'); text('Hold PUMP as you drop in, let go on the green part of the wall', W / 2, y + 42, 14, '#fff', 'center', 800); text('In the air: ◀ ▶ spin, FLIP, GRAB. Land straight!', W / 2, y + 63, 14, '#fff', 'center', 800); }
+      else if (phase === 'ready') { text('HALFPIPE', W / 2, Y(PP.H + 6), Math.min(56, W / 7), '#ffc93c'); text('Hold PUMP as you drop in, let go on the green part of the wall', W / 2, Y(PP.H + 6) + 40, 14, '#0a1c33', 'center', 800, false); text('In the air: ◀ ▶ spin, FLIP, GRAB. Land straight!', W / 2, Y(PP.H + 6) + 60, 14, '#0a1c33', 'center', 800, false); }
+      if (phase === 'end') text(score.toFixed(1) + ' points', W / 2, on3D ? HUDB + 60 : Y(PP.H + 5), Math.min(52, W / 8), '#ffc93c');
     }
   };
 }
@@ -919,6 +944,7 @@ function startRun(pi) {
   const ev = curEv(); show(null); ['title', 'setup', 'card', 'pause'].forEach(s => $(s).hidden = true);
   $('pad').hidden = false; $('pauseBtn').hidden = false; releaseAll(); G.paused = false;
   const fin = r => { const res = G.players[pi].res[G.evIdx]; Object.assign(res, r, { done: true }); G.queue.shift(); runCard(pi, r); };
+  G.run = (G.run || 0) + 1;
   G.ctl = ev.kind === 'race' ? RaceCtl(ev, pi, fin) : ev.kind === 'moguls' ? MogulCtl(ev, pi, fin) : ev.kind === 'pipe' ? PipeCtl(ev, pi, fin) : BigAirCtl(ev, pi, fin);
 }
 function runCard(pi, r) {
@@ -986,7 +1012,7 @@ $('bContinue').addEventListener('click', () => { audio(); const s = loadSave(); 
 $('bRecords').addEventListener('click', () => {
   const recs = ls.get(REC_KEY) || {};
   $('cardBody').innerHTML = '<h2>Records</h2><p class="note">Best runs on this device by human riders.</p><table><tr><th>Event</th><th>Rider</th><th class="r">Best</th></tr>' +
-    EVENTS.map(e => { const r = recs[e.id]; return '<tr><td>' + esc(e.name) + '</td><td>' + (r ? esc(r.name) + ' <small style="color:#9dbbd8">' + (r.equip === 'board' ? 'board' : 'skis') + '</small>' : '—') + '</td><td class="r"><b>' + (r ? S.fmt(e, r.perf) : '') + '</b></td></tr>'; }).join('') + '</table>' +
+    EVENTS.map(e => { const r = recs[e.id]; return '<tr><td>' + esc(e.name) + '</td><td>' + (r ? esc(r.name) + ' <small style="color:#9dbbd8">' + (r.equip === 'board' ? 'board' : 'skis') + '</small>' : '-') + '</td><td class="r"><b>' + (r ? S.fmt(e, r.perf) : '') + '</b></td></tr>'; }).join('') + '</table>' +
     '<div class="row" style="margin-top:12px"><button class="btn" id="recBack" type="button">Back</button></div>';
   show('card'); $('recBack').addEventListener('click', () => { refreshTitle(); show('title'); });
 });
@@ -1000,15 +1026,23 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.c
 /* ================================================================
    Frame
    ================================================================ */
-let last = 0, idle = 0;
+let last = 0, idle = 0, off3D = false;
+/* winter3d.js draws the mountain on the canvas underneath; this one then only holds the words and numbers */
+function draw3D(dt) {
+  const p3 = window.Powder3D; if (off3D || !p3 || !p3.ok) return false;
+  const p = G.players.find(q => q.human) || { color: COLORS[0], equip: 'board' };
+  const v = G.ctl ? G.ctl.view() : { kind: 'title', key: 'title', look: riderLook(p) };
+  try { p3.render(v, G.paused ? 0 : dt, { W, H, top: G.ctl ? HUDB : 0, bottom: G.ctl ? PADH : 0 }); return true; } catch (e) { off3D = true; $('gl').style.display = 'none'; console.error('3D view error', e); return false; }
+}
 function frame(ts) {
   const dt = Math.min(.05, (ts - last) / 1000 || .016); last = ts; G.t += dt; idle += dt;
   if (G.cheerT > 0) G.cheerT -= dt;
   if (G.ctl && !G.paused) G.ctl.update(dt);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  on3D = draw3D(dt);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); if (on3D) ctx.clearRect(0, 0, W, H);
   if (G.ctl) G.ctl.draw();
-  else { const ridge = mountains(0); ridge(H * .55, H * .2, '#7aa6d6', '#eef8ff', .005, idle * 8); ridge(H * .66, H * .1, '#5f8fc6', '#e4f3ff', .01, idle * 20); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H * .72, W, H); for (let i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect((hash(i, 1) * W + Math.sin(idle + i) * 10) % W, (hash(i, 2) * H + idle * (20 + hash(i, 3) * 30)) % H, 2.5, 2.5); } }
-  if (G.toast) { G.toast.t -= dt; const a = clamp(G.toast.t * 2, 0, 1); ctx.globalAlpha = a; const y = H * .42; text(G.toast.s, W / 2, y, Math.min(34, W / 13), G.toast.col); if (G.toast.sub) text(G.toast.sub, W / 2, y + 32, 15, '#fff'); ctx.globalAlpha = 1; if (G.toast.t <= 0) G.toast = null; }
+  else if (!on3D) { const ridge = mountains(0); ridge(H * .55, H * .2, '#7aa6d6', '#eef8ff', .005, idle * 8); ridge(H * .66, H * .1, '#5f8fc6', '#e4f3ff', .01, idle * 20); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H * .72, W, H); for (let i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect((hash(i, 1) * W + Math.sin(idle + i) * 10) % W, (hash(i, 2) * H + idle * (20 + hash(i, 3) * 30)) % H, 2.5, 2.5); } }
+  if (G.toast) { G.toast.t -= dt; const a = clamp(G.toast.t * 2, 0, 1); ctx.globalAlpha = a; const y = on3D ? HUDB + 100 : H * .42; text(G.toast.s, W / 2, y, Math.min(34, W / 13), G.toast.col); if (G.toast.sub) text(G.toast.sub, W / 2, y + 32, 15, '#fff'); ctx.globalAlpha = 1; if (G.toast.t <= 0) G.toast = null; }
   requestAnimationFrame(frame);
 }
 window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 150));
@@ -1018,5 +1052,6 @@ window.__pc = { G, S, held, press, startEvent, nextTurn, go, get W() { return W;
 requestAnimationFrame(frame);
 })();
 </script>
+<script type="module" src="winter3d.js"></script>
 </body>
 </html>

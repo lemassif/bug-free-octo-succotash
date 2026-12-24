@@ -12,7 +12,7 @@
 > | **Giraffatron** | [`giraffe.html`](giraffe.html) | skateboarding, skiing, flying laser giraffe — see below |
 > | **Lucky Seven Casino** | [`casino.html`](casino.html) | craps, blackjack, roulette, pai gow and hold'em with several players — see below |
 > | **Decathlon** | [`decathlon.html`](decathlon.html) | all ten track and field events for one to five athletes — see below |
-> | **Powder Cup** | [`winter.html`](winter.html) | ski and snowboard: races, moguls, halfpipe and big air — see below |
+> | **Powder Cup** | [`winter.html`](winter.html) | ski and snowboard in real 3D with a realistic red-haired rider: races, moguls, halfpipe and big air, see below |
 > | **Turbo Grand Prix** | [`grandprix.html`](grandprix.html) | 3D open-wheel racing in eight cities with a World Tour — see below |
 > | **ChanceCraft** | [`chancecraft.html`](chancecraft.html) | block-building adventure: 20 levels on Earth and in space, boats, rockets and bosses — see below |
 > | **Super Strikers** | [`soccer.html`](soccer.html) | 3D five-a-side soccer with goal celebrations — see below |
@@ -237,6 +237,16 @@ a snowboard; humans pass the device around and computer riders (Rookie, Pro or
 Legend) fill the field. Play the full cup (cup points 100, 80, 60, 50 per
 event) or any single event.
 
+- **Real 3D mountain:** snowy peaks above a sea of cloud, groomed snow with
+  tracks that stay where you carve, blue sheet ice, forests, safety nets, a
+  crowd, flapping gate flags that swing when you clip a pole, and snow that
+  sprays off your edges. The camera follows the rider and swings out to the
+  side on jumps.
+- **The rider:** a realistic, freckled rider with curly red hair to the
+  shoulders. The hair is simulated: it streams at speed, floats in the air and
+  settles on the jacket. Boots stay locked in the bindings, knees and elbows
+  really bend, and hands reach the board or ski on every grab. Jacket colors
+  tell the players apart.
 - **Downhill:** the fastest race, over 110 km/h. The course is slick and icy:
   skis keep sliding sideways after you turn, and shiny blue bands of sheet ice
   are slicker still. Three big jumps.
@@ -262,6 +272,13 @@ event) or any single event.
   pump, pop or grab, `P` pause. The rules engine (`winter-engine.js`) has no DOM.
 
 ---
+- **How it is built:** `winter3d.js` draws the mountain and `winter-rider.js`
+  the rider; the rules stay in `winter-engine.js`. If a device cannot show 3D,
+  the game falls back to its flat drawing. `winter/` is made by
+  `node tools/build-snow-rider.js <makehuman/data> <ara3d-data/assets>` and
+  `python3 tools/build-snow-textures.py <ara3d-data/assets>`.
+- **Credits:** body, skin and base clothes from MakeHuman (CC0). Helmet,
+  goggles, boots, board, skis, hair and mountain are made by the scripts here.
 
 # Miner 2049er — Bounty Bob
 

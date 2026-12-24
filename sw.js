@@ -1,5 +1,5 @@
 /* Retro Arcade service worker — caches the whole arcade for offline play. */
-const CACHE = 'arcade-v98';
+const CACHE = 'arcade-v99';
 const ASSETS = [
   './',
   './index.html',
@@ -32,6 +32,12 @@ const ASSETS = [
   './decathlon3d.js',
   './winter.html',
   './winter-engine.js',
+  './winter3d.js',
+  './winter-rider.js',
+  './winter/folds.webp',
+  './winter/rider.bin',
+  './winter/rider.json',
+  './winter/skin.jpg',
   './grandprix.html',
   './grandprix.js',
   './barrel.html',
