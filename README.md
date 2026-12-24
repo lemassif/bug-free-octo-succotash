@@ -14,7 +14,7 @@
 > | **Decathlon** | [`decathlon.html`](decathlon.html) | all ten track and field events for one to five athletes — see below |
 > | **Powder Cup** | [`winter.html`](winter.html) | ski and snowboard in real 3D with a realistic red-haired rider: races, moguls, halfpipe and big air, see below |
 > | **Turbo Grand Prix** | [`grandprix.html`](grandprix.html) | 3D open-wheel racing in eight cities with a World Tour — see below |
-> | **ChanceCraft** | [`chancecraft.html`](chancecraft.html) | block-building adventure: 20 levels on Earth and in space, boats, rockets and bosses — see below |
+> | **ChanceCraft** | [`chancecraft.html`](chancecraft.html) | block-building adventure in 3D: 20 levels on Earth and in space, a giant world to explore, a Build World, 20 boats and rockets, and three bosses (see below) |
 > | **Super Strikers** | [`soccer.html`](soccer.html) | 3D five-a-side soccer with goal celebrations — see below |
 > | **Brain Box** | [`logic.html`](logic.html) | logic puzzles and word search: clue grids, sudoku, picture cross, queens and hidden words — see below |
 > | **Barrel Blitz 3D** | [`barrel.html`](barrel.html) | climb the tower past barrels and fireballs to rescue a puppy: 12 levels, Easy, Medium or Hard — see below |
@@ -431,41 +431,52 @@ Five-a-side 3D soccer built for young players (the Easy level is tuned for a
 
 # ChanceCraft
 
-A block-building adventure made for Chance: mine and place blocks in a 3D
-block world, fight monsters, and find the glowing boat parts on every level.
+A block-building adventure made for Chance: dig, build, fly and sail through 20
+worlds on Earth and in outer space, find the glowing boat parts, and beat three
+bosses. Rebuilt in December 2026 with new worlds, characters, sound and screens.
 
 - **20 levels.** Levels 1-10 are on Earth: Grassy Island, Forest Isles, Sandy
   Desert, Snowy Peaks, Jungle Lagoon, Deep Caves, Pirate Islands, Volcano
   Island and the Launch Pad. Levels 11-20 are in outer space: the Moon (low
   gravity), Mars, the Asteroid Belt, an Ice Moon, Saturn's Rings, a Crystal
   Planet, a Lava Moon and the Alien Base. Every level is open on the level map.
-- **Three bosses:** the **Stone Golem King** (level 7, jump his stomp and hit
-  him while he's dizzy), the **Space Dragon** (level 14, dodge the fireballs
-  and hit it when it lands) and the **Alien Overlord** (level 20, smash the
-  four red power crystals to bring the UFO down).
-- **Your boat upgrades at the start of every level**, from the **Noob Raft**
-  through the canoe, rowboat, sailboat, speedboat, pirate ship, hovercraft and
-  jet boat to the **Rocket Boat with Wings** on level 10, which blasts off to
-  outer space. In space it keeps upgrading, up to the **Ultimate Star Rocket**.
-- **Boat parts** glow gold with a beam of light, and an arrow at the top
-  points to the nearest one. Some are buried, some sit on pillars or treetops
-  you have to build up to, some are in caves, and some are on other islands
-  or asteroids you reach by boat.
-- **Double jump, jet boosters and wings.** Tap JUMP twice for a double jump.
-  Hold JUMP in the air to blast up with the jet boosters on your back (the
-  JET bar shows the fuel, which refills on the ground). When the fuel runs
-  out, keep holding to spread your wings and glide.
-- **Build anything.** Blocks never run out, and ALL BLOCKS opens a menu of
-  every block in the game. The **Build World** on the level map is a big
-  island with no monsters where everything you build is saved on the device.
-- **Sun shadows, moving water and a gradient sky** make the world look more
-  real; slower devices turn shadows off by themselves.
-- **Controls:** left thumb moves, drag anywhere else to look, MINE (hold),
-  BUILD, JUMP and BOAT. The 👁 button switches to third person. Keyboard and
-  mouse: WASD, mouse look, left click mine, right click build, 1-8 pick a
-  block, E boat, V camera.
-- Everything, including the pixel textures, is generated in `chancecraft.js`
-  with three.js. Finished levels are saved on the device.
+  Each has 3 stars: finish, open all 3 treasure chests, beat the clock.
+- **Three bosses:** the **Stone Golem King** (level 7, jump his shockwave and
+  hit him while he is dizzy), the **Space Dragon** (level 14, dodge the
+  fireballs and hit it when it lands) and the **Alien Overlord** (level 20,
+  smash the four red power crystals to bring the UFO down).
+- **Explore World.** One giant world of meadows, forests, desert, snow, jungle,
+  blossom and mushroom land with a volcano: villages with people to talk to,
+  about 26 places to discover, about 45 chests, 15 quests, day and night, and a
+  map to mark. Monsters come out only at night. Pet an animal 3 times and it
+  follows you everywhere.
+- **Build World.** Every block, no monsters, endless flying, and a button for
+  day, sunset or night. A Build World saved in the first version is carried
+  over. Starting a new world keeps the last one so it can be brought back.
+- **A new boat at the start of every level**, 20 in all, from the **Noob Raft**
+  to the **Rocket Boat with Wings** on level 10, which blasts off to space, and
+  on up to the **Ultimate Star Rocket**.
+- **My Hero:** 6 skin tones, 8 hair styles, hair colors, jackets, scarves and a
+  name. **Workshop:** spend gems on 5 pickaxes, strength, jet tank, hearts,
+  boots, a lucky charm and a star blaster. Gems are found in the game only.
+  There is nothing to buy with money, no ads and no data collection.
+- **Double jump, jet pack and wings.** Tap JUMP twice for a double jump, hold it
+  in the air to fly, and glide on your wings when the fuel runs out.
+- **Blocks that do things:** Bounce Blocks, Boom Blocks, torches and lanterns
+  that light caves, falling sand, slippery ice, and water that fills holes.
+- **Settings:** 7 languages (English, Spanish, French, Portuguese, German,
+  Japanese, Chinese), read aloud, Friendly, Normal or Tough monsters,
+  left-handed buttons, look speed, music, sounds and picture quality.
+- **Controls:** left thumb walks, right side looks, MINE (hold), BUILD, JUMP and
+  BOAT. Keyboard and mouse: WASD, Space, left click mine, right click build, 1-8
+  pick a block, Q all blocks, E boat, V camera, M map, R star blaster. Game
+  controllers work too.
+- **Code:** `craft/` (`world.js` blocks and light, `levels.js` the worlds,
+  `gfx.js` the picture, `actors.js` and `boats.js` the models, `audio.js` music
+  and sound, `game.js` play, `ui.js` screens, `store.js` saving, `words.js`
+  languages). Block pictures come from `tools/build-craft-textures.py`. The
+  first version is kept in `chancecraft.js`. The font is Fredoka (Open Font
+  License). Check the worlds with `node tests/craft/worlds.mjs`.
 
 ---
 
