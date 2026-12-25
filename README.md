@@ -287,7 +287,7 @@ event) or any single event.
 
 A Christmas snow globe to look at, not a game. A steam train circles a Swiss
 village past a viaduct, a tunnel and a station. Thirteen people are out in the
-snow: building a snowman, throwing snowballs, sledding, skating, making a snow
+snow: building a snow woman, throwing snowballs, sledding, skating, making a snow
 angel, pulling a sled and waving at the train.
 
 - **Controls:** drag to turn it, pinch or scroll to zoom, **Shake** to stir up
@@ -299,6 +299,7 @@ angel, pulling a sled and waving at the train.
   made by `node tools/build-globe-people.js <makehuman/data> <ara3d-data/assets>`
   and `python3 tools/build-globe-textures.py <ara3d-data/assets>/textures`.
   It needs WebGL and lowers its own resolution if a device is slow.
+  `node tools/build-snowglobe.js` makes a single file to share, `dist/alpine-snow-globe.html`.
 - **Credits:** bodies, skins, hair and base clothes from MakeHuman (CC0). The
   carols are Silent Night, Jingle Bells and O Tannenbaum (public domain).
 

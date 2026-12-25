@@ -172,9 +172,9 @@ export async function loadPeople(renderer, base = './globe/', onPart = () => {})
       for (const s of ['L', 'R']) hand(st, s, lerp(.62, .12, up), lerp(-.42, .82 + j * 2, up), lerp(.0, .36, up), -.4, -.8, .7); fingers(st, lerp(1, .15, up), lerp(1, .15, up));
     },
     /* bend down and pat something: a, b = where the two hands go, in the world */
-    reach(st, a, b, { crouch = .12, bend = .35 } = {}) {
+    reach(st, a, b, { crouch = .12, bend = .35, flat = 0 } = {}) {
       trunk(st, v(-.05 - bend * .16, st.hipY * (.985 - crouch), 0), { bend: bend * .7, back: bend }); feet(st, 1.7, .3); st.root.updateMatrixWorld();
-      for (const [s, w] of [['L', a], ['R', b]]) { const q = st.rig.worldToLocal(w.clone()), f = v(.9, .1, -out(s) * .15).normalize(); armTo(st, s, q, v(-.3, -.6, out(s) * .9), aim(st.R.ARM[s].f, st.R.ARM[s].n, f, v(.3, -.7, -out(s) * .6), new Q4()).clone()); } fingers(st, .2, .2);
+      for (const [s, w] of [['L', a], ['R', b]]) { const q = st.rig.worldToLocal(w.clone()), f = v(lerp(.9, .35, flat), lerp(.1, .85, flat), -out(s) * .15).normalize(); armTo(st, s, q, v(-.3, -.6, out(s) * .9), aim(st.R.ARM[s].f, st.R.ARM[s].n, f, v(lerp(.3, .9, flat), lerp(-.7, -.35, flat), -out(s) * lerp(.6, .1, flat)), new Q4()).clone()); } fingers(st, .2, .2);
     },
     /* throw a snowball: u from 0 to 1. .0-.35 scoop it up, .35-.6 wind back, .66 let go, then follow through */
     throw(st, u, t) {
