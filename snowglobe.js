@@ -402,19 +402,42 @@ function light() { const n = uN.value; porch.intensity = 5 * n; mixC(sun.color, 
 
 /* ================= sound: a music box, a whistle and the engine ================= */
 let AC = null, master, wet, playing = false, next = 0, tune = 0, step = 0;
-const N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, hz = n => 440 * Math.pow(2, (N[n[0]] + 12 * (+n.slice(-1) + 1) - 69) / 12), CH = { C: ['C3', 'G3', 'E4'], F: ['F3', 'C4', 'A4'], G: ['G3', 'D4', 'B4'] };
-const parse = s => s.trim().split(/\s+/).map(q => { const [n, d] = q.split(':'); return [n, +d]; });
+const N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, hz = n => 440 * Math.pow(2, (N[n[0]] + (n[1] === '#') + 12 * (+n.slice(-1) + 1) - 69) / 12), CH = { C: ['C3', 'G3', 'E4'], F: ['F3', 'C4', 'A4'], G: ['G3', 'D4', 'B4'], e: ['E3', 'B3', 'G4'], B: ['B2', 'F#3', 'D#4'] };
+const parse = s => s.trim().split(/\s+/).map(q => { const [n, d, v] = q.split(':'); return [n, +d, v]; });
 const TUNES = [   // old carols, long out of copyright
+  // O Holy Night (Adolphe Adam, 1847), sung by someone very sure of himself: note, eighths, vowel (m = he has forgotten the words)
+  { beat: .33, bar: 6, sung: true, chords: 'C C F C C C G C C C F C e e B e G G C C G G C C', notes: parse('E4:3:o E4:2:o E4:1:i G4:5:a G4:1:e A4:2:a A4:1:a F4:2:a A4:1:i C5:6:a G4:2:i G4:1:i E4:2:i D4:1:e C4:3:a E4:2:o F4:1:a G4:3:i F4:2:e D4:1:e C4:6:e E4:3:m E4:2:m E4:1:m G4:5:m G4:1:m A4:2:m A4:1:m F4:2:m A4:1:m C5:6:a B4:2:i B4:1:i G4:2:i F#4:1:e E4:3:i G4:2:a A4:1:e B4:3:o A4:2:e F#4:1:i E4:5:e G4:1:e G4:5:i A4:1:o D4:5:o G4:1:e A4:2:i G4:1:i C5:2:e E4:1:i G4:3:o G4:2:e G4:1:o G4:5:o A4:1:e D4:5:e G4:1:e A4:2:u G4:1:a C5:2:o E4:1:i G4:6:o') },
   { beat: .5, bar: 3, chords: 'C C C C G G C C F F C C F F C C G G C C C G C C', notes: parse('G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:.5 B4:1 C5:3 E5:3 C5:1.5 G4:.5 E4:1 G4:1.5 F4:.5 D4:1 C4:3 C4:3') },
   { beat: .3, bar: 4, chords: 'C C C C F C G G C C C C F C G C', notes: parse('E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:1 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:1 G5:1 G5:1 F5:1 D5:1 C5:4') },
   { beat: .5, bar: 3, lead: 1, chords: 'C C G C C F G C C C G C', notes: parse('G4:1 C5:.75 C5:.25 C5:1.5 D5:.5 E5:.75 E5:.25 E5:1.5 E5:.5 D5:.5 E5:.5 F5:1 B4:1 D5:1 C5:1.5 G5:.5 G5:.5 E5:.5 A5:1.5 G5:.5 G5:.5 F5:.5 F5:1.5 F5:.5 F5:.5 D5:.5 G5:1.5 F5:.5 F5:.5 E5:.5 E5:1 G4:1 C5:.75 C5:.25 C5:1.5 D5:.5 E5:.75 E5:.25 E5:1.5 E5:.5 D5:.5 E5:.5 F5:1 B4:1 D5:1 C5:2') }
 ];
 function audio() { if (AC) return AC.resume(); AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .5; master.connect(AC.destination); wet = AC.createConvolver(); const b = AC.createBuffer(2, AC.sampleRate * 2.4, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2); } wet.buffer = b; const g = AC.createGain(); g.gain.value = .32; wet.connect(g); g.connect(master); }
 function tine(f, t, v) { for (const [m, a, d] of [[1, 1, 1.9], [2.0, .28, .9], [3.99, .2, .45], [6.2, .08, .18]]) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(master); g.connect(wet); o.start(t); o.stop(t + d + .05); } }
+// a loud, nasal, made-up voice: a buzz shaped into vowels, scooping up to its notes and wobbling on the long ones
+const VOWEL = { a: [860, 1450, 2850], e: [560, 1950, 2750], i: [360, 2350, 3100], o: [560, 980, 2700], u: [400, 1100, 2600], m: [280, 1050, 2300] };
+function sing(f, t, d, v, off = 0, scoop = 1) {
+  const o = AC.createOscillator(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain(), end = t + d, loud = v === 'm' ? .6 : .85; o.type = 'sawtooth'; o.frequency.value = f; o.detune.setValueAtTime(off - 190 * scoop, t); o.detune.linearRampToValueAtTime(off, t + Math.min(.13, d * .4));
+  lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(d > .8 ? 42 : 6, t + Math.min(d, .9)); lfo.connect(lg); lg.connect(o.detune);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .035); g.gain.setValueAtTime(loud, Math.max(t + .04, end - .07)); g.gain.linearRampToValueAtTime(0, end); VOWEL[v].forEach((q, i) => { const b = AC.createBiquadFilter(), a = AC.createGain(); b.type = 'bandpass'; b.frequency.value = q; b.Q.value = [5, 9, 9][i]; a.gain.value = [1, .85, .4][i]; o.connect(b); b.connect(a); a.connect(g); });
+  g.connect(master); const w = AC.createGain(); w.gain.value = .35; g.connect(w); w.connect(wet); for (const q of [o, lfo]) { q.start(t); q.stop(end + .05); }
+}
+// he goes for the huge high note, his voice cracks, a snowball gets him, and the music box finishes without him
+function snowballed(t) {
+  sing(hz('G4'), t, .4, 'a'); sing(hz('C5'), t + .4, .75, 'a', 60); sing(hz('E5'), t + 1.15, .22, 'a', 160); const h = t + 1.4, b = AC.createBuffer(1, AC.sampleRate * .35, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 4);
+  const n = AC.createBufferSource(), l = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = b; l.type = 'lowpass'; l.frequency.setValueAtTime(2600, h); l.frequency.exponentialRampToValueAtTime(300, h + .25); g.gain.value = .8; n.connect(l); l.connect(g); g.connect(master); n.start(h); sing(hz('A3'), h + .08, .3, 'u', 0, -1.5);
+  ['C5', 'E5', 'G5', 'C6', 'E6', 'C6'].forEach((q, i) => tine(hz(q), h + .95 + i * .24, .1)); return 5;
+}
 function whistle() { if (!AC || !playing) return; const t = AC.currentTime; for (const [a, l] of [[0, .45], [.6, .9]]) for (const f of [622, 740, 932]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f * .96, t + a); o.frequency.linearRampToValueAtTime(f, t + a + .1); g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(.022, t + a + .07); g.gain.setValueAtTime(.022, t + a + l - .1); g.gain.linearRampToValueAtTime(0, t + a + l); o.connect(g); g.connect(master); g.connect(wet); o.start(t + a); o.stop(t + a + l + .05); } }
 function chimeShake() { if (!AC || !playing) return; for (let i = 0; i < 9; i++) tine(hz('C6') * [1, 1.25, 1.5, 2, 2.5][Math.floor(Math.random() * 5)], AC.currentTime + i * .07 + Math.random() * .04, .035); }
-function score() { if (!playing || AC.state !== 'running') return; if (next < AC.currentTime - .5) next = AC.currentTime + .1; while (next < AC.currentTime + 1.2) { const T = TUNES[tune], B = T.beat; let t = next; if (step === 0) { let c = next + (T.lead || 0) * B; for (const h of T.chords.split(' ')) { CH[h].forEach((n, i) => tine(hz(n), c + i * B * (T.bar === 4 ? 1 : 1), .045)); c += T.bar * B; } } const [n, d] = T.notes[step]; tine(hz(n) * 2, t, .13); next += d * B; if (++step >= T.notes.length) { step = 0; tune = (tune + 1) % TUNES.length; next += 1.8; } } }
-$('music').onclick = async () => { playing = !playing; $('music').setAttribute('aria-pressed', playing); if (playing) { audio(); await AC.resume(); step = 0; next = AC.currentTime + .15; master.gain.setTargetAtTime(.5, AC.currentTime, .05); } else if (AC) { master.gain.setTargetAtTime(0, AC.currentTime, .15); setTimeout(() => { if (!playing) { AC.close(); AC = null; } }, 700); } };
+const OFF = [0, -18, 12, 45, 0, -25, 10, 20, -12, 70, 0, 15];   // how far out of tune he is, in hundredths of a semitone
+function play() {   // one note, and at the start of a tune all of its chords
+  const T = TUNES[tune], B = T.beat, t = next, [n, d, v] = T.notes[step];
+  if (step === 0) { let c = next + (T.lead || 0) * B; for (const h of T.chords.split(' ')) { (T.sung ? [0, 1, 2, 1, 2, 1] : [0, 1, 2]).forEach((k, i) => tine(hz(CH[h][k]), c + i * B, .045)); c += T.bar * B; } }
+  tine(hz(n) * 2, t, T.sung ? .05 : .13); if (T.sung) sing(hz(n), t, d * B * (d > 4 ? .92 : .98), v, OFF[step % OFF.length], d > 1 ? 1 : .3); next += d * B;
+  if (++step >= T.notes.length) { if (T.sung) next += snowballed(next); step = 0; tune = (tune + 1) % TUNES.length; next += 1.8; }
+}
+function score() { if (!playing || AC.state !== 'running') return; if (next < AC.currentTime - .5) next = AC.currentTime + .1; while (next < AC.currentTime + 1.2) play(); }
+$('music').onclick = async () => { playing = !playing; $('music').setAttribute('aria-pressed', playing); if (playing) { audio(); await AC.resume(); tune = step = 0; next = AC.currentTime + .15; master.gain.setTargetAtTime(.5, AC.currentTime, .05); } else if (AC) { master.gain.setTargetAtTime(0, AC.currentTime, .15); setTimeout(() => { if (!playing) { AC.close(); AC = null; } }, 700); } };
 
 /* ================= run ================= */
 const clock = new THREE.Clock(); let odd = 0, slow = 0, frames = 0, blew = false;
