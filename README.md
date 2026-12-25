@@ -13,6 +13,7 @@
 > | **Lucky Seven Casino** | [`casino.html`](casino.html) | craps, blackjack, roulette, pai gow and hold'em with several players — see below |
 > | **Decathlon** | [`decathlon.html`](decathlon.html) | all ten track and field events for one to five athletes — see below |
 > | **Powder Cup** | [`winter.html`](winter.html) | ski and snowboard in real 3D with a realistic red-haired rider: races, moguls, halfpipe and big air, see below |
+> | **Alpine Snow Globe** | [`snowglobe.html`](snowglobe.html) | a Christmas snow globe in 3D to shake and look into: a Swiss village, a train garden and people playing in the snow, see below |
 > | **Turbo Grand Prix** | [`grandprix.html`](grandprix.html) | 3D open-wheel racing in eight cities with a World Tour — see below |
 > | **ChanceCraft** | [`chancecraft.html`](chancecraft.html) | block-building adventure in 3D: 20 levels on Earth and in space, a giant world to explore, a Build World, 20 boats and rockets, and three bosses (see below) |
 > | **Super Strikers** | [`soccer.html`](soccer.html) | 3D five-a-side soccer with goal celebrations — see below |
@@ -281,6 +282,27 @@ event) or any single event.
   `python3 tools/build-snow-textures.py <ara3d-data/assets>`.
 - **Credits:** body, skin and base clothes from MakeHuman (CC0). Helmet,
   goggles, boots, board, skis, hair and mountain are made by the scripts here.
+
+# Alpine Snow Globe
+
+A Christmas snow globe to look at, not a game. A steam train circles a Swiss
+village past a viaduct, a tunnel and a station. Thirteen people are out in the
+snow: building a snow woman, throwing snowballs, sledding, skating, making a snow
+angel, pulling a sled and waving at the train.
+
+- **Controls:** drag to turn it, pinch or scroll to zoom, **Shake** to stir up
+  the snow, **Evening** to switch between night and day, **Music box** for
+  three old carols. The buttons along the bottom go to each scene, ride on
+  the engine, or sit inside a coach and look out of the windows (drag to look
+  round). Keyboard: arrows turn, `+` `-` zoom, `Space` shakes.
+- **How it is built:** `snowglobe.js` builds the village, train, snow, glass and
+  music in code; `snowglobe-people.js` loads and poses the people. `globe/` is
+  made by `node tools/build-globe-people.js <makehuman/data> <ara3d-data/assets>`
+  and `python3 tools/build-globe-textures.py <ara3d-data/assets>/textures`.
+  It needs WebGL and lowers its own resolution if a device is slow.
+  `node tools/build-snowglobe.js` makes a single file to share, `dist/alpine-snow-globe.html`.
+- **Credits:** bodies, skins, hair and base clothes from MakeHuman (CC0). The
+  carols are Silent Night, Jingle Bells and O Tannenbaum (public domain).
 
 # Miner 2049er — Bounty Bob
 
