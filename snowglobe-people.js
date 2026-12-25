@@ -166,6 +166,11 @@ export async function loadPeople(renderer, base = './globe/', onPart = () => {})
       const g = Math.sin(ph), L = clamp(g * 1.5, -1, 1); trunk(st, v(-.05, st.hipY * (.9 - .03 * Math.abs(g)), L * st.legZ * .9), { bend: .22, back: .22, roll: L * .06 + turn, yaw: -L * .12, twist: L * .25 });
       for (const s of ['L', 'R']) { const f = out(s), on = sm(-.5, .5, f * L), off = 1 - on, hd = v(1, 0, f * (.1 + .4 * off)).normalize(); legTo(st, s, v(lerp(-.42, .06, on) * st.hipY, off * .1 * st.hipY, f * lerp(.52, .1, on) * st.hipY), hd, v(-.25 * off, 1, 0).normalize(), v(1, 0, f * .25)); const sw = f * L; hand(st, s, lerp(.05 + .45 * -sw, .1, arms), lerp(-.72, -.12, arms), lerp(.45, .85, arms), -.7, -.5, .6); } fingers(st, .3, .3);
     },
+    /* sit on a bench whose seat is y above the floor, hands in the lap, feet down (or dangling, for short legs). wave: right hand up */
+    bench(st, t, y, { wave = 0 } = {}) {
+      const br = Math.sin(t * 1.6 + st.seed) * .012, h = y + .13 * st.hipY, L = st.R.LEG.L, fy = Math.max(0, h - L.b - L.an * 1.1) * .95; trunk(st, v(-.06, h, 0), { bend: -.04, back: .06 + br, twist: .04 * Math.sin(t * .5 + st.seed) });
+      for (const s of ['L', 'R']) { legTo(st, s, v(L.a * .98 - .06, fy, out(s) * st.legZ * 1.15), v(1, 0, out(s) * .12).normalize(), v(0, 1, 0), v(1, .7, out(s) * .1)); const w = s === 'R' ? wave : 0; hand(st, s, lerp(.44, .22, w), lerp(-.62, .5, w), lerp(-.12, .3 + .16 * Math.sin(t * 7) * w, w), -.6, -.6, .9); } fingers(st, .45, lerp(.45, .1, wave));
+    },
     /* sit on a sled at height y. up: hands in the air, hold: hands on the rope */
     sit(st, t, y, { up = 0, lean = 0 } = {}) {
       const j = Math.sin(t * 5 + st.seed) * .03; trunk(st, v(-.1, y + .13 * st.hipY, 0), { bend: -.12 + lean, back: .16 + j * .3, twist: j }); for (const s of ['L', 'R']) legTo(st, s, v(st.hipY * .78 - .1, y * .45, out(s) * st.legZ * 1.25), v(.62, .78, out(s) * .1).normalize(), v(-.78, .62, 0).normalize(), v(.3, 1, out(s) * .25));

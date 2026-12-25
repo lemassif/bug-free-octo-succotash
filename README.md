@@ -292,8 +292,9 @@ angel, pulling a sled and waving at the train.
 
 - **Controls:** drag to turn it, pinch or scroll to zoom, **Shake** to stir up
   the snow, **Evening** to switch between night and day, **Music box** for
-  three old carols. The buttons along the bottom go to each scene or ride the
-  train. Keyboard: arrows turn, `+` `-` zoom, `Space` shakes.
+  three old carols. The buttons along the bottom go to each scene, ride on
+  the engine, or sit inside a coach and look out of the windows (drag to look
+  round). Keyboard: arrows turn, `+` `-` zoom, `Space` shakes.
 - **How it is built:** `snowglobe.js` builds the village, train, snow, glass and
   music in code; `snowglobe-people.js` loads and poses the people. `globe/` is
   made by `node tools/build-globe-people.js <makehuman/data> <ara3d-data/assets>`
