@@ -292,7 +292,7 @@ angel, pulling a sled and waving at the train.
 
 - **Controls:** drag to turn it, pinch or scroll to zoom, **Shake** to stir up
   the snow, **Evening** to switch between night and day, **Music box** for
-  O Holy Night, sung badly and with great confidence, then three more carols. The buttons along the bottom go to each scene or ride the
+  three old carols. The buttons along the bottom go to each scene or ride the
   train. Keyboard: arrows turn, `+` `-` zoom, `Space` shakes.
 - **How it is built:** `snowglobe.js` builds the village, train, snow, glass and
   music in code; `snowglobe-people.js` loads and poses the people. `globe/` is
@@ -301,7 +301,7 @@ angel, pulling a sled and waving at the train.
   It needs WebGL and lowers its own resolution if a device is slow.
   `node tools/build-snowglobe.js` makes a single file to share, `dist/alpine-snow-globe.html`.
 - **Credits:** bodies, skins, hair and base clothes from MakeHuman (CC0). The
-  carols are O Holy Night, Silent Night, Jingle Bells and O Tannenbaum (public domain).
+  carols are Silent Night, Jingle Bells and O Tannenbaum (public domain).
 
 # Miner 2049er — Bounty Bob
 
