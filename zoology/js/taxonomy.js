@@ -2,7 +2,7 @@
    taxonomy.js — Taxonomy Lab
      learn    five short lessons with quizzes
      tree     the 3D tree of life, with a deep-time slider (tree3d.js)
-     project  the long-term classification project (164 specimens,
+     project  the long-term classification project (about 190 specimens,
               seven ranks each), persisted
      sort     drag-and-drop drawer sorting
      cabinet  her museum cabinet of pinned specimens
@@ -14,13 +14,29 @@
 
   /* Species Katie adds herself join the project as their own expedition. Their
      classification is not typed in by anyone: it is fetched from iNaturalist. */
-  if (!SPECIES_SETS.some(function (s) { return s.id === 'mine'; })) SPECIES_SETS.push({ id: 'mine', name: 'My Own Finds', icon: '🔭', blurb: 'Animals and plants you have met yourself. Search for any species on Earth and its real classification is fetched live for you to work out.' });
+  if (!SPECIES_SETS.some(function (s) { return s.id === 'mine'; })) SPECIES_SETS.push({ id: 'mine', name: 'My Own Finds', icon: '🔭', blurb: 'Animals, plants and fungi you have met yourself. Search for any species on Earth and its real classification is fetched live for you to work out.' });
   function addCustom(c) {
     if (!c || !c.sci || SPECIES.some(function (s) { return s.sci === c.sci; })) return null;
     var o = { sci: c.sci, common: c.common || c.sci, kingdom: c.kingdom, phylum: c.phylum, cls: c.cls, order: c.order, family: c.family, set: 'mine', note: c.note || 'One of your own finds.', custom: true };
     o.id = 'x-' + c.sci.toLowerCase().replace(/[^a-z]+/g, '-'); o.genus = c.sci.split(' ')[0]; o.epithet = c.sci.split(' ').slice(1).join(' '); o.index = SPECIES.length; SPECIES.push(o); return o;
   }
-  (Store.data.custom || []).forEach(addCustom);
+  /* a species she added herself that has since joined a built-in drawer keeps its pin */
+  Store.data.custom = (Store.data.custom || []).filter(function (c) {
+    if (addCustom(c)) return true;
+    var s = SPECIES.filter(function (x) { return x.sci === c.sci && !x.custom; })[0], d = Store.data, old = 'x-' + c.sci.toLowerCase().replace(/[^a-z]+/g, '-');
+    if (s && d.species[old]) { if (!(d.species[s.id] || {}).done) d.species[s.id] = d.species[old]; delete d.species[old]; d.cabinet = d.cabinet.map(function (x) { return x === old ? s.id : x; }).filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+    return !s;
+  });
+  /* look a species up on iNaturalist and put it in My Own Finds: resolves to it, or null without a full classification */
+  function addFind(r) {
+    var have = SPECIES.filter(function (s) { return s.sci === r.sci; })[0]; if (have) return Promise.resolve(have);
+    return Media.lineage(r.id).then(function (l) {
+      var k = l && l.ranks; if (!k || !k.kingdom || !k.phylum || !k['class'] || !k.order || !k.family) return null;
+      var rec = { sci: r.sci, common: r.common, kingdom: k.kingdom, phylum: k.phylum, cls: k['class'], order: k.order, family: k.family, note: 'One of your own finds, added ' + Store.today() + '.' };
+      Store.data.custom = (Store.data.custom || []).concat([rec]); Store.touch(); Store.save(); var s = addCustom(rec); App.checkBadges(); return s;
+    });
+  }
+  window.TaxonomyProject = { add: addFind };
   function removeCustom(id) {
     var i = SPECIES.findIndex(function (s) { return s.id === id && s.custom; }); if (i < 0) return;
     var sci = SPECIES[i].sci; SPECIES.splice(i, 1); SPECIES.forEach(function (s, k) { s.index = k; });
@@ -35,8 +51,8 @@
     Salmoniformes: 'Salmon, trout and char; an adipose fin.', Perciformes: 'Perch-like fishes with spiny fins.', Cypriniformes: 'Carps and minnows; no teeth in the jaws.', Acipenseriformes: 'Sturgeons: bony plates, a shark-like tail.', Esociformes: 'Pikes.', Gobiiformes: 'Gobies: fused pelvic fins make a suction cup.',
     Araneae: 'Spiders.', Decapoda: 'Ten legs: crabs, lobsters, crayfish.', Octopoda: 'Eight arms.', Myida: 'Mussels and clams with siphons.', Gentianales: 'Includes milkweeds, gentians and coffee.', Pinales: 'Conifers: firs, pines, spruces.'
   };
-  var CLASS_HINTS = { Mammalia: 'Hair and milk.', Aves: 'Feathers.', Reptilia: 'Scales, eggs laid on land (or live birth), ectothermic.', Amphibia: 'Moist skin; larval stage in water.', Actinopterygii: 'Ray-finned fishes.', Insecta: 'Six legs, three body parts, antennae.', Arachnida: 'Eight legs, two body parts, no antennae.', Malacostraca: 'Crabs, lobsters, crayfish, isopods.', Bivalvia: 'Two hinged shells.', Cephalopoda: 'Head-foot: octopus, squid, nautilus.', Magnoliopsida: 'Flowering plants (broad-leaved).', Pinopsida: 'Conifers.' };
-  var PHYLUM_HINTS = { Chordata: 'A notochord or backbone: fishes, amphibians, reptiles, birds, mammals.', Arthropoda: 'Jointed legs and an exoskeleton.', Mollusca: 'Soft body, usually a shell, a muscular foot.', Tracheophyta: 'Vascular plants with roots, stems and leaves.' };
+  var CLASS_HINTS = { Mammalia: 'Hair and milk.', Aves: 'Feathers.', Reptilia: 'Scales, eggs laid on land (or live birth), ectothermic.', Amphibia: 'Moist skin; larval stage in water.', Actinopterygii: 'Ray-finned fishes.', Insecta: 'Six legs, three body parts, antennae.', Arachnida: 'Eight legs, two body parts, no antennae.', Malacostraca: 'Crabs, lobsters, crayfish, isopods.', Bivalvia: 'Two hinged shells.', Cephalopoda: 'Head-foot: octopus, squid, nautilus.', Magnoliopsida: 'Flowering plants (broad-leaved).', Pinopsida: 'Conifers.', Agaricomycetes: 'Most things called a mushroom: gilled caps, boletes, shelves, teeth, corals, puffballs.', Tremellomycetes: 'Jelly fungi, many of them parasites on other fungi.', Pezizomycetes: 'Cups, and the morels: a cup folded into a honeycomb.', Sordariomycetes: 'Spores made in tiny flask-shaped chambers, felt as pimples on the surface.' };
+  var PHYLUM_HINTS = { Chordata: 'A notochord or backbone: fishes, amphibians, reptiles, birds, mammals.', Arthropoda: 'Jointed legs and an exoskeleton.', Mollusca: 'Soft body, usually a shell, a muscular foot.', Tracheophyta: 'Vascular plants with roots, stems and leaves.', Basidiomycota: 'Club fungi: spores sit on the outside of tiny club-shaped cells, usually four to a club.', Ascomycota: 'Sac fungi: spores line up inside a tiny sac, usually eight to a sac.' };
 
   /* ------------------------------------------------------------
      Lessons */
@@ -225,7 +241,7 @@
     if (args[0] === 'set' && args[1]) return renderSet(el, args[1]);
     if (args[0]) { var sp = SPECIES.filter(function (s) { return s.id === args[0]; })[0]; if (sp) return renderClassify(el, sp); }
     var total = SPECIES.length, done = Store.data.cabinet.length;
-    el.innerHTML = '<h2 style="margin-top:0">The classification project</h2><p class="lede">' + total + ' real species in eight expeditions. For each one, you place it rank by rank: kingdom, phylum, class, order, family, genus, species. Get it right and it is pinned into your cabinet with a label in your name. Come back every day; the cabinet remembers.</p>' +
+    el.innerHTML = '<h2 style="margin-top:0">The classification project</h2><p class="lede">' + total + ' real species in nine expeditions, plus your own finds. For each one, you place it rank by rank: kingdom, phylum, class, order, family, genus, species. Get it right and it is pinned into your cabinet with a label in your name. Come back every day; the cabinet remembers.</p>' +
       '<div class="card"><div class="row between"><b>' + done + ' of ' + total + ' pinned</b><span class="muted small">' + Math.round(100 * done / total) + '%</span></div><div class="bar"><i style="width:' + (100 * done / total) + '%"></i></div></div>' +
       '<div class="grid">' + SPECIES_SETS.map(function (S) {
         var p = setProgress(S.id);
@@ -257,10 +273,9 @@
             c.onclick = function () {
               var r = rs[+c.getAttribute('data-i')]; if (SPECIES.some(function (s) { return s.sci === r.sci; })) return;
               c.querySelector('.tag').textContent = 'reading its classification…';
-              Media.lineage(r.id).then(function (l) {
-                var k = l && l.ranks; if (!k || !k.kingdom || !k.phylum || !k['class'] || !k.order || !k.family) { App.toast('iNaturalist does not give a full classification for that one. Try another.'); c.querySelector('.tag').textContent = 'unavailable'; return; }
-                var rec = { sci: r.sci, common: r.common, kingdom: k.kingdom, phylum: k.phylum, cls: k['class'], order: k.order, family: k.family, note: 'One of your own finds, added ' + Store.today() + '.' };
-                Store.data.custom = (Store.data.custom || []).concat([rec]); Store.touch(); Store.save(); addCustom(rec); App.checkBadges(); App.toast(r.common + ' added. Now classify it.'); renderSet(el, setId); Media.hydrate(el);
+              addFind(r).then(function (sp) {
+                if (!sp) { App.toast('iNaturalist does not give a full classification for that one. Try another.'); c.querySelector('.tag').textContent = 'unavailable'; return; }
+                App.toast(r.common + ' added. Now classify it.'); renderSet(el, setId); Media.hydrate(el);
               });
             };
           });
@@ -308,11 +323,11 @@
   }
   function hintFor(sp, rank) {
     switch (rank) {
-      case 'kingdom': return sp.kingdom === 'Plantae' ? 'It photosynthesises. Not every specimen in a zoology drawer is an animal.' : 'It moves, eats other organisms and has no cell walls.';
+      case 'kingdom': return sp.kingdom === 'Fungi' ? 'It cannot move and cannot photosynthesise. It digests its food outside its body, and its cell walls are made of chitin.' : sp.kingdom === 'Plantae' ? 'It photosynthesises. Not every specimen in a zoology drawer is an animal.' : 'It moves, eats other organisms and has no cell walls.';
       case 'phylum': return PHYLUM_HINTS[sp.phylum] || '';
       case 'cls': return CLASS_HINTS[sp.cls] || '';
       case 'order': return ORDER_HINTS[sp.order] || sp.note;
-      case 'family': return (sp.kingdom === 'Animalia' ? 'Animal families end in -idae. ' : 'Plant families end in -aceae. ') + sp.note;
+      case 'family': return (sp.kingdom === 'Animalia' ? 'Animal families end in -idae. ' : (sp.kingdom === 'Fungi' ? 'Fungus' : 'Plant') + ' families end in -aceae. ') + sp.note;
       case 'genus': return 'The genus is the first word of ' + sp.sci.replace(sp.genus, '____') + '. ' + sp.note;
       case 'epithet': return 'Always lowercase. Full name: ' + sp.genus + ' ' + sp.epithet.slice(0, 2) + '…';
     }
@@ -450,6 +465,10 @@
           '<a class="card" href="#/taxonomy/learn" style="text-decoration:none;color:inherit"><h3>📖 Lessons</h3><p class="small muted">Names, ranks, trees, keys and why museums keep 148 million things. Five readings with quizzes.</p></a>' +
           '<a class="card" href="#/taxonomy/cabinet" style="text-decoration:none;color:inherit"><h3>🏛️ Your cabinet</h3><p class="small muted">Every pinned specimen with the label you wrote for it.</p></a></div>';
       }
+    },
+    photos: function (args) {
+      var sp = args[0] === 'project' && SPECIES.filter(function (s) { return s.id === args[1]; })[0];
+      return sp ? { key: 'taxonomy/' + sp.id, prefix: false, where: sp.common, title: 'My photos: ' + sp.common, hint: 'Met one yourself? Add your own picture of it.' } : { hint: 'Your own pictures of the species in the project. Open any species to file one under it.' };
     },
     unmount: unmountTree
   });

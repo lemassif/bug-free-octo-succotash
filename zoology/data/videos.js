@@ -10,6 +10,16 @@
    never a dead end. Nothing plays until it is tapped.
    ============================================================ */
 window.VIDEOS = {
+  fungi: [
+    { id: 'CBkPRAX1bQg', title: '7 Mushrooms and How to Recognize Their Undersides', q: 'mushroom gills pores teeth identification' },
+    { id: 'gURq7xy9bs0', title: 'Learning about Wild Mushrooms: Spore Prints', q: 'how to make a spore print' },
+    { id: 'Q7-z_C96oDY', title: 'How we identify mushrooms', q: 'how to identify mushrooms mycology club' }
+  ],
+  pellets: [
+    { id: 'aY1zsBH0vnk', title: 'How to dissect an owl pellet', q: 'how to dissect an owl pellet' },
+    { id: '1GizW2Soa-U', title: 'Pellet Dissection Demonstration', q: 'owl pellet dissection demonstration' },
+    { id: 'yPm689pxjV4', title: 'Owl Pellet Dissection', q: 'rebuild vole skeleton owl pellet' }
+  ],
   owls: [
     { id: 'I37rEh-SavY', title: 'Banding the Northern Saw-whet', q: 'northern saw-whet owl banding' },
     { id: 'B63Szw3MeIA', title: 'Northern Saw-whet Owl Banding, live from a field station', q: 'saw-whet owl banding live' },

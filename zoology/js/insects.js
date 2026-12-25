@@ -137,5 +137,10 @@
   }
 
   App.register({ id: 'insects', title: 'Insect Studio', icon: '📌', blurb: 'Pin, spread, label and case insects like a museum curator, order by order, with the ethics and the law spelled out.',
-    render: function (el, args) { if (args[0] === 'studio') renderStudio(el, args[1]); else renderHome(el); } });
+    render: function (el, args) { if (args[0] === 'studio') renderStudio(el, args[1]); else renderHome(el); },
+    photos: function (args) {
+      var pins = ['head', 'thorax', 'abdomen', 'antenna', 'compound eye', 'mouthparts', 'forewing', 'hindwing', 'elytron', 'foreleg', 'midleg', 'hindleg', 'pin', 'locality label', 'determination label'];
+      if (args[0] !== 'studio' || !INSECTS[args[1]]) return { pins: pins, hint: 'Insects you have found, pinned or watched. Each order has its own album inside its studio page.' };
+      return { key: 'insects/' + args[1], where: INSECTS[args[1]].name, title: 'My photos: ' + args[1], pins: pins, slots: [{ id: 'field', icon: '🌿', name: 'Where you found it', hint: 'Alive or as found' }, { id: 'pinned', icon: '📌', name: 'Pinned', hint: 'From above: is the pin in the right spot?' }, { id: 'side', icon: '📏', name: 'Side view', hint: 'Shows the height on the pin' }, { id: 'label', icon: '🏷️', name: 'Its labels', hint: 'Close enough to read' }, { id: 'case', icon: '🖼️', name: 'In the case', hint: 'The finished display' }] };
+    } });
 })();

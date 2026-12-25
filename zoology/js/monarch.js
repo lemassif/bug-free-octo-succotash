@@ -143,5 +143,6 @@
       '<h2>Rearing, done right</h2><div class="card small"><p>Rearing a few monarchs from eggs is how most lepidopterists started. Keep it small and clean: collect eggs or tiny caterpillars from your own milkweed, one container per few larvae, fresh leaves daily, wipe frass, and release adults the day they can fly. Do not buy monarchs and do not rear hundreds; mass rearing spreads OE (<span class="sci">Ophryocystis elektroscirrha</span>), a protozoan that cripples wings. Bleach-rinse eggs if you want to be rigorous. If you want specimens for the cabinet, a reared adult that died naturally at the end of its life is a perfect one.</p></div>';
   }
   App.register({ id: 'monarch', title: 'Monarch', icon: '🦋', blurb: 'The whole year of Danaus plexippus: life cycle in real photos, the migration month by month, tagging, mimics and how to help.',
+    photos: function () { return { hint: 'Eggs, caterpillars, chrysalises, tagged adults, your milkweed. A photo of the same caterpillar each day makes a life cycle of your own.', pins: ['egg', 'caterpillar', 'filaments', 'proleg', 'chrysalis', 'cremaster', 'antenna', 'proboscis', 'forewing', 'hindwing', 'scent spot (male)', 'discal cell', 'tag', 'milkweed'] }; },
     render: render, unmount: function () { clearInterval(timer); timer = null; if (map) { try { map.remove(); } catch (e) {} map = null; } } });
 })();

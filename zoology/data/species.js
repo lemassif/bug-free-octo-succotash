@@ -18,6 +18,7 @@ window.SPECIES_SETS = [
   { id: 'africa', name: "Roosevelt's Africa", icon: '🦁', blurb: 'Species the 1909 Smithsonian–Roosevelt expedition brought home, and the ones Katie would see on a safari today.' },
   { id: 'vet', name: 'Vet School Rounds', icon: '🩺', blurb: 'The patients. Every veterinarian has to know where the dog, the horse and the bearded dragon sit on the tree.' },
   { id: 'lake', name: 'Lake Ontario & the Great Lakes', icon: '🐟', blurb: 'Oswego sits on the lake. Natives, invaders and the birds that fish it.' },
+  { id: 'fungi', name: 'Fungi of the Northeast', icon: '🍄', blurb: 'Neither plant nor animal, and closer to you than to an oak. The caps, cups, shelves and corals of a New York wood, including the ones that kill.' },
   { id: 'show', name: 'Showstoppers', icon: '🎭', blurb: "Nature's performers: dancers, mimics, costume-changers and the loudest voices on Earth. For the actor in the zoologist." }
 ];
 
@@ -180,6 +181,34 @@ window.SPECIES = [
   ['Neogale vison','American mink','Chordata','Mammalia','Carnivora','Mustelidae','lake','Formerly Neovison vison.'],
   ['Lontra canadensis','North American river otter','Chordata','Mammalia','Carnivora','Mustelidae','lake','Back in the Oswego River after reintroduction.'],
 
+  /* ---------------- Fungi of the Northeast (classification read from iNaturalist) ---------------- */
+  { sci:'Amanita muscaria', common:'Fly agaric', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Amanitaceae', set:'fungi', note:'Warts on the cap are scraps of the veil it hatched from. Around here the cap is usually yellow to orange, not storybook red. Poisonous.' },
+  { sci:'Amanita bisporigera', common:'Eastern destroying angel', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Amanitaceae', set:'fungi', note:'Pure white, with a ring and a sac at the base that stays in the ground if you pull instead of dig. Deadly.' },
+  { sci:'Galerina marginata', common:'Funeral bell', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Hymenogastraceae', set:'fungi', note:'A small brown mushroom on rotting logs with a rusty-brown spore print. Carries the same toxins as the destroying angel.' },
+  { sci:'Omphalotus illudens', common:'Eastern jack-o’-lantern', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Omphalotaceae', set:'fungi', note:'Orange clusters at the foot of oaks and stumps. Fresh gills can glow faintly green in full darkness. Poisonous.' },
+  { sci:'Chlorophyllum molybdites', common:'Green-spored parasol', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Agaricaceae', set:'fungi', note:'A big lawn mushroom with a dull green spore print, almost unique among mushrooms. Poisonous.' },
+  { sci:'Coprinus comatus', common:'Shaggy mane', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Coprinaceae', set:'fungi', note:'A white shaggy cylinder that dissolves itself into black ink within a day to drop its spores.' },
+  { sci:'Mycena leana', common:'Orange mycena', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Mycenaceae', set:'fungi', note:'Sticky bright-orange clusters on dead beech and maple. Often spelled leaiana in field guides.' },
+  { sci:'Entoloma abortivum', common:'Aborted entoloma', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Entolomataceae', set:'fungi', note:'Its tangle with honey mushrooms makes lumpy white knots on the forest floor. Pink spore print.' },
+  { sci:'Armillaria mellea', common:'Honey mushroom', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Physalacriaceae', set:'fungi', note:'Clusters on dying trees, joined by black bootlace cords under the bark. White spore print.' },
+  { sci:'Calvatia gigantea', common:'Giant puffball', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Agaricales', family:'Lycoperdaceae', set:'fungi', note:'Can outgrow a basketball. The spores form inside, trillions of them.' },
+  { sci:'Cantharellus cinnabarinus', common:'Cinnabar chanterelle', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Cantharellales', family:'Hydnaceae', set:'fungi', note:'Small, flamingo-orange, with blunt forking ridges instead of gills. Older books put it in Cantharellaceae.' },
+  { sci:'Craterellus fallax', common:'Eastern black trumpet', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Cantharellales', family:'Hydnaceae', set:'fungi', note:'A dark hollow funnel, nearly invisible in leaf litter, with an almost smooth outside.' },
+  { sci:'Exsudoporus frostii', common:'Frost’s bolete', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Boletales', family:'Boletaceae', set:'fungi', note:'Candy-apple red with pores underneath and a deeply netted stem. Grows with oaks.' },
+  { sci:'Scleroderma citrinum', common:'Common earthball', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Boletales', family:'Sclerodermataceae', set:'fungi', note:'Looks like a puffball but is hard, scaly and purple-black inside. A cousin of the boletes. Poisonous.' },
+  { sci:'Laetiporus sulphureus', common:'Chicken of the woods', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Polyporales', family:'Laetiporaceae', set:'fungi', note:'Overlapping orange shelves on living and dead oaks, with a sulphur-yellow pored underside.' },
+  { sci:'Trametes versicolor', common:'Turkey tail', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Polyporales', family:'Polyporaceae', set:'fungi', note:'Thin, velvety, banded shelves on almost any log. Check underneath: it must have tiny pores.' },
+  { sci:'Ganoderma tsugae', common:'Hemlock varnish shelf', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Polyporales', family:'Polyporaceae', set:'fungi', note:'A shelf that looks lacquered, growing on dead hemlock.' },
+  { sci:'Hericium americanum', common:'Bear’s head tooth', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Russulales', family:'Hericiaceae', set:'fungi', note:'A white cascade of hanging spines on hardwood logs.' },
+  { sci:'Lactarius indigo', common:'Indigo milk cap', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Russulales', family:'Russulaceae', set:'fungi', note:'Cut a gill and it bleeds blue milk that slowly turns green.' },
+  { sci:'Russula emetica', common:'The sickener', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Russulales', family:'Russulaceae', set:'fungi', note:'Red cap, white gills, and flesh that snaps like chalk. Lives in wet moss under conifers. Poisonous.' },
+  { sci:'Phallus ravenelii', common:'Ravenel’s stinkhorn', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Agaricomycetes', order:'Phallales', family:'Phallaceae', set:'fungi', note:'Hatches from an egg and smells of rot, so flies carry its spores.' },
+  { sci:'Tremella mesenterica', common:'Witch’s butter', kingdom:'Fungi', phylum:'Basidiomycota', cls:'Tremellomycetes', order:'Tremellales', family:'Tremellaceae', set:'fungi', note:'Yellow jelly on dead branches after rain; a parasite on another fungus in the wood.' },
+  { sci:'Morchella americana', common:'American yellow morel', kingdom:'Fungi', phylum:'Ascomycota', cls:'Pezizomycetes', order:'Pezizales', family:'Morchellaceae', set:'fungi', note:'Spring only. A honeycomb cap, completely hollow from top to base when cut in half.' },
+  { sci:'Gyromitra esculenta', common:'False morel', kingdom:'Fungi', phylum:'Ascomycota', cls:'Pezizomycetes', order:'Pezizales', family:'Discinaceae', set:'fungi', note:'Spring, near conifers. A wrinkled brain rather than a honeycomb. Poisonous in spite of its Latin name, which means edible.' },
+  { sci:'Sarcoscypha austriaca', common:'Scarlet elf cup', kingdom:'Fungi', phylum:'Ascomycota', cls:'Pezizomycetes', order:'Pezizales', family:'Sarcoscyphaceae', set:'fungi', note:'Red cups on buried sticks at snowmelt, one of the first fungi of the year.' },
+  { sci:'Xylaria polymorpha', common:'Dead man’s fingers', kingdom:'Fungi', phylum:'Ascomycota', cls:'Sordariomycetes', order:'Xylariales', family:'Xylariaceae', set:'fungi', note:'Black knobbly fingers at the base of stumps, white inside.' },
+  { sci:'Cordyceps militaris', common:'Scarlet caterpillar club', kingdom:'Fungi', phylum:'Ascomycota', cls:'Sordariomycetes', order:'Hypocreales', family:'Cordycipitaceae', set:'fungi', note:'An orange club that grows out of a buried moth pupa it has killed. Dig gently and find the insect.' },
   /* ---------------- Showstoppers ---------------- */
   ['Pavo cristatus','Indian peafowl','Chordata','Aves','Galliformes','Phasianidae','show','The “peacock” is the male; the train is tail coverts, not the tail.'],
   ['Paradisaea raggiana','Raggiana bird-of-paradise','Chordata','Aves','Passeriformes','Paradisaeidae','show','A songbird, in the same order as the robin, with a courtship dance.'],
@@ -219,11 +248,13 @@ window.SPECIES = window.SPECIES.map(function (r, i) {
    choices are plausible rather than silly. */
 window.TAXON_POOLS = {
   kingdom: ['Animalia', 'Plantae', 'Fungi', 'Protista', 'Bacteria', 'Archaea'],
-  phylum: ['Chordata', 'Arthropoda', 'Mollusca', 'Annelida', 'Cnidaria', 'Echinodermata', 'Porifera', 'Platyhelminthes', 'Nematoda', 'Tracheophyta', 'Bryophyta', 'Basidiomycota'],
+  phylum: ['Chordata', 'Arthropoda', 'Mollusca', 'Annelida', 'Cnidaria', 'Echinodermata', 'Porifera', 'Platyhelminthes', 'Nematoda', 'Tracheophyta', 'Bryophyta', 'Basidiomycota', 'Ascomycota'],
   cls: {
     Chordata: ['Mammalia', 'Aves', 'Reptilia', 'Amphibia', 'Actinopterygii', 'Chondrichthyes'],
     Arthropoda: ['Insecta', 'Arachnida', 'Malacostraca', 'Diplopoda', 'Chilopoda', 'Collembola'],
     Mollusca: ['Bivalvia', 'Cephalopoda', 'Gastropoda', 'Polyplacophora'],
+    Basidiomycota: ['Agaricomycetes', 'Tremellomycetes', 'Dacrymycetes', 'Pucciniomycetes', 'Ustilaginomycetes'],
+    Ascomycota: ['Pezizomycetes', 'Sordariomycetes', 'Leotiomycetes', 'Lecanoromycetes', 'Dothideomycetes', 'Saccharomycetes'],
     Tracheophyta: ['Magnoliopsida', 'Pinopsida', 'Liliopsida', 'Polypodiopsida']
   },
   order: {
@@ -237,6 +268,10 @@ window.TAXON_POOLS = {
     Malacostraca: ['Decapoda', 'Isopoda', 'Amphipoda'],
     Bivalvia: ['Myida', 'Unionida', 'Ostreida', 'Venerida'],
     Cephalopoda: ['Octopoda', 'Sepiida', 'Teuthida', 'Nautilida'],
+    Agaricomycetes: ['Agaricales', 'Boletales', 'Polyporales', 'Russulales', 'Cantharellales', 'Phallales', 'Hymenochaetales'],
+    Tremellomycetes: ['Tremellales', 'Cystofilobasidiales', 'Filobasidiales', 'Trichosporonales'],
+    Pezizomycetes: ['Pezizales', 'Orbiliales', 'Helotiales', 'Rhytismatales'],
+    Sordariomycetes: ['Xylariales', 'Hypocreales', 'Sordariales', 'Diaporthales'],
     Magnoliopsida: ['Gentianales', 'Asterales', 'Rosales', 'Fabales', 'Lamiales'],
     Pinopsida: ['Pinales', 'Cupressales', 'Araucariales']
   }

@@ -27,6 +27,9 @@ window.Store = (function () {
       colleges: {},     // collegeId -> { rating, notes, visited }
       journal: [],      // field notes
       dissect: {},      // specimenId -> { step, at, cuts, ids, best }
+      fungi: {},        // { finds: [mushroom records], parts: date }
+      pellets: [],      // owl pellets Katie has taken apart
+      photos: { count: 0, by: {} }, // tally only; the pictures are in IndexedDB (photos.js)
       custom: [],       // species Katie added herself (My Own Finds)
       lastSpecimen: null
     };

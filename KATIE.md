@@ -16,19 +16,37 @@ Screen** and it launches full-screen like any app.
 | Section | What it does |
 |---|---|
 | **Taxonomy Lab** | Five lessons with quizzes (names, the seven ranks, trees not ladders, keying out an insect, why museums keep 148 million specimens). A **3D tree of life** built from the project's species, with a **deep-time slider** from 650 million years ago to today (the "4D" part): drag to spin, pinch to zoom, tap any node. A **drawer-sort** drag game. And the **classification project**. Any species card can be checked against today's classification on iNaturalist. |
-| **The classification project** | 164 real species in eight "expeditions" (Rice Creek Backyard, Owls of the Northeast, Insect Orders, The Monarch's World, Roosevelt's Africa, Vet School Rounds, Lake Ontario, Showstoppers). Each specimen is placed rank by rank — kingdom, phylum, class, order, family, genus, species — against plausible wrong answers drawn from real taxa. A correct run pins it into her **cabinet** with a museum-style locality label and determination label in her name. Progress, stars and badges persist, so it is a project for a season, not an afternoon. A ninth expedition, **My Own Finds**, lets her search for any species on Earth; its classification is fetched live and it joins the project and the 3D tree. |
+| **The classification project** | 191 real species in nine "expeditions" (Rice Creek Backyard, Owls of the Northeast, Insect Orders, The Monarch's World, Roosevelt's Africa, Vet School Rounds, Lake Ontario, Fungi of the Northeast, Showstoppers). Each specimen is placed rank by rank — kingdom, phylum, class, order, family, genus, species — against plausible wrong answers drawn from real taxa. A correct run pins it into her **cabinet** with a museum-style locality label and determination label in her name. Progress, stars and badges persist, so it is a project for a season, not an afternoon. A tenth, **My Own Finds**, lets her search for any species on Earth; its classification is fetched live and it joins the project and the 3D tree. |
 | **Dissection Lab** | Sixteen specimens to open in **3D**, step by step, the way a freshman or sophomore lab runs them: earthworm, crayfish, grasshopper, freshwater mussel, squid, sea star, yellow perch, spiny dogfish shark, leopard frog, pigeon, fetal pig, cat, and the sheep heart, sheep brain, cow eye and kidney. Each step says which tool to pick up and where to cut; she **traces the cut with a finger**, the layer opens, and every structure revealed is pinned and named. After the dissection steps, each specimen has **atlas plates** (marked 📖): the whole skeleton bone by bone, the musculature, the artery and vein trees, the cranial and spinal nerves, and for the invertebrates every appendage, mouthpart and fine structure, laid out the way a dissection atlas prints them. **2,290 structures in all**, each with what it is and what it does. The **cat** is the anatomy-and-physiology animal: its steps skin it and work through the superficial and deep muscles of both sides and every limb before opening the body. A **pin test** asks her to find each one (it will not count a specimen finished until she has identified 100% of them), a **lab practical** quizzes by multiple choice or typed answer, and an atlas lists everything by organ system. A primer covers anatomical directions, planes and tools. Real dissection photographs and videos sit on each specimen's About tab. |
 | **Insect Studio** | A touchable walk through curating an insect the way the Smithsonian does: relaxing chamber, **tap where the pin goes** (each order is different, and the studio explains a wrong tap), set the height on a pinning block, **spread a butterfly's wings** with sliders until the hind margin is square, pose legs for beetles and bugs, write the two labels, choose a Cornell drawer or a Riker mount. Plus **real pinned specimens from museum drawers**, fetched live for each order, the kit, specimens without killing, pests, and the ethics and the law (including the monarch's proposed ESA listing). |
 | **Monarch** | Life cycle with **real photographs of each stage** pulled live from iNaturalist's life-stage annotations; an **animated month-by-month migration map** from Oswego to Michoacán and back over four generations, overlaid with **real monarch sightings for that month** and, on request, the last fourteen days; where the tag goes (tap the discal cell); mimics and cardenolides; how and where to help and see them. |
 | **Roosevelt** | The boy with a museum in his bedroom, the timeline, the 1909–10 **Smithsonian–Roosevelt African Expedition on a month-by-month map**, the haul (about 11,400 specimens) and the people, **the Smithsonian's own catalogue of the expedition, read live** (filter by Roosevelt, Kermit, Heller, Mearns, Loring or type specimens; the map shows where each month's specimens were actually collected), the conservation legacy, and the argument about the hunting, told straight. |
-| **Owls & Banding** | New York's eleven owls with photographs and **recorded calls that play in the app**; **owls reported near Oswego lately** and this season's saw-whet records on a map; how a saw-whet banding station runs hour by hour; a **UV feather-aging lab** (saw-whet feathers fluoresce pink; age the owl as HY, SY or ASY); a **pellet dissection tray** (drag bones, read the skull); and where to do it for real. |
+| **Owls & Banding** | New York's eleven owls with photographs and **recorded calls that play in the app**; **owls reported near Oswego lately** and this season's saw-whet records on a map; how a saw-whet banding station runs hour by hour; a **UV feather-aging lab** (saw-whet feathers fluoresce pink; age the owl as HY, SY or ASY); a **pellet dissection tray** (drag bones, read the skull); **My pellets**, a record for each real pellet with a photo slot for every stage from whole pellet to rebuilt skeleton, a bone count that lights up a skeleton diagram and works out the fewest animals the bones could have come from, and guides to cleaning, rebuilding and naming the prey; and where to do it for real. |
+| **Fungi & Mushrooms** | A collector's notebook. Each find has seven named photo slots (habitat, top, underside, side, base, cut in half, spore print), the notes a camera cannot make, a name looked up live, and a label for the dried specimen; the app points out patterns such as gills plus a volva. Also a tappable anatomy diagram with a test, spore prints and what the colours mean, the first cut of every key (what is under the cap), **what is fruiting within 100 km of Oswego, by month, live**, five look-alike pairs, what to do about a poisoning, drying, and clubs. **It never says anything is safe to eat, and nothing added to it should.** |
 | **Explore & Travel** | A map of 35 places: colleges, field stations, internships, week-long programs, vet and zoo opportunities, owl banding sites, monarch sites, museums, safaris and expeditions. Each says who it is for and when to act, with the organisation's own link, and shows **what wildlife has been seen there lately**. Katie saves places to **a plan** with a status, and a **year planner** shows which months matter. |
 | **Colleges & Careers** | SUNY Oswego, SUNY ESF, Cornell and SUNY Cobleskill side by side; a **visit checklist** of twelve zoology-specific questions with her answers saved per college; the vet path in honest numbers; and careers that use zoology and theatre together. |
-| **Field Journal** | Dated notes with place (optional GPS), weather, species seen (which build a life list), free text, a finger **sketch**, and a log of hours with animals (the thing vet schools ask for). Export as text. |
+| **My Photos** | Every photograph she has added, from every section, in one place. |
+| **Field Journal** | Dated notes with photographs, place (optional GPS), weather, species seen (which build a life list), free text, a finger **sketch**, and a log of hours with animals (the thing vet schools ask for). Export as text. |
 
 Daily touches: a **specimen of the day**, a day streak, badges, and a live
 feed of research-grade iNaturalist observations within 25 km of Rice Creek
 Field Station.
+
+## Her own photographs
+
+Every section has a photo panel, and anything specific has its own album: each
+species, dissection specimen, insect order, place, college, journal entry,
+mushroom and owl pellet. She can take a picture or choose existing ones, add a
+caption, **pin names on the parts**, and then hide the names and quiz herself.
+
+- Photos are stored in that browser only (IndexedDB) and are not uploaded.
+- They are resized to 1,800 pixels, roughly half a megabyte each. The hidden
+  location a phone writes into a picture is dropped; the date is kept. The app's
+  copy is therefore not a substitute for the original in the camera roll.
+- Safari can clear a website's stored data after about a week without a visit.
+  Adding the app to the **Home Screen** avoids that, but the Home Screen app and
+  Safari keep separate storage, so she should choose one and stay with it.
+- ⚙︎ → **Export backup file** includes the photos.
 
 ## Where the pictures and videos come from
 
@@ -70,7 +88,8 @@ Chance Academy).
 
 ## Where her progress lives
 
-Everything lives in the browser that wrote it (`localStorage`); nothing is
+Everything lives in the browser that wrote it (`localStorage`, and IndexedDB
+for her photographs); nothing is
 sent anywhere. To keep it safe or move it to another phone or laptop, use
 ⚙︎ → **Export backup file**, then **Import backup** on the other device.
 The settings also hold her name and the collector name that goes on
@@ -92,6 +111,12 @@ The nearest **saw-whet owl** banding station is Braddock Bay Bird Observatory
 in Hilton, near Rochester, about an hour and a half from Oswego, which runs
 public owl-banding nights every fall. Both are on the map.
 
+Three things in the fungi and pellet pages were not checked against a primary
+source: the teaching text was written from general knowledge, the counts of
+chest and lower-back vertebrae and ribs are the usual rat and mouse figures
+(the app says "about"), and the club and reference websites were confirmed
+through search results, not opened.
+
 ## Files
 
 ```
@@ -99,14 +124,19 @@ zoology/
   index.html            shell and script order
   app.css               shared styles (light and dark)
   manifest.webmanifest, icon-*.png, sw.js
-  data/species.js       the 164 species, their classification and field notes
+  data/species.js       the 191 species, their classification and field notes
   data/places.js        the 35 places on the Explore map
   data/videos.js        the video lists
+  data/fungi.js         mushroom anatomy, spore colours, groups, look-alikes
   data/dissect/core.js  the shape vocabulary the specimens are written in
   data/dissect/*.js     one file per specimen: steps, cuts and every structure
   data/dissect/atlas/*.js  the atlas plates added to each specimen
   js/store.js           persistence, export/import
   js/media.js           iNaturalist / GBIF / Wikimedia / Wikipedia / YouTube helpers, with caching
+  js/photos.js          her photographs: storage, panel, viewer, labels, backup
+  js/myphotos.js        the My Photos page
+  js/fungi.js           Fungi & Mushrooms
+  js/pellets.js         My pellets (a tab of Owls)
   js/app.js             routing, home, settings, badges
   js/taxonomy.js        lessons, project, drawer sort, cabinet, 3D tree page
   js/tree3d.js          the Three.js tree (uses ../three.module.min.js from the repo)

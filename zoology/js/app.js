@@ -26,10 +26,20 @@ window.App = (function () {
     var active = document.querySelector('#nav a.active'); if (active && active.scrollIntoView) active.scrollIntoView({ inline: 'center', block: 'nearest' });
     view.innerHTML = '';
     window.scrollTo(0, 0);
-    try { sec.render(view, parts.slice(1)); } catch (e) { view.innerHTML = '<div class="card"><h3>Something went wrong in this section</h3><p class="muted">' + esc(e.message) + '</p></div>'; console.error(e); }
+    var args = parts.slice(1), body = document.createElement('div'); view.appendChild(body);
+    try { sec.render(body, args); photoPanel(sec, args); } catch (e) { view.innerHTML = '<div class="card"><h3>Something went wrong in this section</h3><p class="muted">' + esc(e.message) + '</p></div>'; console.error(e); }
     Media.hydrate(view);
     Store.touch(); Store.save();
     document.title = (sec.id === 'home' ? "Katie's Field Station" : sec.title + " — Katie's Field Station");
+  }
+  /* Katie's own photographs: one panel under every section. A section can answer
+     sec.photos(args) with a more exact place to file them (this frog, this college),
+     or null where the page already carries its own. */
+  function photoPanel(sec, args) {
+    if (!window.Photos || sec.photos === null) return;
+    var o = sec.photos ? sec.photos(args) : {}; if (!o) return;
+    o = Object.assign({ key: sec.id, prefix: true, where: sec.title, title: 'My photos: ' + sec.title }, o);
+    var p = document.createElement('div'); p.className = 'ph-panel'; p.innerHTML = Photos.box(o.key, o); view.appendChild(p);
   }
   function go(hash) { location.hash = hash; }
   function toast(msg, ms) {
@@ -55,6 +65,7 @@ window.App = (function () {
       '<p>' + esc(sp.note) + '</p>' +
       (st.done ? '<p class="tag ok">Pinned in your cabinet on ' + esc(st.date) + '</p>' : '<p><a class="btn primary sm" href="#/taxonomy/project/' + sp.id + '" onclick="App.closeModal()">Classify this specimen</a></p>') +
       '<div id="galleryBox"><p class="muted small">Loading photographs from iNaturalist…</p></div>' +
+      Photos.box('taxonomy/' + sp.id, { title: 'My photos', where: sp.common, link: '#/taxonomy/project/' + sp.id, hint: 'Met one yourself? Add your own picture of it.' }) +
       '<div id="wikiBox"></div><div id="linBox"></div>');
     /* check the label against today's classification */
     Media.lineage(sp.sci).then(function (l) {
@@ -105,6 +116,16 @@ window.App = (function () {
     { id: 'practical', icon: '🧪', name: 'Aced a practical', test: function (d) { return Object.keys(d.dissect || {}).some(function (k) { return d.dissect[k] && d.dissect[k].best >= 100; }); } },
     { id: 'ownfind', icon: '🔭', name: 'Added a find', test: function (d) { return (d.custom || []).length >= 1; } },
     { id: 'journal5', icon: '📓', name: '5 field notes', test: function (d) { return (d.journal || []).length >= 5; } },
+    { id: 'photo1', icon: '📷', name: 'First photo', test: function (d) { return ((d.photos || {}).count || 0) >= 1; } },
+    { id: 'photo50', icon: '🎞️', name: '50 photos', test: function (d) { return ((d.photos || {}).count || 0) >= 50; } },
+    { id: 'fungi1', icon: '🍄', name: 'First fungus', test: function (d) { return (d.fungi.finds || []).length >= 1; } },
+    { id: 'fungi10', icon: '🧺', name: '10 fungi recorded', test: function (d) { return (d.fungi.finds || []).length >= 10; } },
+    { id: 'sporeprint', icon: '🖤', name: 'Made a spore print', test: function (d) { return (d.fungi.finds || []).some(function (f) { return Photos.hasSlot('fungi/' + f.id, 'print'); }); } },
+    { id: 'fullfind', icon: '🔎', name: 'Fully photographed find', test: function (d) { return (d.fungi.finds || []).some(function (f) { return FUNGI.slots.every(function (s) { return Photos.hasSlot('fungi/' + f.id, s.id); }); }); } },
+    { id: 'fungiparts', icon: '🔬', name: 'Mushroom anatomy', test: function (d) { return !!d.fungi.parts; } },
+    { id: 'fungiset', icon: '🍂', name: 'Fungi drawer', test: function (d) { return setDone(d, 'fungi'); } },
+    { id: 'ownpellet', icon: '🦉', name: 'A pellet of your own', test: function (d) { return (d.pellets || []).length >= 1; } },
+    { id: 'rebuilt', icon: '💀', name: 'Rebuilt a skeleton', test: function (d) { return (d.pellets || []).some(function (p) { return Photos.hasSlot('owls/pellet/' + p.id, 'built'); }); } },
     { id: 'plan', icon: '🗺️', name: 'Made a plan', test: function (d) { return Object.keys(d.plan || {}).length >= 3; } }
   ];
   function setDone(d, setId) {
@@ -129,7 +150,7 @@ window.App = (function () {
     var name = esc(d.settings.name || 'Katie');
     el.innerHTML =
       '<section class="hero"><h1>Welcome back, ' + name + '.</h1>' +
-      '<p class="lede">A field station in your pocket: the tree of life in 3D and across deep time, a long-term classification project, a 3D dissection lab, an insect display studio, the monarch’s whole world, Theodore Roosevelt and the Smithsonian, owls and bird banding, and a map of every door worth knocking on between here and a career with animals.</p>' +
+      '<p class="lede">A field station in your pocket: the tree of life in 3D and across deep time, a long-term classification project, a 3D dissection lab, an insect display studio, the monarch’s whole world, Theodore Roosevelt and the Smithsonian, owls and bird banding, a mushroom collector’s notebook, room for your own photographs everywhere, and a map of every door worth knocking on between here and a career with animals.</p>' +
       '<div class="row"><a class="btn monarch" href="#/taxonomy/project">Continue the project</a><a class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.5)" href="#/explore">Open the map</a></div></section>' +
       '<div class="grid">' +
       '<div class="card"><div class="row"><div class="ring" style="--p:' + pct + '"><b>' + pct + '%</b></div><div><h3 style="margin:0">Classification project</h3><p class="muted small" style="margin:0">' + done + ' of ' + total + ' specimens pinned across ' + SPECIES_SETS.length + ' expeditions. Seven ranks each; this is a project for a season, not an afternoon.</p></div></div>' +
@@ -137,12 +158,14 @@ window.App = (function () {
       (window.DissectStats ? (function () { var T = DissectStats(); return '<a class="card" href="#/dissect" style="text-decoration:none;color:inherit"><div class="row"><div class="ring" style="--p:' + Math.round(100 * T.done / Math.max(1, T.total)) + '"><b>' + Math.round(100 * T.done / Math.max(1, T.total)) + '%</b></div><div><h3 style="margin:0">Dissection Lab</h3><p class="muted small" style="margin:0">' + T.done + ' of ' + T.total + ' structures identified. ' + T.full + ' of ' + DX.list.length + ' specimens at 100%. ' + DX.list.length + ' animals and organs to open in 3D, step by step.</p></div></div></a>'; })() : '') +
       '<div class="card spec" id="sodCard"><div style="position:relative">' + Media.photoHTML(sod.sci, { icon: '🔍', alt: sod.common }) + '</div><div><span class="tag star">Specimen of the day</span></div><div class="nm">' + esc(sod.common) + '</div><div class="sc">' + esc(sod.sci) + '</div><p class="small muted" style="margin:0">' + esc(sod.note) + '</p><a class="btn primary sm" href="#/taxonomy/project/' + sod.id + '">Classify it</a></div>' +
       '</div>' +
+      (((d.photos || {}).count) ? '<div class="row between" style="margin-top:22px"><h2 style="margin:0">Your latest photos</h2><a class="btn sm" href="#/photos">All ' + d.photos.count + '</a></div><div class="ph-grid" id="homePh" style="margin-top:10px"></div>' : '') +
       '<h2>Sections</h2><div class="grid">' + sections.filter(function (s) { return s.id !== 'home'; }).map(function (s) {
         return '<a class="card" href="#/' + s.id + '" style="text-decoration:none;color:inherit"><div style="font-size:34px">' + s.icon + '</div><h3 style="margin:6px 0 4px">' + esc(s.title) + '</h3><p class="small muted" style="margin:0">' + esc(s.blurb) + '</p></a>';
       }).join('') + '</div>' +
       '<h2>Badges</h2><div class="row">' + BADGES.map(function (b) { return '<div class="badge ' + (d.badges[b.id] ? 'earned' : '') + '"><i>' + b.icon + '</i>' + esc(b.name) + '</div>'; }).join('') + '</div>' +
       '<h2>Seen near Rice Creek this week</h2><p class="muted small">Live research-grade observations from iNaturalist within 25 km of the field station. Tap one to open it.</p><div class="grid tight" id="nearby"><p class="muted small">Loading…</p></div>' +
       '<p class="small muted" style="margin-top:28px">Built for Katie. Works in any browser; add it to your Home Screen for an app icon. Your progress stays in this browser; use ⚙︎ to back it up or move it to another device.</p>';
+    if (document.getElementById('homePh')) Photos.all().then(function (l) { var box = document.getElementById('homePh'); if (!box) return; box.innerHTML = l.slice(0, 6).map(Photos.tile).join(''); Photos.wireTiles(box, l, { links: true }); Photos.fillThumbs(box); }).catch(function () {});
     Media.nearby({ lat: 43.4311, lng: -76.5565, radius: 25, n: 12 }).then(function (obs) {
       var box = document.getElementById('nearby'); if (!box) return;
       if (!obs.length) { box.innerHTML = '<p class="muted small">Nothing loaded. iNaturalist needs an internet connection.</p>'; return; }
@@ -161,26 +184,29 @@ window.App = (function () {
       '<div class="field"><label>Collector name for specimen labels (as it would appear on a museum label, e.g. “K. Smith”)</label><input id="setColl" value="' + esc(s.collector) + '"></div>' +
       '<div class="field"><label>Theme</label><select id="setTheme"><option value="auto">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>' +
       '<div class="row"><button class="btn primary" id="setSave">Save</button></div><hr>' +
-      '<h3>Back up or move your progress</h3><p class="small muted">Everything (pinned specimens, field notes, plans, college notes) lives in this browser only. Export a file to keep it safe or to carry it to another phone or laptop, then import it there.</p>' +
-      '<div class="row"><button class="btn" id="expBtn">⬇︎ Export backup file</button><label class="btn" style="margin:0">⬆︎ Import backup <input type="file" id="impFile" accept="application/json" style="display:none"></label></div>' +
-      '<hr><details><summary>Danger zone</summary><p class="small">Clear cached photographs (they reload when needed) or erase all progress.</p><div class="row"><button class="btn sm" id="clrMedia">Clear photo cache</button><button class="btn sm" id="resetAll" style="color:var(--bad)">Erase all progress</button></div></details>');
+      '<h3>Back up or move your progress</h3><p class="small muted">Everything (pinned specimens, photographs, field notes, plans, college notes) lives in this browser only. Export a file to keep it safe or to carry it to another phone or laptop, then import it there. Importing replaces the progress on this device and adds the photographs to the ones already here.</p>' +
+      '<div class="row"><button class="btn" id="expBtn">⬇︎ Export backup file</button><label class="btn" style="margin:0">⬆︎ Import backup <input type="file" id="impFile" style="display:none"></label></div>' +
+      '<hr><details><summary>Danger zone</summary><p class="small">Clear the cached web pictures (they reload when needed), erase all progress, or delete your own photographs. Erasing progress does not touch your photographs.</p><div class="row"><button class="btn sm" id="clrMedia">Clear web picture cache</button><button class="btn sm" id="resetAll" style="color:var(--bad)">Erase all progress</button><button class="btn sm" id="delPhotos" style="color:var(--bad)">Delete all my photos</button></div></details>');
     document.getElementById('setTheme').value = s.theme || 'auto';
     document.getElementById('setSave').onclick = function () {
       Store.set('settings.name', document.getElementById('setName').value.trim() || 'Katie');
       Store.set('settings.collector', document.getElementById('setColl').value.trim() || 'K. Collector');
       Store.set('settings.theme', document.getElementById('setTheme').value); applyTheme(); closeModal(); route(); toast('Saved');
     };
-    document.getElementById('expBtn').onclick = function () {
-      var blob = new Blob([Store.exportJSON()], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'field-station-backup-' + Store.today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
-    };
+    document.getElementById('expBtn').onclick = exportBackup;
     document.getElementById('impFile').onchange = function (e) {
-      var f = e.target.files[0]; if (!f) return; var r = new FileReader();
-      r.onload = function () { try { Store.importJSON(r.result); closeModal(); route(); toast('Backup imported'); } catch (err) { toast('That file is not a Field Station backup'); } };
-      r.readAsText(f);
+      var f = e.target.files[0]; if (!f) return; toast('Importing…', 60000);
+      Photos.restore(f).then(function (n) { closeModal(); applyTheme(); route(); toast('Backup imported' + (n ? ' with ' + n + ' photos' : '')); }, function (err) { console.error(err); closeModal(); route(); toast('That file is not a complete Field Station backup', 5000); });
     };
-    document.getElementById('clrMedia').onclick = function () { Media.clearCache(); toast('Photo cache cleared'); };
+    document.getElementById('delPhotos').onclick = function () {
+      Photos.all().then(function (l) { if (!l.length) return toast('There are no photos to delete'); if (confirm('Delete all ' + l.length + ' of your photographs from this device? This cannot be undone. Export a backup first if you want to keep them.')) Photos.drop(l.map(function (m) { return m.id; })).then(function () { closeModal(); route(); toast('Photos deleted'); }); });
+    };
+    document.getElementById('clrMedia').onclick = function () { Media.clearCache(); toast('Web picture cache cleared'); };
     document.getElementById('resetAll').onclick = function () { if (confirm('Erase every pinned specimen, note and plan on this device? Export a backup first if you want to keep them.')) { Store.reset(); closeModal(); route(); } };
+  }
+  function exportBackup() {
+    toast('Preparing your backup…', 60000);
+    Photos.backup().then(function (r) { Photos.saveBlob(r.blob, 'field-station-backup-' + Store.today() + '.json'); toast('Backup ready' + (r.n ? ' with ' + r.n + ' photos' : '')); }, function (e) { console.error(e); toast('The backup could not be made on this device', 5000); });
   }
   function applyTheme() {
     var t = Store.data.settings.theme || 'auto';
@@ -188,10 +214,10 @@ window.App = (function () {
   }
   document.getElementById('settingsBtn').addEventListener('click', settings);
 
-  register({ id: 'home', title: 'Home', icon: '🏡', blurb: 'Dashboard', render: renderHome });
+  register({ id: 'home', title: 'Home', icon: '🏡', blurb: 'Dashboard', photos: null, render: renderHome });
 
   window.addEventListener('hashchange', route);
   window.addEventListener('load', function () { applyTheme(); nav(); route(); });
 
-  return { register: register, go: go, toast: toast, modal: modal, closeModal: closeModal, speciesModal: speciesModal, checkBadges: checkBadges, BADGES: BADGES, route: route, esc: esc };
+  return { register: register, go: go, toast: toast, modal: modal, closeModal: closeModal, speciesModal: speciesModal, checkBadges: checkBadges, BADGES: BADGES, route: route, exportBackup: exportBackup, sections: function () { return sections; }, esc: esc };
 })();

@@ -21,9 +21,10 @@ const AGES = {
   Strigiformes: 60, Passeriformes: 60, Accipitriformes: 55, Anseriformes: 70, Galliformes: 70, Pelecaniformes: 55, Coraciiformes: 50, Piciformes: 50, Apodiformes: 55, Gaviiformes: 60, Charadriiformes: 65, Suliformes: 55, Struthioniformes: 60, Otidiformes: 55, Ciconiiformes: 55, Gruiformes: 60, Psittaciformes: 55, Sphenisciformes: 60, Phoenicopteriformes: 60,
   Carnivora: 55, Artiodactyla: 60, Perissodactyla: 56, Rodentia: 60, Lagomorpha: 55, Chiroptera: 55, Primates: 65, Proboscidea: 60, Didelphimorphia: 65, Diprotodontia: 50, Monotremata: 180,
   Anura: 250, Urodela: 180, Testudines: 220, Squamata: 200, Crocodilia: 90, Salmoniformes: 100, Perciformes: 70, Cypriniformes: 100, Acipenseriformes: 200, Esociformes: 100, Gobiiformes: 60,
-  Decapoda: 400, Araneae: 400, Octopoda: 150, Myida: 250, Gentianales: 80, Pinales: 250
+  Decapoda: 400, Araneae: 400, Octopoda: 150, Myida: 250, Gentianales: 80, Pinales: 250,
+  Fungi: 640, Basidiomycota: 500, Ascomycota: 500, Agaricomycetes: 290, Tremellomycetes: 300, Pezizomycetes: 300, Sordariomycetes: 300, Agaricales: 170, Boletales: 140, Polyporales: 140, Russulales: 150, Cantharellales: 180, Pezizales: 250
 };
-export const COLORS = { Mammalia: '#f4a24a', Aves: '#6fc3ff', Reptilia: '#8fd16a', Amphibia: '#4fd1b5', Actinopterygii: '#5e8bff', Insecta: '#ffd84d', Arachnida: '#d98cff', Malacostraca: '#ff8c8c', Bivalvia: '#c9b8a8', Cephalopoda: '#ff6fb5', Magnoliopsida: '#9be37a', Pinopsida: '#4e9a5a', other: '#e8e4d8' };
+export const COLORS = { Mammalia: '#f4a24a', Aves: '#6fc3ff', Reptilia: '#8fd16a', Amphibia: '#4fd1b5', Actinopterygii: '#5e8bff', Insecta: '#ffd84d', Arachnida: '#d98cff', Malacostraca: '#ff8c8c', Bivalvia: '#c9b8a8', Cephalopoda: '#ff6fb5', Magnoliopsida: '#9be37a', Pinopsida: '#4e9a5a', Agaricomycetes: '#e8836a', Tremellomycetes: '#f0d264', Pezizomycetes: '#d9534f', Sordariomycetes: '#a77bca', other: '#e8e4d8' };
 
 function build(species) {
   const root = { name: 'Life', rank: 'life', children: [], depth: 0 };
