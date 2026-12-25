@@ -2,7 +2,9 @@
    fungi.js — Fungi & Mushrooms: a collector's notebook.
 
    finds    one record per mushroom, saved as she types, with a slot
-            for each photograph an identifier would ask for
+            for each photograph an identifier would ask for, and a check
+            of her notes against the name she has picked
+  touch     what is safe to handle, and how
    parts    tappable anatomy, then a find-the-part test
    prints   how to make a spore print, and what the colour means
    groups   first cut of every key: what is under the cap
@@ -10,8 +12,8 @@
    alike    look-alikes, and what to do about a poisoning
    doit     collecting, drying, clubs, video
 
-   Rule for anyone editing this: the section never says or implies
-   that something is safe to eat.
+   Rules for anyone editing this: the section never says or implies
+   that something is safe to eat, and never says a name is certain.
    ============================================================ */
 (function () {
   var esc = Media.esc, OSWEGO = { lat: 43.4311, lng: -76.5565 };
@@ -22,15 +24,15 @@
   function name(f) { return f.guess ? f.guess.common || f.guess.sci : f.nick || 'Unidentified fungus'; }
   function shots(f) { return FUNGI.slots.filter(function (s) { return Photos.hasSlot(key(f), s.id); }).length; }
 
-  var RULE = '<div class="danger"><p><b>This section is for learning and collecting. It is never a reason to eat anything.</b> No app, photo or web page can tell you a wild mushroom is safe, and that includes this one. Handling them is fine; just wash your hands before you eat.</p></div>';
+  var RULE = '<div class="danger"><p><b>This section is for learning and collecting. It is never a reason to eat anything.</b> No app, photo or web page can tell you a wild mushroom is safe, and that includes this one. <b>Wear gloves</b> and wash your hands after: you will not know what it is until later. <a href="#/fungi/touch">What is safe to touch →</a></p></div>';
 
   function render(el, args) {
     var tab = args[0] || 'finds';
-    var tabs = [['finds', 'My finds'], ['parts', 'Parts of a mushroom'], ['prints', 'Spore prints'], ['groups', 'Under the cap'], ['season', 'Fruiting now'], ['alike', 'Look-alikes & safety'], ['doit', 'Collect, dry, join']];
+    var tabs = [['finds', 'My finds'], ['touch', 'Safe to touch?'], ['parts', 'Parts of a mushroom'], ['prints', 'Spore prints'], ['groups', 'Under the cap'], ['season', 'Fruiting now'], ['alike', 'Look-alikes & safety'], ['doit', 'Collect, dry, join']];
     el.innerHTML = '<section class="hero bark"><h1>Fungi &amp; Mushrooms</h1><p class="lede">A mushroom rots in two days; a good record of it lasts. Photograph each find the way an expert would ask you to, note what the camera cannot see, and work out what it is.</p></section>' +
       '<div class="chips" style="margin-bottom:14px">' + tabs.map(function (t) { return '<a class="chip ' + (tab === t[0] || (tab === 'find' && t[0] === 'finds') ? 'on' : '') + '" href="#/fungi/' + t[0] + '" style="text-decoration:none">' + t[1] + '</a>'; }).join('') + '</div><div id="fbody"></div>';
     var b = document.getElementById('fbody');
-    if (tab === 'find' && find(args[1])) record(b, find(args[1])); else if (tab === 'parts') parts(b); else if (tab === 'prints') prints(b); else if (tab === 'groups') groups(b); else if (tab === 'season') season(b); else if (tab === 'alike') alike(b); else if (tab === 'doit') doit(b); else finds(b);
+    if (tab === 'find' && find(args[1])) record(b, find(args[1])); else if (tab === 'touch') touch(b); else if (tab === 'parts') parts(b); else if (tab === 'prints') prints(b); else if (tab === 'groups') groups(b); else if (tab === 'season') season(b); else if (tab === 'alike') alike(b); else if (tab === 'doit') doit(b); else finds(b);
   }
 
   /* ------------------------------------------------------------ my finds */
@@ -44,10 +46,39 @@
     var named = {}; l.forEach(function (f) { if (f.guess) named[f.guess.sci] = 1; });
     b.innerHTML = RULE + '<div class="row"><button class="btn monarch" id="fNew">＋ Record a mushroom</button>' + (l.length ? '<span class="muted">' + l.length + (l.length === 1 ? ' find, ' : ' finds, ') + Object.keys(named).length + ' species named</span>' : '') + '</div>' +
       (l.length ? '<div class="grid" style="margin-top:14px">' + l.map(function (f) {
-        return '<div class="card"><div class="row between"><b>No. ' + f.no + '</b><span class="small muted">' + esc(f.date) + '</span></div><h3 style="margin:6px 0 2px">' + esc(name(f)) + '</h3><p class="small muted" style="margin:0 0 8px">' + (f.guess ? '<span class="sci">' + esc(f.guess.sci) + '</span> · ' + (f.sure === 'expert' ? 'confirmed by ' + esc(f.by || 'an expert') : f.sure === 'matches' ? 'every feature checked' : 'a guess so far') : esc(f.place || 'no name yet')) + '</p>' + Photos.box(key(f), { strip: true, slots: FUNGI.slots, pins: FUNGI.pins }) +
+        return '<div class="card"><div class="row between"><b>No. ' + f.no + '</b><span class="small muted">' + esc(f.date) + '</span></div><h3 style="margin:6px 0 2px">' + esc(name(f)) + '</h3><p class="small muted" style="margin:0 0 8px">' + (f.guess ? '<span class="sci">' + esc(f.guess.sci) + '</span> · ' + (f.sure === 'expert' ? 'confirmed by ' + esc(f.by || 'an expert') : f.sure === 'matches' && check(f).ok ? 'every check passed, not yet confirmed' : 'a guess so far') : esc(f.place || 'no name yet')) + '</p>' + Photos.box(key(f), { strip: true, slots: FUNGI.slots, pins: FUNGI.pins }) +
           '<div class="row between" style="margin-top:10px"><span class="small muted">' + shots(f) + ' of ' + FUNGI.slots.length + ' key photos</span><a class="btn sm" href="#/fungi/find/' + f.id + '">Open</a></div></div>';
-      }).join('') + '</div>' : '<div class="card" style="margin-top:14px"><h3>Start with one mushroom</h3><p>Pick a fresh one, dig up the whole base, and press the button while you are still standing next to it: the tree it grows on is the clue people forget. Already have some at home? Record those too.</p><p class="small muted" style="margin:0">Nothing fresh out there in winter? Shelf fungi such as turkey tail stay on their logs all year.</p></div>');
+      }).join('') + '</div>' : '<div class="card" style="margin-top:14px"><h3>Start with one mushroom</h3><p>Gloves on. Pick a fresh one, dig up the whole base, and press the button while you are still standing next to it: the tree it grows on is the clue people forget. Already have some at home? Record those too.</p><p class="small muted" style="margin:0">Nothing fresh out there in winter? Shelf fungi such as turkey tail stay on their logs all year.</p></div>');
     document.getElementById('fNew').onclick = newFind;
+  }
+
+  /* ------------------------------------------------------------ is it really that? */
+  function ticks(f) { return (f.ticks && f.guess && f.ticks[f.guess.sci]) || {}; }
+  function touchFor(sci) { return FUNGI.touch.filter(function (t) { return t.re.test(sci || ''); })[0]; }
+  function nameOf(list, id) { var x = list.filter(function (y) { return y.id === id; })[0]; return x ? (x.n || x.name).toLowerCase() : id; }
+  /* bad: a note contradicts the name. todo: evidence not recorded yet. odd: possible but unusual. ok: nothing left to do here. */
+  function check(f) {
+    var sci = f.guess ? f.guess.sci : '', c = FUNGI.checks[sci === 'Mycena leaiana' ? 'Mycena leana' : sci], bad = [], todo = [], odd = [], t = ticks(f);
+    var or = function (l, list) { return l.map(function (x) { return nameOf(list, x); }).join(' or '); };
+    if (!f.under) todo.push('Note what is under the cap.');
+    else if (c && c.u.indexOf(f.under) < 0) bad.push('You noted ' + nameOf(FUNGI.groups, f.under) + '. This species has: ' + or(c.u, FUNGI.groups) + '.');
+    if (f.under === 'gills' || c && c.p && c.u[0] === 'gills') {
+      if (!f.print || f.print === 'none') todo.push('Make a spore print and note its colour.');
+      if (!f.volva || f.volva === 'unknown') todo.push('Dig up a whole base and note whether there is a volva.');
+      if (!f.ring) todo.push('Note whether there is a ring.');
+    }
+    if (c && c.p && f.print && f.print !== 'none' && c.p.indexOf(f.print) < 0) bad.push('Your spore print is ' + nameOf(FUNGI.spores, f.print) + '. This species gives ' + or(c.p, FUNGI.spores) + '.');
+    if (c && c.v === 'yes' && f.volva === 'no') bad.push('You found no volva. This species always has one.');
+    if (c && c.v === 'no' && f.volva === 'yes') bad.push('You found a volva. This species never has one. Think Amanita.');
+    if (c && c.r === 'no' && f.ring === 'yes') bad.push('You found a ring. This species has none.');
+    if (!f.sub) todo.push('Note what it was growing on.');
+    else if (c && c.s && c.s.indexOf(FUNGI.where[f.sub]) < 0) odd.push('You noted “' + f.sub.toLowerCase() + '”, which is not its usual place.');
+    var m = +(f.date || '').slice(5, 7); if (c && c.m && m && (m < c.m[0] || m > c.m[1])) odd.push('It is normally seen from ' + MONTHS[c.m[0] - 1] + ' to ' + MONTHS[c.m[1] - 1] + '.');
+    var g = f.under || c && c.u[0], need = (FUNGI.need[g] || ['top', 'under', 'side']).filter(function (s) { return !Photos.hasSlot(key(f), s); });
+    if (/^Gyromitra/.test(sci)) need = need.filter(function (s) { return s !== 'cut'; });
+    if (need.length) todo.push('Photograph: ' + need.map(function (s) { return nameOf(FUNGI.slots, s); }).join(', ') + '.');
+    if (c && c.must.some(function (_, i) { return !t[i]; })) todo.push('Tick every feature above.');
+    return { c: c, bad: bad, todo: todo, odd: odd, ok: !!f.guess && !bad.length && !todo.length };
   }
 
   /* ------------------------------------------------------------ one record; every change is saved as it is made */
@@ -64,18 +95,18 @@
   function text(f, k, label, ph, cls) { return '<div class="field ' + (cls || '') + '"><label for="f_' + k + '">' + label + '</label><input id="f_' + k + '" data-f="' + k + '" value="' + esc(f[k] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; }
   function record(b, f) {
     b.innerHTML = '<p><a href="#/fungi/finds">← My finds</a></p><div class="row between"><h2 style="margin:0" id="fTitle">No. ' + f.no + ': ' + esc(name(f)) + '</h2><span class="small muted" id="fSaved">Saves as you go</span></div>' +
-      '<div style="margin-top:12px">' + Photos.box(key(f), { title: 'The key photographs', where: 'Mushroom no. ' + f.no, link: '#/fungi/find/' + f.id, hint: 'Take the first two before you touch it. Tap a photo to pin names on the parts.', slots: FUNGI.slots, pins: FUNGI.pins }) + '</div>' +
+      '<div style="margin-top:12px">' + Photos.box(key(f), { title: 'The key photographs', where: 'Mushroom no. ' + f.no, link: '#/fungi/find/' + f.id, hint: 'Take the first two before you touch it, then put gloves on. Tap a photo to pin names on the parts.', slots: FUNGI.slots, pins: FUNGI.pins }) + '</div>' +
       '<div class="card" style="margin-top:14px"><h3>Where and when</h3><div class="fz-form"><div class="field"><label for="f_date">Date found</label><input id="f_date" data-f="date" type="date" value="' + esc(f.date) + '"></div>' + text(f, 'place', 'Place', 'Trail, park, whose land') + text(f, 'trees', 'Trees within reach', 'hemlock, sugar maple, oak…') +
       '<div class="field"><button class="btn sm" id="fGeo" type="button">📍 Use my location</button> <span class="small muted" id="fGeoMsg">' + (f.lat ? (+f.lat).toFixed(4) + ', ' + (+f.lng).toFixed(4) : '') + '</span></div></div></div>' +
       '<div class="card" style="margin-top:14px"><h3>What the camera cannot see</h3><div class="fz-form">' +
       FIELDS.map(function (x) { return '<div class="field"><label for="f_' + x[1] + '">' + x[0] + '</label><select id="f_' + x[1] + '" data-f="' + x[1] + '">' + opts(x[2], f[x[1]]) + '</select></div>'; }).join('') +
       text(f, 'size', 'Cap width and height', '6 cm wide, 9 cm tall') + text(f, 'smell', 'Smell', 'flour, anise, radish, nothing') + text(f, 'bruise', 'Cut or bruised, it turns', 'blue in seconds, no change') +
       '<div class="field wide"><label for="f_notes">Notes</label><textarea id="f_notes" data-f="notes" placeholder="Colours when fresh, texture, how many, what the weather had been doing">' + esc(f.notes || '') + '</textarea></div></div><div id="fThink"></div></div>' +
-      '<div class="card" style="margin-top:14px"><h3>Working name <span class="tag ok">live</span></h3><p class="small muted">Work it out with a field guide first, then look the name up here and compare photographs. A name stays a guess until every feature fits.</p><div id="fGuess"></div>' +
+      '<div class="card" style="margin-top:14px"><h3>Working name <span class="tag ok">live</span></h3><p class="small muted">Work it out with a field guide first, then look the name up here and compare photographs. A name stays a guess until every feature fits and a person who knows agrees. Photo-naming apps are a lead, not an answer: when three were tested on 78 mushrooms, the best got about half right.</p><div id="fGuess"></div>' +
       '<div class="row"><input id="fQ" placeholder="turkey tail, Mycena, honey mushroom…" style="flex:1;min-width:180px" aria-label="Look up a fungus name"><button class="btn primary" id="fGo" type="button">Look up</button></div><div id="fRes" class="grid tight" style="margin-top:10px"></div>' + text(f, 'nick', 'Or a nickname until you know', 'little orange one by the stump', 'nick') + '</div>' +
       '<details style="margin-top:14px"><summary>Label for the dried specimen</summary><p class="small muted" style="margin-top:8px">Copy this onto a slip of paper and keep it in the bag with the dried mushroom. A specimen without a label is just an old mushroom.</p><div class="label-paper" id="fLabel" style="font-size:13px;padding:10px 12px"></div></details>' +
       '<p class="row" style="margin-top:16px"><button class="btn sm" id="fDel" type="button" style="color:var(--bad)">Delete this find</button></p>';
-    function after() { Store.touch(); Store.save(); document.getElementById('fTitle').textContent = 'No. ' + f.no + ': ' + name(f); document.getElementById('fSaved').textContent = 'Saved'; think(); label(); }
+    function after() { Store.touch(); Store.save(); document.getElementById('fTitle').textContent = 'No. ' + f.no + ': ' + name(f); document.getElementById('fSaved').textContent = 'Saved'; think(); verdict(); label(); }
     b.querySelectorAll('[data-f]').forEach(function (i) { i.addEventListener(i.tagName === 'SELECT' || i.type === 'date' ? 'change' : 'input', function () { f[i.getAttribute('data-f')] = i.value; after(); }); });
     document.getElementById('fGeo').onclick = function () {
       if (!navigator.geolocation) { App.toast('No location on this device'); return; }
@@ -93,6 +124,21 @@
       else if (f.under === 'ball') warn = 'Slice it top to bottom. If you see the outline of a cap and stem, it is an unopened Amanita, not a puffball.';
       box.innerHTML = (warn ? '<div class="danger"><p>' + warn + '</p></div>' : '') + (say.length ? '<div class="callout moss"><b>Where your notes point</b><ul class="small" style="margin:6px 0 0;padding-left:20px"><li>' + say.join('</li><li>') + '</li></ul></div>' : '');
     }
+    /* does the evidence she has recorded support the name she picked? */
+    function verdict() {
+      var box = document.getElementById('fCheck'); if (!box || !f.guess) return;
+      var r = check(f), t = touchFor(f.guess.sci), c = r.c;
+      if (f.sure === 'matches' && !r.ok) { f.sure = ''; Store.save(); document.getElementById('f_sure').value = ''; label(); }
+      box.innerHTML = (t ? '<div class="danger"><p><b>' + esc(t.n) + ': ' + esc(t.do) + '</b> ' + esc(t.d) + '</p></div>' : '') +
+        '<div class="callout ' + (r.bad.length ? '' : 'moss') + '"><b>' + (r.bad.length ? 'Something does not fit this name' : r.ok ? 'Everything recorded fits. Now ask a person.' : 'Is it really this one? Not settled yet') + '</b>' +
+        (r.bad.length ? '<ul class="small fz-bad">' + r.bad.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="small">Check the note again. If the note is right, the name is wrong.</p>' : '') +
+        (c ? '<p class="small" style="margin:8px 0 4px"><b>Tick only what you can see on yours:</b></p>' + c.must.map(function (m, i) { return '<label class="fz-tick small"><input type="checkbox" data-t="' + i + '"' + (ticks(f)[i] ? ' checked' : '') + '> ' + esc(m) + '</label>'; }).join('') : '<p class="small" style="margin:8px 0 4px">There is no checklist here for this species. Use a field guide, and get it confirmed.</p>') +
+        (r.todo.length ? '<p class="small" style="margin:8px 0 4px"><b>Still open:</b></p><ul class="small" style="margin:0;padding-left:20px">' + r.todo.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        (r.odd.length ? '<p class="small"><b>Unusual, so look twice:</b> ' + r.odd.map(esc).join(' ') + '</p>' : '') +
+        (c ? '<p class="small"><b>Mistaken for:</b> ' + esc(c.not) + '</p>' : '') + (c && c.lim ? '<p class="small"><b>What a photo cannot settle:</b> ' + esc(c.lim) + '</p>' : '') +
+        '<p class="small" style="margin-bottom:0"><a href="https://www.inaturalist.org/observations/upload" target="_blank" rel="noopener">Post the photographs on iNaturalist ↗</a> or take it to a club table for a second opinion.</p></div>';
+      box.querySelectorAll('[data-t]').forEach(function (i) { i.onchange = function () { f.ticks = f.ticks || {}; var k = f.guess.sci, a = f.ticks[k] = f.ticks[k] || {}; a[i.getAttribute('data-t')] = i.checked; after(); }; });
+    }
     function label() {
       var sub = f.sub ? f.sub.toLowerCase() : '', L = [f.guess ? '<i>' + esc(f.guess.sci) + '</i>' + (f.sure === 'expert' ? '' : ' (tentative)') : 'Undetermined', esc(f.place || 'Place?') + (f.lat ? '  ' + (+f.lat).toFixed(4) + ', ' + (+f.lng).toFixed(4) : ''), [sub && 'On ' + esc(sub), f.trees && 'near ' + esc(f.trees)].filter(Boolean).join(', '), esc(f.date) + '   ' + esc(Store.data.settings.collector) + '  no. ' + f.no, f.sure === 'expert' && f.by ? 'det. ' + esc(f.by) : ''];
       document.getElementById('fLabel').innerHTML = L.filter(Boolean).join('<br>');
@@ -100,10 +146,14 @@
     function guess() {
       var box = document.getElementById('fGuess'), g = f.guess; if (!g) { box.innerHTML = ''; return; }
       box.innerHTML = '<div class="row" style="align-items:flex-start;margin-bottom:12px"><div style="width:130px">' + Media.photoHTML(g.sci, { cls: 'sq', alt: g.common, icon: '🍄' }) + '</div><div style="flex:1;min-width:200px"><b>' + esc(g.common) + '</b><br><span class="sci muted">' + esc(g.sci) + '</span><div class="ranks" id="fLin" style="margin:8px 0"></div><div class="row"><a class="btn sm" href="https://www.inaturalist.org/taxa/' + (+g.id) + '" target="_blank" rel="noopener">Compare photos ↗</a><button class="btn sm" id="fAdd" type="button">Add to my classification project</button><button class="btn sm ghost" id="fClr" type="button">Clear the name</button></div></div></div>' +
-        '<div class="fz-form"><div class="field"><label for="f_sure">How sure?</label><select id="f_sure">' + opts([['', 'A guess'], ['matches', 'Every feature in the field guide fits'], ['expert', 'Confirmed by a person who knows']], f.sure) + '</select></div><div class="field"><label for="f_by">Confirmed by</label><input id="f_by" value="' + esc(f.by || '') + '" placeholder="club member, professor, iNaturalist user"></div></div>';
+        '<div id="fCheck"></div><div class="fz-form"><div class="field"><label for="f_sure">How sure?</label><select id="f_sure">' + opts([['', 'A guess'], ['matches', 'Every check below passes'], ['expert', 'Confirmed by a person who knows']], f.sure) + '</select></div><div class="field"><label for="f_by">Confirmed by</label><input id="f_by" value="' + esc(f.by || '') + '" placeholder="club member, professor, iNaturalist user"></div></div>';
       Media.hydrate(box);
+      verdict();
       Media.lineage(+g.id).then(function (l) { var x = document.getElementById('fLin'); if (x && l) x.innerHTML = ['phylum', 'class', 'order', 'family'].map(function (r) { return l.ranks[r] ? '<span class="rank"><b>' + r + '</b>' + esc(l.ranks[r]) + '</span>' : ''; }).join(''); });
-      document.getElementById('f_sure').onchange = function () { f.sure = this.value; after(); };
+      document.getElementById('f_sure').onchange = function () {
+        if (this.value === 'matches' && !check(f).ok) { this.value = f.sure = ''; App.toast('Not yet. Look at what is still open in the check.', 4000); after(); return; }
+        f.sure = this.value; after();
+      };
       document.getElementById('f_by').oninput = function () { f.by = this.value; after(); };
       document.getElementById('fClr').onclick = function () { f.guess = null; f.sure = ''; after(); guess(); };
       document.getElementById('fAdd').onclick = function () { TaxonomyProject.add({ id: +g.id, sci: g.sci, common: g.common }).then(function (sp) { if (sp) location.hash = '#/taxonomy/project/' + sp.id; else App.toast('No full classification came back for that one (or you are offline).', 4000); }); };
@@ -123,7 +173,21 @@
       var n = Photos.count(key(f)); if (!confirm('Delete find no. ' + f.no + (n ? ' and its ' + n + (n === 1 ? ' photo' : ' photos') : '') + '? This cannot be undone.')) return;
       F().finds = F().finds.filter(function (x) { return x.id !== f.id; }); Store.save(); Photos.removeKey(key(f)).catch(function () {}).then(function () { location.hash = '#/fungi/finds'; });
     };
+    /* photographs are saved by photos.js, which says so with this event */
+    window.addEventListener('photos:changed', function again() { if (!document.body.contains(b) || !document.getElementById('fCheck') && !document.getElementById('fGuess')) { window.removeEventListener('photos:changed', again); return; } verdict(); });
     guess(); think(); label();
+  }
+
+  /* ------------------------------------------------------------ handling */
+  function touch(b) {
+    b.innerHTML = '<h2 style="margin-top:0">Can a mushroom poison you through your skin?</h2><div class="card"><p><b>None from around here is known to.</b> Mushroom poisons do their harm when they are swallowed. When researchers put the death cap’s main toxin on the skin of mice, none was absorbed and none were harmed. The destroying angel carries the same toxin.</p><p style="margin:0">What touching can do is give some people a rash, and what is on your fingers can reach your mouth. You will not know what you are holding until after you have held it, so treat every one the same way.</p></div>' +
+      '<div class="grid" style="margin-top:14px"><div class="card"><h3>Every time</h3><ul class="small"><li><b>Photograph first, gloves second, dig third.</b> Thin nitrile gloves, a fresh pair each trip.</li><li>Hands away from your eyes and mouth. No snacks until you have washed.</li><li>Soap and water after, even with gloves. Hand gel does not wash anything off.</li><li><b>Never taste one</b>, not even to spit it out. Some field guides suggest it. Skip that test.</li><li>Keep a knife, board, bowl and drying rack for fungi only. Do not work where food is made.</li><li>Keep finds away from small children and pets.</li></ul></div>' +
+      '<div class="card"><h3>If something goes wrong</h3><ul class="small"><li><b>Itch or rash:</b> wash with soap and cool water, stop handling that kind, photograph the rash and see a doctor if it spreads or blisters.</li><li><b>Any swallowed, by anyone:</b> <a href="tel:18002221222"><b>1-800-222-1222</b></a>, Poison Help, straight away. Do not wait for symptoms.</li><li><b>Trouble breathing, swelling of the face, collapse:</b> <a href="tel:911"><b>911</b></a>.</li></ul></div></div>' +
+      '<h2>Four that need more than gloves and soap</h2><div class="grid">' + FUNGI.touch.map(function (t) { return '<div class="card">' + Media.photoHTML(t.sci, { alt: t.n, icon: '🍄' }) + '<h3 style="margin:10px 0 2px">' + esc(t.n) + '</h3><p class="small"><b>' + esc(t.do) + '</b></p><p class="small" style="margin:0">' + esc(t.d) + '</p></div>'; }).join('') + '</div>' +
+      '<h2>The plants beside it are the bigger risk</h2><p class="muted small">Look at what you are about to kneel in before you look at the mushroom.</p><div class="grid">' +
+      [['Heracleum mantegazzianum', 'Giant hogweed', 'Up to 14 feet tall, purple-blotched stem with coarse hairs, white umbrellas of flowers. Sap plus sunlight causes severe burns and scars.'], ['Pastinaca sativa', 'Wild parsnip', 'Waist to head high, flat yellow flower heads, common on roadsides and field edges. Its sap burns the same way.'], ['Toxicodendron radicans', 'Poison ivy', 'Leaves in threes, on the ground or climbing a trunk by a hairy vine. The oil is there in winter too, on bare stems.']].map(function (p) { return '<div class="card">' + Media.photoHTML(p[0], { alt: p[1], icon: '🌿' }) + '<h3 style="margin:10px 0 2px">' + p[1] + '</h3><p class="small" style="margin:0">' + p[2] + '</p></div>'; }).join('') + '</div>' +
+      '<div class="callout"><b>Hogweed or parsnip sap on your skin:</b> wash with soap and water at once and keep that skin out of the sun for 48 hours. Long trousers and sleeves prevent most of this, and help with ticks. Check for ticks when you get home.</div>' +
+      '<p class="row"><a class="btn sm" href="https://namyco.org/interests/toxicology/mushroom-poisoning-syndromes/" target="_blank" rel="noopener">Mushroom poisonings, NAMA ↗</a><a class="btn sm" href="https://pubmed.ncbi.nlm.nih.gov/?term=Dermal+absorption+and+toxicity+of+alpha+amanitin+in+mice" target="_blank" rel="noopener">The skin study ↗</a><a class="btn sm" href="https://www.cdc.gov/mmwr/preview/mmwrhtml/00032029.htm" target="_blank" rel="noopener">Puffball illness, CDC ↗</a><a class="btn sm" href="https://dec.ny.gov/nature/animals-fish-plants/plants/harmful-plants" target="_blank" rel="noopener">Harmful plants, NY DEC ↗</a></p>';
   }
 
   /* ------------------------------------------------------------ parts */
@@ -162,7 +226,7 @@
 
   /* ------------------------------------------------------------ spore prints */
   function prints(b) {
-    b.innerHTML = '<div class="grid"><div class="card"><h3>Make one tonight</h3><div class="steps">' + ['<b>Choose a cap that is open and fresh.</b> Too young and it has no ripe spores; too old and they are gone.', '<b>Cut the stem off</b> level with the gills or pores.', '<b>Lay it gills down</b> half on white paper, half on black. White spores vanish on white paper. A piece of glass works too: slide any colour behind it.', '<b>A drop of water on top, a bowl over it.</b> The bowl keeps drafts from smearing the print. Tilt one edge if it sweats.', '<b>Wait overnight.</b> Some print in an hour or two; most need 6 to 24.', '<b>Lift the cap straight up, photograph at once</b> in daylight, and name the colour before it dries.'].map(function (s) { return '<div class="step"><div>' + s + '</div></div>'; }).join('') + '</div></div>' +
+    b.innerHTML = '<div class="grid"><div class="card"><h3>Make one tonight</h3><div class="steps">' + ['<b>Choose a cap that is open and fresh.</b> Too young and it has no ripe spores; too old and they are gone.', '<b>Cut the stem off</b> level with the gills or pores.', '<b>Lay it gills down</b> half on white paper, half on black. White spores vanish on white paper. A piece of glass works too: slide any colour behind it.', '<b>A drop of water on top, a bowl over it.</b> Use a bowl that is never used for food, away from the kitchen. The bowl keeps drafts from smearing the print. Tilt one edge if it sweats.', '<b>Wait overnight.</b> Some print in an hour or two; most need 6 to 24.', '<b>Lift the cap straight up, photograph at once</b> in daylight, and name the colour before it dries.'].map(function (s) { return '<div class="step"><div>' + s + '</div></div>'; }).join('') + '</div></div>' +
       '<div class="card"><h3>What the colour tells you</h3>' + FUNGI.spores.map(function (s) { return '<div class="row" style="flex-wrap:nowrap;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)"><span class="fz-sw" style="background:' + s.c + '"></span><div><b>' + esc(s.n) + '</b><br><span class="small muted">' + esc(s.g) + '</span></div></div>'; }).join('') + '<p class="small muted" style="margin:10px 0 0">A print narrows the list. It never settles the question alone.</p></div></div>' +
       '<div class="callout moss"><b>Keep the good ones.</b> A light mist of artist’s fixative from a distance holds the spores. Dated, numbered to match your find and framed in a row, prints are as much art as science.</div>' +
       '<h2>Watch it done</h2>' + Media.videoGrid(VIDEOS.fungi);
@@ -211,8 +275,8 @@
 
   /* ------------------------------------------------------------ collecting, drying, people */
   function doit(b) {
-    b.innerHTML = '<div class="grid"><div class="card"><h3>In the field</h3><ul class="small"><li>Photograph first, then dig under the base with a knife or trowel. Never pull.</li><li>One kind to a paper bag or wax-paper twist, with its number. Plastic turns mushrooms to soup by the time you are home.</li><li>Take one or two good specimens at different ages and leave the rest.</li><li>Ask before collecting on anyone’s land. Parks, preserves and field stations set their own rules, Rice Creek included.</li><li>Look up as well as down: dead branches overhead fall.</li></ul></div>' +
-      '<div class="card"><h3>Drying a specimen to keep</h3><ul class="small"><li>Do it the same day, after the photographs and with a spore print already started.</li><li>Slice thick ones in half. Low, moving, warm air, around 100 °F, until they snap like a cracker. High heat cooks them. Do not use a dehydrator that is also used for food.</li><li>Seal in a zip bag with the paper label. A few days in the freezer kills any insects inside.</li><li>Colour and shape will go. That is why the photographs and notes are made first.</li></ul></div>' +
+    b.innerHTML = '<div class="grid"><div class="card"><h3>In the field</h3><ul class="small"><li>Photograph first, then gloves on, then dig under the base with a knife or trowel. Never pull.</li><li>One kind to a paper bag or wax-paper twist, with its number. Plastic turns mushrooms to soup by the time you are home.</li><li>Take one or two good specimens at different ages and leave the rest.</li><li>Ask before collecting on anyone’s land. Parks, preserves and field stations set their own rules, Rice Creek included.</li><li>Look up as well as down: dead branches overhead fall.</li></ul></div>' +
+      '<div class="card"><h3>Drying a specimen to keep</h3><ul class="small"><li><b>Never dry a false morel.</b> Its poison evaporates into the room. No ripe puffballs either.</li><li>Do it the same day, after the photographs and with a spore print already started.</li><li>Slice thick ones in half. Low, moving, warm air, around 100 °F, until they snap like a cracker. High heat cooks them. Do not use a dehydrator that is also used for food.</li><li>Seal in a zip bag with the paper label. A few days in the freezer kills any insects inside.</li><li>Colour and shape will go. That is why the photographs and notes are made first.</li></ul></div>' +
       '<div class="card"><h3>Getting a name confirmed</h3><ul class="small"><li>Compare the find with a regional field guide, feature by feature, and write down what does not fit.</li><li>Post your set of photographs to <a href="https://www.inaturalist.org/observations/upload" target="_blank" rel="noopener">iNaturalist ↗</a>. Underside and base included, people can actually answer.</li><li>Best of all, put it on the table at a club foray and ask.</li></ul></div></div>' +
       '<h2>People who will teach you</h2><p class="muted small">Mushroom clubs run free or cheap walks and are glad to see a beginner with a notebook. Check each club’s own page for this season’s dates.</p><div class="grid">' +
       [['Central New York Mycological Society', 'The Syracuse-area club, the closest to Oswego. Its foray list has included Mexico Point State Park. News is on its Facebook page.', 'https://www.facebook.com/CNYMS/'], ['Rochester Area Mycological Association', 'Two forays a year at Letchworth State Park are open to the public, usually early June and mid-September.', 'https://rocmyco.org/'], ['Northeast Mycological Federation', 'Lists member clubs across the Northeast and holds a big yearly foray.', 'https://www.nemf.org/member-clubs'], ['North American Mycological Association', 'The national body: annual foray and a directory of clubs.', 'https://namyco.org/'], ['Cornell Plant Pathology Herbarium', 'Known as the Mushroom Museum: about 400,000 dried fungi in Ithaca, with free public open houses twice a year. Time a Cornell visit to match one.', 'https://cup-herbarium.cals.cornell.edu/annual-cup-open-house/']].map(function (c) { return '<div class="card"><h3>' + esc(c[0]) + '</h3><p class="small">' + esc(c[1]) + '</p><a class="btn sm" href="' + c[2] + '" target="_blank" rel="noopener">Website ↗</a></div>'; }).join('') + '</div>' +

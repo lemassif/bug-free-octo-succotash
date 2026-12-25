@@ -76,7 +76,7 @@ window.Photos = (function () {
     return all().then(function (l) {
       var by = {}; l.forEach(function (m) { var k = by[m.key] = by[m.key] || {}; var s = m.slot || '_'; k[s] = (k[s] || 0) + 1; });
       var next = { count: l.length, by: by };
-      if (JSON.stringify(next) !== JSON.stringify(Store.data.photos)) { Store.data.photos = next; Store.save(); }
+      if (JSON.stringify(next) !== JSON.stringify(Store.data.photos)) { Store.data.photos = next; Store.save(); window.dispatchEvent(new Event('photos:changed')); }
       return l;
     });
   }
@@ -172,6 +172,14 @@ window.Photos = (function () {
   }
   function fillThumbs(root) { root.querySelectorAll('img[data-th]').forEach(function (im) { var id = im.getAttribute('data-th'); im.removeAttribute('data-th'); url('thumb', id).then(function (u) { if (u) im.src = u; }); }); }
   function wireTiles(root, l, o) { root.querySelectorAll('.ph-tile[data-id]').forEach(function (t) { t.onclick = function (e) { e.preventDefault(); e.stopPropagation(); view(l, l.findIndex(function (m) { return m.id === t.getAttribute('data-id'); }), o); }; }); }
+  /* an iPhone or iPad keeps a website's storage apart from its Home Screen app, and only the app's is spared the seven-day clear-out */
+  function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1; }
+  function inSafari() { return apple() && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches; }
+  function keepSafe() {
+    if (!apple()) return '';
+    return (inSafari() ? '<div class="danger small"><p><b>You are in the browser, not the app.</b> Photos added here can be cleared, and they will not show in the Home Screen app. Close this and open Field Station from its Home Screen icon. <a href="#/photos">How to set it up</a></p></div>' : '') +
+      '<p class="small muted" style="margin:8px 0 0">To keep an original too, take the picture with the iPhone Camera, then tap Choose photos. Pictures taken with the button here do not go to your photo library.</p>';
+  }
   function draw(el) {
     var o = boxes[el.getAttribute('data-ph')]; if (!o) return;
     var into = function (slot) { return { slot: slot || '', where: o.where || o.title || '', link: o.link }; };
@@ -187,7 +195,7 @@ window.Photos = (function () {
             : '<button type="button" class="ph-empty" data-slot="' + s.id + '" aria-label="Add photo: ' + esc(s.name) + '"><i>' + (s.icon || '📷') + '</i><span>＋ add</span></button>') + '</div><b>' + esc(s.name) + '</b><span class="small muted">' + esc(s.hint || '') + '</span></div>';
         }).join('') + '</div>' : '') +
         (rest.length ? (slots.length ? '<h4 class="small" style="margin:12px 0 6px">Other photos</h4>' : '') + '<div class="ph-grid">' + rest.map(tile).join('') + '</div>' : '') +
-        '<div class="row" style="margin-top:12px"><button type="button" class="btn sm primary ph-cam">📷 Take a photo</button><button type="button" class="btn sm ph-lib">🖼 Choose photos</button></div>';
+        '<div class="row" style="margin-top:12px"><button type="button" class="btn sm primary ph-cam">📷 Take a photo</button><button type="button" class="btn sm ph-lib">🖼 Choose photos</button></div>' + keepSafe();
       el.querySelector('.ph-cam').onclick = function () { choose({ camera: true }, function (f) { addMany(f, o.key, into()); }); };
       el.querySelector('.ph-lib').onclick = function () { choose({}, function (f) { addMany(f, o.key, into()); }); };
       el.querySelectorAll('[data-slot]').forEach(function (b) { b.onclick = function () { choose({}, function (f) { addMany(f, o.key, into(b.getAttribute('data-slot'))); }); }; });
@@ -265,6 +273,12 @@ window.Photos = (function () {
 
   /* ------------------------------------------------ backup: one JSON line of progress, then one line per photo.
      Written and read line by line so a few hundred photos never sit in memory as one string. */
+  /* a phone gets the share sheet, where Save to Files is; it must follow a tap, so this is called from a button */
+  function saveFile(blob, name) {
+    var f = new File([blob], name, { type: blob.type });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).then(function () { return true; }, function (e) { if (e && e.name === 'AbortError') return false; saveBlob(blob, name); return true; });
+    saveBlob(blob, name); return Promise.resolve(true);
+  }
   function b64(buf) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result.split(',')[1] || ''); }; r.onerror = function () { rej(r.error); }; r.readAsDataURL(new Blob([buf])); }); }
   function unb64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }
   function backup() {
@@ -301,5 +315,5 @@ window.Photos = (function () {
   /* the tally follows what is really in the database, even if the browser has cleared it */
   window.addEventListener('load', function () { reindex().catch(function () {}); });
 
-  return { box: box, hydrate: hydrate, refresh: refresh, all: all, list: list, count: count, hasSlot: hasSlot, view: view, tile: tile, fillThumbs: fillThumbs, wireTiles: wireTiles, removeKey: removeKey, drop: drop, backup: backup, restore: restore, saveBlob: saveBlob };
+  return { box: box, hydrate: hydrate, refresh: refresh, all: all, list: list, count: count, hasSlot: hasSlot, view: view, tile: tile, fillThumbs: fillThumbs, wireTiles: wireTiles, removeKey: removeKey, drop: drop, backup: backup, restore: restore, saveBlob: saveBlob, saveFile: saveFile };
 })();

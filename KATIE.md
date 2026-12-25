@@ -22,7 +22,7 @@ Screen** and it launches full-screen like any app.
 | **Monarch** | Life cycle with **real photographs of each stage** pulled live from iNaturalist's life-stage annotations; an **animated month-by-month migration map** from Oswego to Michoacán and back over four generations, overlaid with **real monarch sightings for that month** and, on request, the last fourteen days; where the tag goes (tap the discal cell); mimics and cardenolides; how and where to help and see them. |
 | **Roosevelt** | The boy with a museum in his bedroom, the timeline, the 1909–10 **Smithsonian–Roosevelt African Expedition on a month-by-month map**, the haul (about 11,400 specimens) and the people, **the Smithsonian's own catalogue of the expedition, read live** (filter by Roosevelt, Kermit, Heller, Mearns, Loring or type specimens; the map shows where each month's specimens were actually collected), the conservation legacy, and the argument about the hunting, told straight. |
 | **Owls & Banding** | New York's eleven owls with photographs and **recorded calls that play in the app**; **owls reported near Oswego lately** and this season's saw-whet records on a map; how a saw-whet banding station runs hour by hour; a **UV feather-aging lab** (saw-whet feathers fluoresce pink; age the owl as HY, SY or ASY); a **pellet dissection tray** (drag bones, read the skull); **My pellets**, a record for each real pellet with a photo slot for every stage from whole pellet to rebuilt skeleton, a bone count that lights up a skeleton diagram and works out the fewest animals the bones could have come from, and guides to cleaning, rebuilding and naming the prey; and where to do it for real. |
-| **Fungi & Mushrooms** | A collector's notebook. Each find has seven named photo slots (habitat, top, underside, side, base, cut in half, spore print), the notes a camera cannot make, a name looked up live, and a label for the dried specimen; the app points out patterns such as gills plus a volva. Also a tappable anatomy diagram with a test, spore prints and what the colours mean, the first cut of every key (what is under the cap), **what is fruiting within 100 km of Oswego, by month, live**, five look-alike pairs, what to do about a poisoning, drying, and clubs. **It never says anything is safe to eat, and nothing added to it should.** |
+| **Fungi & Mushrooms** | A collector's notebook. Each find has seven named photo slots (habitat, top, underside, side, base, cut in half, spore print), the notes a camera cannot make, a name looked up live and **tested against her own notes and photographs**, and a label for the dried specimen; the app points out patterns such as gills plus a volva. **Safe to touch?** covers gloves, the few fungi that need more care, and the plants that burn. Also a tappable anatomy diagram with a test, spore prints and what the colours mean, the first cut of every key (what is under the cap), **what is fruiting within 100 km of Oswego, by month, live**, five look-alike pairs, what to do about a poisoning, drying, and clubs. **It never says anything is safe to eat, and nothing added to it should.** |
 | **Explore & Travel** | A map of 35 places: colleges, field stations, internships, week-long programs, vet and zoo opportunities, owl banding sites, monarch sites, museums, safaris and expeditions. Each says who it is for and when to act, with the organisation's own link, and shows **what wildlife has been seen there lately**. Katie saves places to **a plan** with a status, and a **year planner** shows which months matter. |
 | **Colleges & Careers** | SUNY Oswego, SUNY ESF, Cornell and SUNY Cobleskill side by side; a **visit checklist** of twelve zoology-specific questions with her answers saved per college; the vet path in honest numbers; and careers that use zoology and theatre together. |
 | **My Photos** | Every photograph she has added, from every section, in one place. |
@@ -47,6 +47,9 @@ caption, **pin names on the parts**, and then hide the names and quiz herself.
   Adding the app to the **Home Screen** avoids that, but the Home Screen app and
   Safari keep separate storage, so she should choose one and stay with it.
 - ⚙︎ → **Export backup file** includes the photos.
+- On an iPhone the photo panel warns when the app is open in Safari instead of from
+  the icon, and the backup opens the share sheet so it can go to Files. **My
+  Photos** carries the step-by-step. Not yet tried on a real iPhone.
 
 ## Where the pictures and videos come from
 
@@ -111,11 +114,31 @@ The nearest **saw-whet owl** banding station is Braddock Bay Bird Observatory
 in Hilton, near Rochester, about an hour and a half from Oswego, which runs
 public owl-banding nights every fall. Both are on the map.
 
-Three things in the fungi and pellet pages were not checked against a primary
-source: the teaching text was written from general knowledge, the counts of
-chest and lower-back vertebrae and ribs are the usual rat and mouse figures
-(the app says "about"), and the club and reference websites were confirmed
-through search results, not opened.
+## What the fungi and pellet pages rest on
+
+Checked on 25 December 2026. No mycologist has reviewed them.
+
+- **Species features** (the checklists in `data/fungi.js`): MushroomExpert.com
+  species pages for most of the 27. Russula emetica, the yellow morel and Frost's
+  bolete came from University of Wisconsin, Michigan State, Missouri Department of
+  Conservation and similar pages.
+- **Touching**: *Dermal absorption and toxicity of alpha amanitin in mice*
+  (Cutaneous and Ocular Toxicology, 2014); the North American Mycological
+  Association's poisoning syndromes page; a 1991 case report on rashes from
+  *Suillus*; CDC's 1994 puffball report; NY DEC on hogweed and wild parsnip.
+- **False morels**: WHO poisons monograph G029; Dirks and others, Mycologia, 2023.
+- **Photo-naming apps**: Clinical Toxicology, 2023 (78 specimens, best app 49%).
+- **Pellets**: CDC guidance and the 2005 paper on the 2001 school outbreaks;
+  US Fish & Wildlife Service policy 724 FW 2; National Park Service Conserve O
+  Gram 11/7 on bone and bleach; published skull keys.
+
+Not confirmed against a source: the vertebra and rib counts (the app says
+"about"), some general anatomy text, and iNaturalist's present family names. The
+club websites were confirmed through search results, not opened.
+
+A name in **My finds** cannot be marked as passing until the notes, the key
+photographs and every listed feature agree with it, and the page still asks for a
+person to confirm it. Passing is never a reason to eat anything.
 
 ## Files
 

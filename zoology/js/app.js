@@ -58,6 +58,11 @@ window.App = (function () {
   /* ------------------------------------------------------------
      Species detail: real photos, summary, where it sits on the tree.
      Used by several sections. */
+  /* fungi are easy to misname: say what must be true before her photo goes under this one */
+  function fungusCheck(sp) {
+    var c = window.FUNGI && FUNGI.checks[sp.sci]; if (!c) return '';
+    return '<div class="callout"><b>Before you add a photo here, yours should show:</b><ul class="small" style="margin:6px 0;padding-left:20px"><li>' + c.must.map(esc).join('</li><li>') + '</li></ul><p class="small"><b>Mistaken for:</b> ' + esc(c.not) + '</p>' + (c.lim ? '<p class="small"><b>What a photo cannot settle:</b> ' + esc(c.lim) + '</p>' : '') + '<p class="small" style="margin:0">Not sure? <a href="#/fungi/finds" onclick="App.closeModal()">Record it as a find</a> and work through the check. Gloves on.</p></div>';
+  }
   function speciesModal(sp) {
     var st = Store.get('species.' + sp.id, {});
     modal('<h2 style="margin-top:0">' + esc(sp.common) + '</h2><p class="sci muted" style="margin-top:-6px">' + esc(sp.sci) + '</p>' +
@@ -65,6 +70,7 @@ window.App = (function () {
       '<p>' + esc(sp.note) + '</p>' +
       (st.done ? '<p class="tag ok">Pinned in your cabinet on ' + esc(st.date) + '</p>' : '<p><a class="btn primary sm" href="#/taxonomy/project/' + sp.id + '" onclick="App.closeModal()">Classify this specimen</a></p>') +
       '<div id="galleryBox"><p class="muted small">Loading photographs from iNaturalist…</p></div>' +
+      fungusCheck(sp) +
       Photos.box('taxonomy/' + sp.id, { title: 'My photos', where: sp.common, link: '#/taxonomy/project/' + sp.id, hint: 'Met one yourself? Add your own picture of it.' }) +
       '<div id="wikiBox"></div><div id="linBox"></div>');
     /* check the label against today's classification */
@@ -206,7 +212,13 @@ window.App = (function () {
   }
   function exportBackup() {
     toast('Preparing your backup…', 60000);
-    Photos.backup().then(function (r) { Photos.saveBlob(r.blob, 'field-station-backup-' + Store.today() + '.json'); toast('Backup ready' + (r.n ? ' with ' + r.n + ' photos' : '')); }, function (e) { console.error(e); toast('The backup could not be made on this device', 5000); });
+    Photos.backup().then(function (r) {
+      var name = 'field-station-backup-' + Store.today() + '.json', what = r.n + (r.n === 1 ? ' photo' : ' photos');
+      if (!matchMedia('(pointer: coarse)').matches) { Photos.saveBlob(r.blob, name); toast('Backup ready with ' + what); return; }
+      toast('Backup ready');
+      modal('<h2 style="margin-top:0">Backup ready</h2><p>It holds ' + what + ' and everything else in the app.</p><ol><li>Tap <b>Save the backup</b>.</li><li>Choose <b>Save to Files</b>, then <b>iCloud Drive</b>, then <b>Save</b>.</li></ol><p><button class="btn primary" id="bkSave">Save the backup</button></p><p class="small" id="bkMsg"></p>');
+      document.getElementById('bkSave').onclick = function () { Photos.saveFile(r.blob, name).then(function (ok) { var m = document.getElementById('bkMsg'); if (m) m.textContent = ok ? 'Now open the Files app and check that ' + name + ' is there.' : 'Not saved yet. Tap the button to try again.'; }); };
+    }, function (e) { console.error(e); toast('The backup could not be made on this device', 5000); });
   }
   function applyTheme() {
     var t = Store.data.settings.theme || 'auto';
