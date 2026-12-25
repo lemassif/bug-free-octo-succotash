@@ -454,7 +454,10 @@ function tick(dt) {
   { const g = cars[0].g; headlamp.position.set(1.3, .8, 0).applyQuaternion(g.quaternion).add(g.position); const near = trainA > 24 && trainA < 34; if (near && !blew) whistle(); blew = near;
     inside = blend > .93 && seat > .93; const c = cars[CAR].g; cabin.visible = inside; c.visible = !inside; uInOn.value = +inside; if (inside) { cabin.position.copy(c.position); cabin.quaternion.copy(c.quaternion); cabin.updateMatrix(); uIn.value.copy(cabin.matrix).invert(); headlamp.position.set(-.1, .98, 0).applyQuaternion(c.quaternion).add(c.position); headlamp.intensity = lerp(.2, .27, uN.value); } }
   if (shaking > 0) { shaking = Math.max(0, shaking - dt / 1.1); const k = calm ? 0 : shaking * shaking; globe.rotation.set(Math.sin(t * 27) * .035 * k, Math.sin(t * 19) * .05 * k, Math.sin(t * 23) * .06 * k); globe.position.set(Math.sin(t * 31) * .5 * k, Math.abs(Math.sin(t * 14)) * .8 * k, 0); }
-  globe.updateMatrixWorld(); const w = calm ? t * .5 : t; for (const s of cast) { s.act(s, w); P.face(s, t); } renderer.shadowMap.autoUpdate = false; if (quality === 1 || ++odd % 2) renderer.shadowMap.needsUpdate = true; moveCamera(dt, t); score();
+  globe.updateMatrixWorld(); const w = calm ? t * .5 : t; for (const s of cast) { s.act(s, w); P.face(s, t); } renderer.shadowMap.autoUpdate = false; if (quality === 1 || ++odd % 2) renderer.shadowMap.needsUpdate = true; moveCamera(dt, t);
+  // three.js only refreshes everyone's bones in the shadow pass, so on a frame that skips it they would be drawn where they were a moment ago, and judder
+  if (!renderer.shadowMap.needsUpdate) { globe.updateMatrixWorld(); for (const s of cast) if (s.root.visible) s.mesh.skeleton.update(); }
+  score();
 }
 function loop() {
   requestAnimationFrame(loop); const raw = clock.getDelta(); if (document.hidden) return; tick(Math.min(raw, .05)); renderer.render(scene, camera);

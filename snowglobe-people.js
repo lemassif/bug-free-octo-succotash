@@ -169,7 +169,7 @@ export async function loadPeople(renderer, base = './globe/', onPart = () => {})
     /* sit on a bench whose seat is y above the floor, hands in the lap, feet down (or dangling, for short legs). wave: right hand up */
     bench(st, t, y, { wave = 0 } = {}) {
       const br = Math.sin(t * 1.6 + st.seed) * .012, h = y + .13 * st.hipY, L = st.R.LEG.L, fy = Math.max(0, h - L.b - L.an * 1.1) * .95; trunk(st, v(-.06, h, 0), { bend: -.04, back: .06 + br, twist: .04 * Math.sin(t * .5 + st.seed) });
-      for (const s of ['L', 'R']) { legTo(st, s, v(L.a * .98 - .06, fy, out(s) * st.legZ * 1.15), v(1, 0, out(s) * .12).normalize(), v(0, 1, 0), v(1, .7, out(s) * .1)); const w = s === 'R' ? wave : 0; hand(st, s, lerp(.44, .22, w), lerp(-.62, .5, w), lerp(-.12, .3 + .16 * Math.sin(t * 7) * w, w), -.6, -.6, .9); } fingers(st, .45, lerp(.45, .1, wave));
+      for (const s of ['L', 'R']) { legTo(st, s, v(L.a * .98 - .06, fy, out(s) * st.legZ * 1.15), v(1, 0, out(s) * .12).normalize(), v(0, 1, 0), v(1, .7, out(s) * .1)); const w = s === 'R' ? wave : 0, c = 4 * w * (1 - w); hand(st, s, lerp(.44, .22, w) + .34 * c, lerp(-.62, .5, w), lerp(-.12, .3 + .16 * Math.sin(t * 7) * w, w) + .3 * c, -.6, -.6, .9); }   // the hand swings out and round on its way up fingers(st, .45, lerp(.45, .1, wave));
     },
     /* sit on a sled at height y. up: hands in the air, hold: hands on the rope */
     sit(st, t, y, { up = 0, lean = 0 } = {}) {
