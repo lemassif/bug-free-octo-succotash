@@ -11,7 +11,7 @@
 > | **Mulligan Cup** | [`golf.html`](golf.html) | eighteen-hole golf from behind the ball — see below |
 > | **Giraffatron** | [`giraffe.html`](giraffe.html) | skateboarding, skiing, flying laser giraffe — see below |
 > | **Lucky Seven Casino** | [`casino.html`](casino.html) | craps, blackjack, roulette, pai gow and hold'em with several players — see below |
-> | **Decathlon** | [`decathlon.html`](decathlon.html) | all ten track and field events for one to five athletes — see below |
+> | **Decathlon** | [`decathlon.html`](decathlon.html) | all ten track and field events for one to five athletes, with lifelike 3D people: see below |
 > | **Powder Cup** | [`winter.html`](winter.html) | ski and snowboard in real 3D with a realistic red-haired rider: races, moguls, halfpipe and big air, see below |
 > | **Turbo Grand Prix** | [`grandprix.html`](grandprix.html) | 3D open-wheel racing in eight cities with a World Tour — see below |
 > | **ChanceCraft** | [`chancecraft.html`](chancecraft.html) | block-building adventure in 3D: 20 levels on Earth and in space, a giant world to explore, a Build World, 20 boats and rockets, and three bosses (see below) |
@@ -203,10 +203,19 @@ official World Athletics points tables.
   passing the device around, or computer athletes at *Rookie* (about 4,000 to
   6,000 points), *Pro* (6,000 to 8,000) or *Olympian* (8,000 to 9,000) level.
   Computer athletes run in the lanes beside you.
-- **Full 3D stadium.** A 400 m track with eight lanes, a packed crowd,
-  floodlights and every field event laid out in the infield. The cameras track
-  you down the straight, swing round the bends and follow the javelin, shot
-  and discus through the air. Devices without WebGL get the original 2D view.
+- **Real people.** Eight lifelike athletes, men and women, with their own
+  faces, hair and shoes, a numbered bib and your name on it. Each event has
+  its own technique: sprint starts from blocks, hurdling, the hitch and landing
+  of a long jump, the shot glide, the discus spin, the javelin crossover, the
+  Fosbury flop and a bending vaulting pole. Tap a face in the line-up to change
+  who runs for you. They are not copies of anyone famous.
+- **Full 3D stadium.** A 400 m track with eight lanes, more than 21,000 people
+  in the stands, a live scoreboard, and light that moves from morning to
+  floodlit night across the two days. The rivals run beside you and wait their
+  turn on the infield. Good marks get a slow-motion replay (tap to skip, or
+  turn replays off in the pause menu), and the medals are given out on a
+  podium. Devices without WebGL get the original 2D view, and slower devices
+  get a lighter picture automatically.
 - **Controls.** Tap LEFT and RIGHT in turn to run: the faster you alternate,
   the faster you go. Speed builds up and fades smoothly, so a missed tap or two
   will not stall you. ACTION jumps hurdles and takes off at the board, plants
@@ -225,8 +234,12 @@ official World Athletics points tables.
   saves after each event; **Continue** on the title screen picks it up.
 - Keyboard: `←` `→` (or `Z` `X`, `A` `D`) to run, `Space` / `↑` / `Enter` for
   action, `P` to pause. The rules engine (`decathlon-engine.js`) has no DOM
-  and can be tested on its own; `decathlon3d.js` draws the 3D stadium with
-  three.js.
+  and can be tested on its own; `decathlon3d.js` stages the events in 3D
+  with three.js, `deca-athletes.js` holds the people and their movements, and
+  `decathlon-stadium.js` the stadium. The bodies in `deca/` are built from
+  MakeHuman data (CC0) by `tools/build-deca-body.js` and
+  `tools/build-deca-textures.py`. Running and standing movement comes from the
+  CMU motion capture library. Check the game with `node tests/decathlon/play.js`.
 
 ---
 

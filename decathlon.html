@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#0b1d3a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Decathlon — ten events, two days</title>
+<title>Decathlon: ten events, two days</title>
 <style>
   :root{
     --navy:#0b1d3a; --navy2:#13305e; --deep:#071226; --gold:#ffc93c; --gold2:#ffb000; --track:#d2552d; --ice:#eaf2ff; --mute:#9fb3d6;
@@ -47,8 +47,11 @@
   /* ---------- panels ---------- */
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
     padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));overflow-y:auto;background:radial-gradient(130% 90% at 50% 20%,rgba(19,48,94,.55),rgba(7,18,38,.94) 70%)}
+  #title{justify-content:space-between;background:linear-gradient(180deg,rgba(7,18,38,.82),rgba(7,18,38,0) 36%,rgba(7,18,38,0) 58%,rgba(7,18,38,.9) 88%)}
+  #title .low{display:flex;flex-direction:column;align-items:center;gap:12px}
+  @media (max-height:520px){ #title .stack{flex-direction:row;gap:10px} #title .tag{display:none} #title .logo{font-size:64px} }
   .screen.clear{background:rgba(7,18,38,.55)}
-  .logo{margin:0;font-family:var(--cond);font-weight:900;font-size:clamp(52px,15vw,120px);line-height:.9;letter-spacing:.04em;font-style:italic;
+  .logo{margin:0;font-family:var(--cond);font-weight:900;font-size:clamp(46px,13.4vw,120px);line-height:.9;letter-spacing:.04em;font-style:italic;
     background:linear-gradient(180deg,#fff 0%,#ffe9a0 40%,#ffc93c 60%,#ff8a1c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
     filter:drop-shadow(0 5px 0 #071226)}
   .logo small{display:block;font-size:.2em;letter-spacing:.5em;text-indent:.5em;font-style:normal;color:var(--ice);-webkit-text-fill-color:var(--ice);margin-top:.5em}
@@ -83,6 +86,7 @@
   /* setup */
   .slot{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);margin-bottom:8px}
   .slot input{width:100%;min-width:0;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:9px 10px;font-weight:800;font-size:16px}
+  @media (max-width:520px){ .slot{grid-template-columns:auto 1fr auto} .slot .face{grid-row:span 2} .slot .seg{grid-row:2;grid-column:2/4;justify-self:start} .slot .x{grid-row:1;grid-column:3} }
   .seg{display:inline-flex;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:3px}
   .seg button{background:none;border:0;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:900;letter-spacing:.06em;color:var(--mute)}
   .seg button[aria-pressed="true"]{background:var(--gold);color:#1a1200}
@@ -98,8 +102,12 @@
   .how b{flex:none;min-width:64px;text-align:center;font-size:11px;letter-spacing:.08em;padding:4px 6px;border-radius:7px;background:#2f6fd6;color:#fff}
   .how b.a{background:var(--gold);color:#1a1200}
 
+  .face{position:relative;flex:none;width:58px;height:58px;padding:0;border-radius:14px;border:3px solid var(--bc);background:#24476f url(deca/faces.webp) 0 0/800% 100% no-repeat;cursor:pointer}
+  .face i{position:absolute;left:-7px;top:-7px;min-width:20px;height:20px;border-radius:10px;background:var(--bc);color:#0b1d3a;font:900 12px/20px system-ui,sans-serif;text-align:center}
+  .face:active{transform:scale(.94)}
+
   /* height decision */
-  #hdec{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120px);width:min(460px,calc(100% - 24px));
+  #hdec{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px);width:min(460px,calc(100% - 24px));
     background:rgba(11,29,58,.94);border:2px solid rgba(255,201,60,.6);border-radius:16px;padding:12px;text-align:center}
   #hdec .bar{font-family:var(--cond);font-size:34px;font-weight:900;color:var(--gold);font-style:italic}
   #hdec .att{font-size:13px;color:var(--mute);margin-bottom:8px}
@@ -143,20 +151,20 @@
 <!-- title -->
 <div id="title" class="screen">
   <h1 class="logo">DECATHLON<small>TEN EVENTS · TWO DAYS</small></h1>
-  <p class="tag">Sprint, jump, throw and vault your way through all ten events. Up to five athletes: bring friends or race the computer.</p>
+  <div class="low"><p class="tag">Sprint, jump, throw and vault your way through all ten events. Up to five athletes: bring friends or race the computer.</p>
   <div class="stack">
     <button class="btn big" id="bContinue" type="button" hidden>Continue</button>
     <button class="btn big" id="bNew" type="button">New decathlon</button>
     <button class="btn ghost" id="bRecords" type="button">Records</button>
   </div>
-  <a href="index.html" style="color:var(--mute);text-decoration:none;font-size:13px;letter-spacing:.08em">&#9776; Arcade menu</a>
+  <a href="index.html" style="color:var(--mute);text-decoration:none;font-size:13px;letter-spacing:.08em">&#9776; Arcade menu</a></div>
 </div>
 
 <!-- setup -->
 <div id="setup" class="screen" hidden>
   <div class="sheet">
-    <h2>Line up the athletes</h2>
-    <p class="note">One to five athletes. At least one must be human; pass the device around for each human turn. Computer athletes fill the other lanes.</p>
+  <h2>Line up the athletes</h2>
+    <p class="note">One to five athletes. At least one must be human; pass the device around for each human turn. Computer athletes fill the other lanes. Tap a face to choose a different athlete.</p>
     <div id="slots"></div>
     <div class="row" style="justify-content:flex-start;margin:4px 0 10px">
       <button class="btn ghost sm" id="addH" type="button">+ Human</button>
@@ -178,6 +186,7 @@
     <h2 class="logo" style="font-size:56px">PAUSED</h2>
     <button class="btn big" id="pResume" type="button">Resume</button>
     <button class="btn ghost" id="pSound" type="button">Sound: on</button>
+    <button class="btn ghost" id="pReplay" type="button">Replays: on</button>
     <button class="btn ghost" id="pQuit" type="button">Save &amp; quit</button>
     <p class="note" style="max-width:30ch">Your decathlon saves after every event. Quitting mid-event restarts that event when you continue.</p>
   </div>
@@ -194,6 +203,12 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const COLORS = ['#ffc93c', '#4fc3ff', '#ff6b8a', '#7be37b', '#c49bff'];
+/* The eight athletes in 3D. Each keeps the look they were given for the whole decathlon. */
+const FACES = 8, NAME_LOOK = { Kowalski: 0, Okafor: 1, Lindqvist: 2, Moreau: 5, Tanaka: 3, Silva: 4, Haddad: 5, Novak: 0, Mbeki: 7, Rossi: 6, Ivanova: 6, Petersen: 2 };
+function giveLooks(list, seed) {
+  const used = new Set(); list.forEach(a => { if (a.look >= 0 && a.look < FACES && !used.has(a.look)) used.add(a.look); else a.look = null; });
+  list.map((a, i) => [a, i]).sort((p, q) => !!p[0].human - !!q[0].human).forEach(([a, i]) => { if (a.look != null) return; const w = !a.human && NAME_LOOK[a.name]; let k = w != null && w !== false && !used.has(w) ? w : (Math.abs(seed | 0) + i * 3) % FACES; while (used.has(k)) k = (k + 1) % FACES; a.look = k; used.add(k); });
+}
 const SKINS = ['#f1c7a0', '#8d5a3c', '#d8a37a', '#5e3b26', '#e9b48a'];
 const CPU_NAMES = ['Kowalski', 'Okafor', 'Lindqvist', 'Moreau', 'Tanaka', 'Silva', 'Haddad', 'Novak', 'Mbeki', 'Rossi', 'Ivanova', 'Petersen'];
 const SAVE_KEY = 'decathlon.save.v1', REC_KEY = 'decathlon.records.v1', PREF_KEY = 'decathlon.prefs.v1';
@@ -202,8 +217,8 @@ const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch 
 /* ================================================================
    State
    ================================================================ */
-const G = { mode: 'title', athletes: [], diff: 'pro', evIdx: 0, seed: 1, cpu: {}, queue: [], ctl: null, paused: false, muted: false, t: 0, flash: 0, toast: null };
-{ const pr = ls.get(PREF_KEY); if (pr) { if (D.DIFF[pr.diff]) G.diff = pr.diff; G.muted = !!pr.muted; } }
+const G = { mode: 'title', takes: 0, replay: true, lobby: null, athletes: [], diff: 'pro', evIdx: 0, seed: 1, cpu: {}, queue: [], ctl: null, paused: false, muted: false, t: 0, flash: 0, toast: null };
+{ const pr = ls.get(PREF_KEY); if (pr) { if (D.DIFF[pr.diff]) G.diff = pr.diff; G.muted = !!pr.muted; G.replay = pr.replay !== false; } }
 
 /* ================================================================
    Audio
@@ -427,18 +442,18 @@ const PROMPT = { tap: 'TAP ◀ ▶ AS FAST AS YOU CAN' };
 /* ---------- races: 100, 400, 110H, 1500 ---------- */
 function RaceCtl(ev, ai, done) {
   const a = G.athletes[ai], st = { x: 0, v: 0, S: 1, t: 0 }, field = G.athletes.map((x, i) => i).filter(i => !G.athletes[i].human);
-  let phase = 'marks', timer = 1.0, fs = 0, air = 0, knocked = new Set(), hits = 0, ph = 0, stepAcc = 0, result = null, endT = 0, prompt = 'On your marks', lastF = 0;
+  let phase = 'marks', timer = 1.0, fs = 0, air = 0, knocked = new Set(), hits = 0, take = ++G.takes, ph = 0, stepAcc = 0, result = null, endT = 0, prompt = 'On your marks', lastF = 0;
   const lanes = field.slice(0, 4).concat([ai]);
-  setFeet(false); setAction(ev.hurdles ? 'JUMP' : '—', ev.hurdles ? 'HURDLE' : '', !ev.hurdles);
+  setFeet(false); setAction(ev.hurdles ? 'JUMP' : '·', ev.hurdles ? 'HURDLE' : '', !ev.hurdles);
   function falseStart() {
     fs++; sfx('foul');
-    if (fs >= 2) { phase = 'done'; result = { perf: null, dq: true }; G.toast = { s: 'DISQUALIFIED', sub: 'Second false start', col: '#ff6b6b', t: 2.2 }; setTimeout(() => done(result), 1800); return; }
+    if (fs >= 2) { phase = 'done'; result = { perf: null, dq: true }; G.toast = { s: 'DISQUALIFIED', sub: 'Second false start', col: '#ff6b6b', t: 2.2 }; const c = G.ctl; setTimeout(() => { if (G.ctl === c) done(result); }, 1800); return; }
     G.toast = { s: 'FALSE START', sub: 'One warning. Next one is out.', col: '#ff6b6b', t: 2 }; phase = 'marks'; timer = 1.6; prompt = 'On your marks';
   }
   return {
     race: true,
     dbg: () => ({ phase, x: st.x, v: st.v, S: st.S, t: st.t, hits, fs, air }),
-    onTap() { if (phase === 'marks' || phase === 'set') falseStart(); },
+    onTap() { if (phase === 'set') falseStart(); },
     onAction(down) { if (!down || phase !== 'run' || !ev.hurdles) return; if (air <= 0 && st.v > 2) { air = .38; sfx('whoosh'); } },
     update(dt) {
       if (phase === 'marks' || phase === 'set') { timer -= dt; if (timer <= 0) { if (phase === 'marks') { phase = 'set'; timer = 1.0 + Math.random() * 1.2; prompt = 'Set…'; } else { phase = 'run'; prompt = 'GO!'; sfx('gun'); G.cheerT = 2; } } return; }
@@ -457,15 +472,11 @@ function RaceCtl(ev, ai, done) {
     },
     draw() {
       if (V3()) {
-        const tt = phase === 'marks' || phase === 'set' ? 0 : st.t;
-        G.sc = { kind: 'race', ev, human: ai, focus: st.x, knocked: [...knocked].filter(x => typeof x === 'number'), runners: lanes.map((idx, l) => {
-          let d, pose, y = 0;
-          if (idx === ai) { d = st.x; pose = phase === 'marks' ? P.marks() : phase === 'set' ? P.set() : (air > 0 ? P.hurdle(1 - air / .38) : st.v < .2 ? P.set() : P.run(ph, st.v / ev.vmax)); if (air > 0) y = Math.sin(Math.PI * (1 - air / .38)) * .55; if (phase === 'finish' && st.v < 2) pose = P.cheer(G.t); }
-          else { const c = G.cpu[idx], i0 = Math.min(c.trace.length - 1, Math.floor(tt / .05)), i1 = Math.min(c.trace.length - 1, i0 + 1); d = lerp(c.trace[i0], c.trace[i1], tt / .05 - Math.floor(tt / .05)); const v = (c.trace[i1] - c.trace[i0]) / .05;
-            const hx = ev.hurdles ? HURDLES.find(q => Math.abs(d - q) < 1.6) : null;
-            pose = phase === 'marks' ? P.marks() : phase === 'set' || tt === 0 ? P.set() : hx != null ? P.hurdle((d - hx + 1.6) / 3.2) : P.run(d * 1.25, v / ev.vmax);
-            if (hx != null) y = Math.sin(Math.PI * clamp((d - hx + 1.6) / 3.2, 0, 1)) * .55; if (tt > c.perf + .3 && v < 2) pose = P.stand(); }
-          return { idx, lane: l, d, y, pose };
+        const tt = phase === 'marks' || phase === 'set' ? 0 : st.t, live = phase !== 'marks' && phase !== 'set';
+        G.sc = { kind: 'race', take, ev, human: ai, phase, over: phase === 'finish' ? 2.2 - endT : phase === 'done' && result && !result.dq ? 2.2 : 0, good: !result || result.perf == null || points(ev, result.perf) >= 350, knocked: [...knocked].filter(x => typeof x === 'number'), runners: lanes.map((idx, l) => {
+          if (idx === ai) return { idx, lane: l, d: st.x, v: st.v, hk: air > 0 ? 1 - air / .38 : 0 };
+          const c = G.cpu[idx], i0 = Math.min(c.trace.length - 1, Math.floor(tt / .05)), i1 = Math.min(c.trace.length - 1, i0 + 1), d = lerp(c.trace[i0], c.trace[i1], tt / .05 - Math.floor(tt / .05)), hx = ev.hurdles ? HURDLES.find(q => Math.abs(d - q) < 1.6) : null;
+          return { idx, lane: l, d, v: live ? (c.trace[i1] - c.trace[i0]) / .05 : 0, hk: hx != null ? (d - hx + 1.6) / 3.2 : 0 };
         }) };
       }
       if (!V3()) {
@@ -494,19 +505,20 @@ function RaceCtl(ev, ai, done) {
       hudTop(ev, a, phase === 'marks' || phase === 'set' ? '0.00' : fmt(ev, st.t), ev.drain ? 'Lap ' + Math.min(Math.ceil((st.x + .01) / 400), Math.ceil(ev.dist / 400)) + ' of ' + Math.ceil(ev.dist / 400) + ' · ' + Math.max(0, Math.round(ev.dist - st.x)) + 'm to go' : Math.max(0, Math.round(ev.dist - st.x)) + 'm to go');
       if (prompt) text(prompt, W / 2, PY, phase === 'set' || phase === 'marks' ? Math.min(40, W / 10) : Math.min(26, W / 16), phase === 'set' ? '#ffc93c' : '#fff');
       if (phase === 'run') meters(lastF, ev.drain ? st.S : null, ev.sustain);
-      if (phase === 'finish' || phase === 'done') { text(fmt(ev, result.perf), W / 2, BIG_Y, Math.min(64, W / 7), '#ffc93c'); text(points(ev, result.perf) + ' pts', W / 2, BIG_Y + 46, 22, '#fff'); }
+      if (ev.drain && V3() && (phase === 'run' || phase === 'finish')) trackMap(ev, G.sc);
+      if ((phase === 'finish' || phase === 'done') && !result.dq) { text(fmt(ev, result.perf), W / 2, BIG_Y, Math.min(64, W / 7), '#ffc93c'); text(points(ev, result.perf) + ' pts', W / 2, BIG_Y + 46, 22, '#fff'); }
     }
   };
 }
 
 /* ---------- long jump ---------- */
 function JumpCtl(ev, ai, done) {
-  const a = G.athletes[ai], st = { x: 0, v: 0, S: 1, t: 0 }, BOARD = ev.runup;
+  const a = G.athletes[ai], st = { x: 0, v: 0, S: 1, t: 0 }, BOARD = ev.runup, take = ++G.takes;
   let phase = 'ready', angle = 0, v0 = 0, loss = 0, flight = 0, mark = 0, foul = false, ph = 0, prompt = 'TAP ◀ ▶ TO START YOUR RUN', endT = 0, lastF = 0, angleHeld = false, stepAcc = 0;
   setFeet(false); setAction('JUMP', 'AT THE BOARD', true);
   function takeoff() { v0 = st.v; loss = Math.max(0, BOARD - st.x); phase = 'angle'; angle = 0; angleHeld = true; prompt = 'HOLD … RELEASE AT ' + ev.opt + '°'; setAction('RELEASE', 'TO SET ANGLE'); setFeet(true); sfx('whoosh'); }
   function launch() {
-    const d = D.perfFrom(ev, v0 / ev.vmax, D.angleQ(ev, angle)) - loss; mark = Math.max(0, Math.round(d * 100) / 100); phase = 'flight'; flight = 0; angleHeld = false; prompt = ''; setAction('\u2014', '', true);
+    const d = D.perfFrom(ev, v0 / ev.vmax, D.angleQ(ev, angle)) - loss; mark = Math.max(0, Math.round(d * 100) / 100); phase = 'flight'; flight = 0; angleHeld = false; prompt = ''; setAction('·', '', true);
   }
   function overstep() { foul = true; phase = 'land'; endT = 2; prompt = ''; sfx('foul'); G.toast = { s: 'FOUL', sub: 'Over the board', col: '#ff6b6b', t: 2 }; }
   return {
@@ -524,12 +536,7 @@ function JumpCtl(ev, ai, done) {
       else if (phase === 'land') { st.v *= .9; endT -= dt; if (endT <= 0) { phase = 'done'; done({ perf: foul ? null : mark, foul }); } }
     },
     draw() {
-      if (V3()) {
-        let x = st.x, y = 0, pose;
-        if (phase === 'ready') { x = 0; pose = P.stand(); } else if (phase === 'run') pose = P.run(ph, st.v / ev.vmax); else if (phase === 'angle') pose = P.air(.1);
-        else { const k = Math.min(1, flight); x = lerp(BOARD - loss, BOARD + mark, k); y = Math.sin(Math.PI * k) * Math.max(.4, mark * .13); pose = phase === 'land' && !foul ? P.land() : P.air(k); if (phase === 'land') y = 0; if (foul) { x = st.x; pose = P.slump(); } }
-        G.sc = { kind: 'lj', ev, ai, x, y, pose, board: BOARD, mark: phase === 'land' && !foul ? BOARD + mark : null };
-      }
+      if (V3()) G.sc = { kind: 'lj', take, ev, ai, phase, x: phase === 'ready' ? 0 : st.x, v: st.v, v0, angle, k: Math.min(1, flight), mark, foul, board: BOARD, since: phase === 'land' || phase === 'done' ? (foul ? 2 : 2.3) - endT : 0, good: points(ev, mark) >= 350 };
       if (!V3()) {
       const flyingTo = BOARD + mark;
       const focus = (phase === 'flight' || phase === 'land') && !foul ? lerp(BOARD - loss, flyingTo, Math.min(1, flight)) : st.x;
@@ -560,18 +567,19 @@ function JumpCtl(ev, ai, done) {
 
 /* ---------- throws: shot, discus, javelin ---------- */
 function ThrowCtl(ev, ai, done) {
-  const a = G.athletes[ai], jav = ev.id === 'jt', disc = ev.id === 'dt', st = { x: 0, v: 0, S: 1, t: 0 }, LINE = ev.runup || 0;
+  const a = G.athletes[ai], jav = ev.id === 'jt', disc = ev.id === 'dt', st = { x: 0, v: 0, S: 1, t: 0 }, LINE = ev.runup || 0, take = ++G.takes;
+  let rel = false;
   let phase = 'ready', power = 0, pwT = 0, tapsN = 0, alt = 0, lastSide = null, angle = 0, mark = 0, foul = false, flight = 0, dur = 1.4, prompt = jav ? 'TAP ◀ ▶ TO START YOUR RUN' : 'TAP ◀ ▶ TO START SPINNING', endT = 0, ph = 0, spin = 0, arrow = 0, dev = 0, gEff = 0, loss = 0, lastF = 0, stepAcc = 0;
   setFeet(false); setAction(jav ? 'THROW' : 'RELEASE', jav ? 'BEFORE THE LINE' : 'THE THROW', true);
   function release() {
     if (jav) { if (st.x > LINE + .02) return doFoul('Over the line'); gEff = st.v / ev.vmax; loss = Math.max(0, LINE - st.x); }
     else gEff = D.g(ev, power);
-    if (disc) { dev = ((arrow % 360) + 360) % 360; if (dev > 180) dev -= 360; if (Math.abs(dev) > ev.sector) return doFoul('Out of the sector'); angle = ev.opt; return fly(); }
+    if (disc) { dev = ((arrow % 360) + 360) % 360; if (dev > 180) dev -= 360; rel = true; if (Math.abs(dev) > ev.sector) return doFoul('Out of the sector'); angle = ev.opt; return fly(); }
     phase = 'angle'; angle = 0; setFeet(true); setAction('RELEASE', 'TO SET ANGLE'); prompt = 'HOLD … RELEASE AT ' + ev.opt + '°'; sfx('whoosh');
   }
   function fly() {
     const Q = disc ? D.sectorQ(dev) : D.angleQ(ev, angle);
-    mark = Math.max(0, Math.round((D.perfFrom(ev, gEff, Q) - loss) * 100) / 100); phase = 'flight'; flight = 0; setAction('\u2014', '', true); dur = .9 + Math.min(1.5, mark / 45); prompt = ''; sfx('whoosh');
+    mark = Math.max(0, Math.round((D.perfFrom(ev, gEff, Q) - loss) * 100) / 100); phase = 'flight'; flight = 0; setAction('·', '', true); dur = .9 + Math.min(1.5, mark / 45); prompt = ''; sfx('whoosh');
   }
   function doFoul(why) { foul = true; phase = 'land'; endT = 2; prompt = ''; sfx('foul'); G.toast = { s: 'FOUL', sub: why, col: '#ff6b6b', t: 2 }; }
   return {
@@ -596,20 +604,7 @@ function ThrowCtl(ev, ai, done) {
       else if (phase === 'land') { st.v *= .9; endT -= dt; if (endT <= 0) { phase = 'done'; done({ perf: foul ? null : mark, foul }); } }
     },
     draw() {
-      if (V3()) {
-        const k = Math.min(1, flight), origin = jav ? LINE : 0; let pose, opts = {}, imp = null;
-        if (phase === 'ready') { pose = jav ? P.stand() : P.crouchThrow(0); if (ev.id === 'sp') opts.shot = 1; if (disc) opts.discus = 1; if (jav) opts.jav = .5; }
-        else if (phase === 'run') { pose = P.carryJav(ph); opts.jav = .35; }
-        else if (phase === 'power') { pose = P.crouchThrow((Math.sin(spin) + 1) / 2); if (ev.id === 'sp') opts.shot = 1; if (disc) opts.discus = 1; }
-        else if (phase === 'angle') { pose = P.release(.2); if (ev.id === 'sp') opts.shot = 1; if (jav) opts.jav = angle * Math.PI / 180; }
-        else pose = foul ? P.slump() : P.release(Math.min(1, k * 4));
-        if (phase === 'flight' || (phase === 'land' && !foul)) {
-          const sx = origin - loss + .5, ex = origin + mark, h0 = ev.id === 'sp' ? 2.1 : 1.8, top = Math.max(2, (mark + loss) * Math.tan((jav ? angle : ev.id === 'sp' ? angle : ev.opt) * Math.PI / 180) * .3);
-          const pt = kk => ({ x: lerp(sx, ex, kk), y: lerp(h0, 0, kk) + Math.sin(Math.PI * kk) * top }), a0 = pt(k), a1 = pt(Math.min(1, k + .01));
-          imp = { x: a0.x, y: Math.max(0, a0.y), ang: Math.atan2(a1.y - a0.y, a1.x - a0.x + 1e-6), trail: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => pt(k * i / 11)) };
-        }
-        G.sc = { kind: 'throw', ev, ai, x: jav ? st.x : 0, pose, opts, spin: phase === 'power' && !jav ? spin : 0, imp, mark: phase === 'land' && !foul ? origin + mark : null, line: LINE, flight: k };
-      }
+      if (V3()) G.sc = { kind: 'throw', take, ev, ai, phase, x: jav ? st.x : 0, v: st.v, power, pwT, angle: disc ? ev.opt : angle, dev, rel, k: Math.min(1, flight), dur, mark, foul, line: LINE, since: phase === 'land' || phase === 'done' ? (foul ? 2 : 2.3) - endT : 0, good: points(ev, mark) >= 350 };
       if (!V3()) {
       const k = Math.min(1, flight), origin = jav ? LINE : 0;
       const base = scaleFor(12, 2.6), ppm = phase === 'flight' || phase === 'land' ? base / (1 + Math.min(4.5, mark / 18) * Math.min(1, k * 2)) : base;
@@ -653,7 +648,7 @@ function ThrowCtl(ev, ai, done) {
 
 /* ---------- heights: high jump and pole vault (one attempt per controller) ---------- */
 function HeightCtl(ev, ai, bar, done) {
-  const a = G.athletes[ai], pv = ev.id === 'pv', st = { x: 0, v: 0, S: 1, t: 0 }, MARK = ev.runup, BARX = MARK + (pv ? 1.2 : 1.0);
+  const a = G.athletes[ai], pv = ev.id === 'pv', st = { x: 0, v: 0, S: 1, t: 0 }, MARK = ev.runup, BARX = MARK + (pv ? 1.2 : 1.0), take = ++G.takes;
   const ARCH_T = .62;
   let riseT = 0, archQ = -1;
   let phase = 'ready', ph = 0, e = 0, q1 = 1, q2 = 1, gEff = 0, Hj = 0, ok = false, fly = 0, swingT = 0, prompt = 'TAP ◀ ▶ TO START YOUR RUN-UP', endT = 0, lastF = 0, why = '', stepAcc = 0;
@@ -666,7 +661,7 @@ function HeightCtl(ev, ai, bar, done) {
     else { phase = 'rise'; fly = 0; riseT = 0; setAction('ARCH', 'OVER THE BAR'); prompt = 'ARCH JUST AS YOU REACH THE BAR'; setFeet(true); sfx('whoosh'); }
   }
   function arch() { const late = Math.max(0, riseT - ARCH_T) / .15, m = late > 0 ? Math.max(0, 1 - late) : Math.sin(Math.PI / 2 * riseT / ARCH_T); q2 = .82 + .18 * m; archQ = m; jumpNow(); }   // a little late still counts, fading over 0.15 s
-  function jumpNow() { const keep = phase === 'rise' ? fly : 0; Hj = D.perfFrom(ev, gEff, q1 * q2); ok = Hj >= bar - 1e-9; phase = 'fly'; fly = keep; prompt = ''; setFeet(true); setAction('\u2014', '', true); if (!keep) sfx('whoosh'); }
+  function jumpNow() { const keep = phase === 'rise' ? fly : 0; Hj = D.perfFrom(ev, gEff, q1 * q2); ok = Hj >= bar - 1e-9; phase = 'fly'; fly = keep; prompt = ''; setFeet(true); setAction('·', '', true); if (!keep) sfx('whoosh'); }
   function fail(w) { why = w; ok = false; phase = 'land'; endT = 2; prompt = ''; sfx('foul'); G.toast = { s: 'NO JUMP', sub: w, col: '#ff6b6b', t: 2 }; }
   return {
     dbg: () => ({ phase, x: st.x, v: st.v, mark: MARK, swingT, riseT, ok, Hj, bar }),
@@ -681,21 +676,7 @@ function HeightCtl(ev, ai, bar, done) {
       else if (phase === 'land') { endT -= dt; if (endT <= 0) { phase = 'done'; done({ ok, h: Hj, why }); } }
     },
     draw() {
-      if (V3()) {
-        let x = st.x, y = 0, pose, opts = {}, bend = 0, flop = false;
-        if (phase === 'ready') pose = P.stand();
-        else if (phase === 'run') { pose = P.run(ph, st.v / ev.vmax); if (pv) opts.pole = .22; }
-        else if (phase === 'swing') { const k = Math.min(1, swingT / 1.4); x = MARK + .3 - k * .2; y = k * 1.6; pose = P.vault(k); pose.rot = -k * 1.2; opts.pole = .9 + k * .5; bend = Math.sin(Math.PI * Math.min(1, k * 1.3)) ; }
-        else {
-          const k = Math.min(1, fly), sx = pv ? MARK + .3 : MARK, top = (phase === 'rise' ? bar : Math.max(.8, Hj)) + .1, ex = BARX + (pv ? 2.2 : 1.6);
-          x = lerp(sx, ex, k); y = k < .55 ? lerp(pv ? 1.6 : 0, top, Math.sin(Math.PI / 2 * k / .55)) : lerp(top, .7, Math.pow((k - .55) / .45, 1.4));
-          if (phase === 'land') { x = ex; y = .7; pose = ok ? P.cheer(G.t) : P.slump(); }
-          else if (pv) { pose = P.vault(1); pose.hipH = 0; pose.rot = -1.2 - k * 2.2; if (k < .3) { opts.pole = 1.4 - k * 2; opts.poleFree = true; } }
-          else { pose = P.flop(); pose.hipH = 0; flop = true; pose.arch = phase === 'rise' ? 0 : archQ > 0 ? archQ : .4; pose.k = k; }
-          if (why) { x = st.x; y = 0; pose = P.slump(); flop = false; }
-        }
-        G.sc = { kind: 'height', ev, ai, pv, bar, barX: BARX, mark: MARK, barDown: phase === 'land' && !ok && !why, x, y, pose, opts, bend, flop, phase };
-      }
+      if (V3()) G.sc = { kind: 'height', take, ev, ai, pv, phase, bar, barX: BARX, mark: MARK, x: phase === 'ready' ? 0 : st.x, v: st.v, k: Math.min(1, fly), swingT, arch: archQ, ok, Hj, why, since: phase === 'land' || phase === 'done' ? (why ? 2 : 1.5) - endT : 0, good: ok };
       if (!V3()) {
       const ppm = scaleFor(pv ? 11 : 9, Math.max(pv ? 4.6 : 2.4, bar + (pv ? 1.3 : 1))), focus = phase === 'run' || phase === 'ready' ? Math.min(st.x, MARK - 2) : MARK, camX = focus - (W * .35) / ppm, X = m => (m - camX) * ppm;
       stadium(camX, ppm, pv ? 'track' : 'track');
@@ -728,7 +709,7 @@ function HeightCtl(ev, ai, bar, done) {
       if (phase === 'run') { meters(lastF); const d = MARK - st.x; text(d > 0 ? d.toFixed(1) + 'm to the ' + (pv ? 'box' : 'mark') : (pv ? 'PLANT!' : 'JUMP!'), W / 2, INFO_Y, 18, d < 2.5 ? '#ffc93c' : '#fff'); }
       if (phase === 'swing') { const m = Math.sin(Math.PI * Math.min(1, swingT / 1.4)); swingMeter(m); }
       if (phase === 'rise') { const m = Math.sin(Math.PI / 2 * Math.min(1, riseT / ARCH_T)); swingMeter(m); if (m > .85) text('ARCH NOW!', W / 2, INFO_Y + 26, 22, '#5be08d'); }
-      if (prompt) text(prompt, W / 2, PY, Math.min(26, W / 16));
+      if (prompt && $('hdec').hidden) text(prompt, W / 2, PY, Math.min(26, W / 16));
       if (phase === 'land') text(ok ? 'CLEARED ' + bar.toFixed(2) + ' m' : (why || 'BAR DOWN'), W / 2, BIG_Y, Math.min(40, W / 10), ok ? '#5be08d' : '#ff6b6b');
     }
   };
@@ -743,13 +724,13 @@ function hudTop(ev, a, big, sub) {
   if (big) text(big, w + 2, y + 29, 24, '#fff', 'right', 900, false);
 }
 function meters(f, stamina, sustain, label) {
-  const w = Math.min(300, W * .6), x = WIDE ? W - 74 - w : W / 2 - w / 2, y = MY;
-  ctx.fillStyle = 'rgba(7,18,38,.75)'; rr(x - 8, y - 8, w + 16, stamina != null ? 46 : 28, 10); ctx.fill();
+  const w = WIDE ? Math.min(300, W - 584) : Math.min(300, W * .6), x = WIDE ? W - 74 - w : W / 2 - w / 2 + 27, y = MY;
+  ctx.fillStyle = 'rgba(7,18,38,.75)'; rr(x - 62, y - 8, w + 70, stamina != null ? 46 : 28, 10); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.12)'; rr(x, y, w, 12, 6); ctx.fill();
   if (sustain) { ctx.fillStyle = 'rgba(91,224,141,.35)'; ctx.fillRect(x + w * (sustain - .12), y, w * .12, 12); }
   ctx.fillStyle = f > (sustain || 2) ? '#ff8a3d' : '#ffc93c'; rr(x, y, Math.max(6, w * f), 12, 6); ctx.fill();
-  text(label || 'SPEED', x - 4, y + 6, 9, '#9fb3d6', 'right', 900, false);
-  if (stamina != null) { ctx.fillStyle = 'rgba(255,255,255,.12)'; rr(x, y + 18, w, 10, 5); ctx.fill(); ctx.fillStyle = stamina < .25 ? '#ff6b6b' : '#5be08d'; rr(x, y + 18, Math.max(5, w * stamina), 10, 5); ctx.fill(); text('ENERGY', x - 4, y + 23, 9, '#9fb3d6', 'right', 900, false); }
+  text(label || 'SPEED', x - 7, y + 6, 11, '#c9d8f5', 'right', 900, false);
+  if (stamina != null) { ctx.fillStyle = 'rgba(255,255,255,.12)'; rr(x, y + 18, w, 10, 5); ctx.fill(); ctx.fillStyle = stamina < .25 ? '#ff6b6b' : '#5be08d'; rr(x, y + 18, Math.max(5, w * stamina), 10, 5); ctx.fill(); text('ENERGY', x - 7, y + 23, 11, '#c9d8f5', 'right', 900, false); }
 }
 function angleGauge(angle, opt, max) {
   const r = Math.min(100, W * .22, (GY - PY) * .6), cx = W - r - 24, cy = GY - 12;
@@ -774,6 +755,33 @@ function swingMeter(m) {
   ctx.fillStyle = '#ffc93c'; ctx.fillRect(x, y + h * (1 - m), 28, h * m);
 }
 
+/* where everybody is on the lap */
+function trackMap(ev, sc) {
+  const w = 96, h = 50, x = WIDE ? W - 74 - w : W - w - 14, y = WIDE ? MY + 50 : BIG_Y - 20, r = 17, L2 = w - 2 * r - 8, cx = x + w / 2, cy = y + h / 2;
+  ctx.fillStyle = 'rgba(7,18,38,.75)'; rr(x, y, w, h, 12); ctx.fill(); ctx.strokeStyle = '#c4492f'; ctx.lineWidth = 6; rr(cx - L2 / 2 - r, cy - r, L2 + 2 * r, 2 * r, r); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillRect(cx + L2 / 2 - 1, cy + r - 4, 2, 8);
+  sc.runners.slice().sort((p, q) => (p.idx === sc.human) - (q.idx === sc.human)).forEach(o => { const p = window.Deca3D.lapPoint(ev.dist - o.d), px = cx + p.x * L2 / 2, py = cy + p.z * r + 0, me = o.idx === sc.human; ctx.fillStyle = G.athletes[o.idx].color; ctx.strokeStyle = me ? '#fff' : '#0b1d3a'; ctx.lineWidth = me ? 2 : 1; ctx.beginPath(); ctx.arc(px + p.r * r, py, me ? 5 : 3.5, 0, TAU); ctx.fill(); ctx.stroke(); });
+}
+
+/* ---------- slow-motion replays: the last few seconds again, from a closer camera ---------- */
+const mixSc = (a, b, u) => { if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * u; if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) return a.map((q, i) => mixSc(q, b[i], u)); if (a && b && typeof a === 'object' && typeof b === 'object' && !a.id) { const o = {}; for (const k in a) o[k] = k === 'idx' || k === 'ai' || k === 'human' || k === 'take' ? a[k] : mixSc(a[k], b[k], u); return o; } return a; };
+let rec = [];
+function record(sc, dt) { if (!sc || sc.replay || sc.kind === 'lobby' || sc.kind === 'podium') return; if (rec.length && rec[0].sc.take !== sc.take) rec = []; rec.push({ t: rec.length ? rec[rec.length - 1].t + dt : 0, sc }); while (rec.length > 2 && rec[rec.length - 1].t - rec[0].t > 7) rec.shift(); }
+function replayThen(done, head, sub) {
+  const R = rec; rec = []; if (!V3() || !G.replay || R.length < 20 || REDUCED) return done();
+  const race = R[0].sc.kind === 'race', busy = o => race ? o.sc.over > 0 : !['ready', 'run', 'power'].includes(o.sc.phase), at = R.findIndex(busy); if (at < 0) return done();
+  const landed = R.findIndex(o => race ? o.sc.over > .7 : o.sc.phase === 'land'), t0 = Math.max(R[0].t, R[at].t - (race ? .8 : .3)), t1 = Math.min(R[R.length - 1].t, (landed < 0 ? R[R.length - 1].t : R[landed].t) + (race ? .1 : .75)), take = ++G.takes; let t = t0, i = 0, over = false;
+  const end = () => { if (over) return; over = true; $('pad').hidden = true; G.skip = null; G.ctl = null; done(); };
+  $('pad').hidden = true; G.toast = null; G.skip = end;
+  G.ctl = { replay: true, race, update(dt) { const o = R[Math.min(i, R.length - 1)].sc; t += dt * (o.kind === 'throw' && o.phase === 'flight' && o.k * o.dur > .5 ? .85 : .42); this.dt = 1; if (t >= t1) end(); },
+    slow: .42, draw() { while (i < R.length - 2 && R[i + 1].t < t) i++; const a = R[i], b = R[Math.min(R.length - 1, i + 1)], u = clamp((t - a.t) / Math.max(.001, b.t - a.t), 0, 1); G.sc = Object.assign(mixSc(a.sc, b.sc, a.sc.phase === b.sc.phase ? u : 0), { take, replay: true });
+      const y = SAFE_T + 12; ctx.fillStyle = 'rgba(196,57,42,.95)'; rr(12, y, 122, 34, 8); ctx.fill(); ctx.fillStyle = '#fff'; if (Math.floor(G.t * 2) % 2) { ctx.beginPath(); ctx.arc(30, y + 17, 6, 0, TAU); ctx.fill(); } text('REPLAY', 44, y + 18, 18, '#fff', 'left', 900, false);
+      if (head) text(head, W / 2, H - SAFE_B - 92, Math.min(46, W / 9), '#ffc93c'); text(sub || '', W / 2, H - SAFE_B - 56, 17, '#fff'); text('Tap to skip', W / 2, H - SAFE_B - 24, 13, 'rgba(255,255,255,.8)', 'center', 700); } };
+}
+cv.addEventListener('pointerdown', () => { if (G.skip) G.skip(); });
+window.addEventListener('keydown', e => { if (G.skip && !e.repeat && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); G.skip(); } }, true);
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /* ================================================================
    Flow
    ================================================================ */
@@ -788,14 +796,15 @@ function defaultSlots() {
   return [{ name: 'Player 1', human: true }, { name: CPU_NAMES[0], human: false }, { name: CPU_NAMES[1], human: false }, { name: CPU_NAMES[2], human: false }];
 }
 function paintSetup() {
-  const box = $('slots'); box.innerHTML = '';
+  const box = $('slots'); box.innerHTML = ''; giveLooks(slots, 0);
   slots.forEach((s, i) => {
     const row = document.createElement('div'); row.className = 'slot';
-    row.innerHTML = '<span class="bib" style="--bc:' + COLORS[i] + '">' + (i + 1) + '</span>' +
+    row.innerHTML = '<button class="face" type="button" style="--bc:' + COLORS[i] + ';background-position:' + (s.look * 100 / (FACES - 1)) + '% 0" aria-label="Athlete ' + (i + 1) + ': change who runs"><i>' + (i + 1) + '</i></button>' +
       '<input maxlength="12" aria-label="Athlete name" value="' + esc(s.name) + '">' +
       '<span class="seg"><button type="button" aria-pressed="' + s.human + '">Human</button><button type="button" aria-pressed="' + !s.human + '">CPU</button></span>' +
       '<button class="x" type="button" aria-label="Remove athlete"' + (slots.length <= 1 ? ' disabled' : '') + '>&times;</button>';
     const [inp] = row.getElementsByTagName('input'), segBtns = row.querySelectorAll('.seg button'), rm = row.querySelector('.x');
+    row.querySelector('.face').addEventListener('click', () => { sfx('click'); const taken = new Set(slots.map(x => x.look)); let k = s.look; do k = (k + 1) % FACES; while (taken.has(k) && k !== s.look); s.look = k; paintSetup(); });
     inp.addEventListener('input', () => { s.name = inp.value; });
     segBtns[0].addEventListener('click', () => { s.human = true; if (CPU_NAMES.includes(s.name)) s.name = 'Player ' + (i + 1); paintSetup(); });
     segBtns[1].addEventListener('click', () => { if (s.human && slots.filter(x => x.human).length <= 1) { flashNote('At least one athlete must be human.'); return; } s.human = false; if (/^Player \d$/.test(s.name)) s.name = CPU_NAMES[i % CPU_NAMES.length]; paintSetup(); });
@@ -815,21 +824,22 @@ $('setupBack').addEventListener('click', () => { show('title'); });
 $('setupGo').addEventListener('click', () => {
   slots.forEach((s, i) => { s.name = (s.name || '').trim() || (s.human ? 'Player ' + (i + 1) : CPU_NAMES[i]); });
   if (!slots.some(s => s.human)) { flashNote('At least one athlete must be human.'); return; }
-  ls.set(PREF_KEY, { diff: G.diff, muted: G.muted, slots: slots.map(s => ({ name: s.name, human: s.human })) });
+  ls.set(PREF_KEY, { diff: G.diff, muted: G.muted, replay: G.replay, slots: slots.map(s => ({ name: s.name, human: s.human, look: s.look })) });
   newGame(slots);
 });
 
 function newGame(list) {
   G.seed = (Math.random() * 1e9) | 0; const rng = D.rngFrom(G.seed);
-  G.athletes = list.map((s, i) => ({ name: s.name.slice(0, 12), human: s.human, color: COLORS[i], skin: SKINS[(i + (G.seed % 5)) % 5], hair: ['#2a1a10', '#111', '#6b3a1a', '#d9b26a', '#3a2214'][(i * 3 + G.seed) % 5], bib: i + 1,
+  G.athletes = list.map((s, i) => ({ name: s.name.slice(0, 12), human: s.human, look: s.look, color: COLORS[i], skin: SKINS[(i + (G.seed % 5)) % 5], hair: ['#2a1a10', '#111', '#6b3a1a', '#d9b26a', '#3a2214'][(i * 3 + G.seed) % 5], bib: i + 1,
     base: s.human ? 0 : D.makeCpuSkill(G.diff, rng), res: [], total: 0 }));
-  G.evIdx = 0; G.mode = 'play'; startEvent();
+  giveLooks(G.athletes, G.seed); G.evIdx = 0; G.mode = 'play'; startEvent();
 }
 function saveGame() { ls.set(SAVE_KEY, { v: 1, athletes: G.athletes, diff: G.diff, evIdx: G.evIdx, seed: G.seed }); }
 function loadSave() { const d = ls.get(SAVE_KEY); if (!d || d.v !== 1 || !Array.isArray(d.athletes) || !(d.evIdx >= 0 && d.evIdx < 10)) return null; return d; }
 
 /* ---------- one event ---------- */
 function startEvent() {
+  if (window.Deca3D && window.Deca3D.ok) { window.Deca3D.ready = false; window.Deca3D.prepare(G.athletes).then(() => { window.Deca3D.ready = true; }); }
   const ev = EVENTS[G.evIdx], rng = D.rngFrom(G.seed + G.evIdx * 7919);
   G.cpu = {};
   G.athletes.forEach((a, i) => {
@@ -883,8 +893,8 @@ function fieldBoard(ev) {
   G.athletes.forEach(a => {
     const r = a.res[G.evIdx];
     h += '<tr><td><span class="bib" style="--bc:' + a.color + '">' + a.bib + '</span>' + esc(a.name) + '</td>';
-    if (ev.kind === 'race' || ev.kind === 'height') h += '<td class="r">' + (r.done ? (r.dq ? 'DQ' : fmt(ev, r.perf)) : '—') + '</td>';
-    else { for (let k = 0; k < 3; k++) h += '<td class="r">' + (k < r.marks.length ? (r.marks[k] == null ? 'X' : r.marks[k].toFixed(2)) : '') + '</td>'; const b = r.marks.filter(m => m != null); h += '<td class="r"><b>' + (b.length ? Math.max(...b).toFixed(2) : '—') + '</b></td>'; }
+    if (ev.kind === 'race' || ev.kind === 'height') h += '<td class="r">' + (r.done ? (r.dq ? 'DQ' : fmt(ev, r.perf)) : '·') + '</td>';
+    else { for (let k = 0; k < 3; k++) h += '<td class="r">' + (k < r.marks.length ? (r.marks[k] == null ? 'X' : r.marks[k].toFixed(2)) : '') + '</td>'; const b = r.marks.filter(m => m != null); h += '<td class="r"><b>' + (b.length ? Math.max(...b).toFixed(2) : '·') + '</b></td>'; }
     h += '</tr>';
   });
   return h + '</table></div>';
@@ -910,14 +920,16 @@ function nextTurn() {
 }
 
 function startHuman(q) {
+  const d3 = window.Deca3D;
+  if (d3 && (d3.loading || (d3.ok && !d3.ready)) && !(G.waited > 60)) { G.waited = (G.waited || 0) + 1; const b = $('turnGo'); if (b) { b.disabled = true; b.textContent = 'The athletes are coming out…'; } setTimeout(() => { if (G.mode === 'card' && G.queue[0] === q) startHuman(q); }, 200); return; }
   effort = 0;
   const ev = EVENTS[G.evIdx], a = G.athletes[q.ai], r = a.res[G.evIdx];
   hideAll(); G.mode = 'play'; G.paused = false; $('pad').hidden = false; $('pauseBtn').hidden = false; taps.length = 0;
-  if (ev.kind === 'race') { G.ctlInfo = {}; G.ctl = RaceCtl(ev, q.ai, res => { r.perf = res.perf; r.dq = !!res.dq; r.done = true; G.queue.shift(); G.ctl = null; nextTurn(); }); }
+  if (ev.kind === 'race') { G.ctlInfo = {}; G.ctl = RaceCtl(ev, q.ai, res => { r.perf = res.perf; r.dq = !!res.dq; r.done = true; G.queue.shift(); G.ctl = null; const go = () => { G.ctl = null; nextTurn(); }; if (res.dq || res.perf == null) go(); else replayThen(go, fmt(ev, res.perf), a.name + ' · ' + points(ev, res.perf) + ' points'); }); }
   else if (ev.kind === 'jump' || ev.kind === 'throw') {
     G.ctlInfo = { round: q.round };
     const mk = ev.kind === 'jump' ? JumpCtl : ThrowCtl;
-    G.ctl = mk(ev, q.ai, res => { r.marks.push(res.perf); G.queue.shift(); G.ctl = null; nextTurn(); });
+    G.ctl = mk(ev, q.ai, res => { const best = res.perf != null && r.marks.every(m => m == null || m < res.perf); r.marks.push(res.perf); G.queue.shift(); G.ctl = null; const go = () => { G.ctl = null; nextTurn(); }; if (best && res.perf > 0) replayThen(go, res.perf.toFixed(2) + ' m', a.name + ' · ' + points(ev, res.perf) + ' points'); else go(); });
   } else heightSeries(ev, q.ai);
 }
 
@@ -943,7 +955,9 @@ function heightSeries(ev, ai) {
       r.log.push({ h: bar, ok: res.ok });
       if (res.ok) { r.perf = bar; fails = 0; triedHere = 0; bar = Math.round((bar + ev.step) * 100) / 100; }
       else { fails++; triedHere++; }
-      if (fails >= 3) { G.toast = { s: 'OUT', sub: 'Three misses in a row', col: '#ff6b6b', t: 1.6 }; setTimeout(endSeries, 900); G.ctl = null; return; }
+      G.ctl = null; if (res.ok && r.log.filter(l => l.ok).length > 1 && points(ev, r.perf) < 600) return decide();
+      if (res.ok) return replayThen(decide, 'CLEARED ' + r.perf.toFixed(2) + ' m', a.name + ' · ' + points(ev, r.perf) + ' points');
+      if (fails >= 3) { G.toast = { s: 'OUT', sub: 'Three misses in a row', col: '#ff6b6b', t: 1.6 }; const q0 = G.queue[0]; setTimeout(() => { if (G.athletes[ai] === a && G.queue[0] === q0) endSeries(); }, 900); G.ctl = null; return; }
       decide();
     });
   };
@@ -966,13 +980,25 @@ function finishEvent() {
   show('card');
   G.evIdx++;
   if (last) { ls.del(SAVE_KEY); recordTotals(); } else saveGame();
-  $('evNext').addEventListener('click', () => { sfx('click'); if (last) finalCard(); else startEvent(); });
+  $('evNext').addEventListener('click', () => { sfx('click'); if (last) ceremony(); else startEvent(); });
 }
 
 function recordTotals() {
   const recs = ls.get(REC_KEY) || [], d = new Date().toLocaleDateString();
   G.athletes.filter(a => a.human).forEach(a => recs.push({ name: a.name, total: a.total, date: d }));
   recs.sort((x, y) => y.total - x.total); ls.set(REC_KEY, recs.slice(0, 10));
+}
+/* the medals, before the full table of scores */
+function ceremony() {
+  G.lobby = { kind: 'podium', ev: EVENTS[9], order: G.athletes.map((a, i) => i).sort((x, y) => G.athletes[y].total - G.athletes[x].total) };
+  if (!V3()) return finalCard();
+  const o = G.lobby.order.map(i => G.athletes[i]), end = () => { if (G.skip !== end) return; G.skip = null; G.ctl = null; finalCard(); }; let t = 0;
+  hideAll(); G.mode = 'play'; G.toast = null; $('pad').hidden = true; $('pauseBtn').hidden = true; G.skip = end; sfx('fanfare'); setTimeout(() => sfx('cheer'), 700);
+  G.ctl = { update(dt) { t += dt; if (t > 14) end(); }, draw() {
+    G.cheerT = Math.max(G.cheerT, .8); G.sc = Object.assign({}, G.lobby); const y = H - SAFE_B - (H > 520 ? 150 : 96), big = Math.min(44, W / 11);
+    text(o[0].name + ' takes gold!', W / 2, y, big, '#ffc93c'); text(o[0].total.toLocaleString() + ' points', W / 2, y + big * .95, 20, '#fff');
+    if (t > 1.2 && H > 520 && o[1]) text('Silver: ' + o[1].name + (o[2] ? '   Bronze: ' + o[2].name : ''), W / 2, y + big * .95 + 32, Math.min(17, W / 24), '#dbe6ff');
+    if (t > 1.5) text('Tap to see the scores', W / 2, H - SAFE_B - 24, 14, 'rgba(255,255,255,.85)', 'center', 700); } };
 }
 function finalCard() {
   const list = G.athletes.slice().sort((x, y) => y.total - x.total), cls = ['p2', 'p1', 'p3'], order = [1, 0, 2];
@@ -986,13 +1012,13 @@ function finalCard() {
   $('cardBody').innerHTML = '<div class="eyebrow">Decathlon complete</div><h2>' + esc(list[0].name) + ' wins!</h2>' + pod +
     '<p class="note" style="text-align:center">' + (best ? 'Best human: ' + esc(best.name) + ' with ' + best.total.toLocaleString() + ' points' + (recs[0] && recs[0].total === best.total ? ' · a new record on this device!' : '') : '') + '</p>' + tb +
     '<div class="row" style="margin-top:12px"><button class="btn big" id="fAgain" type="button">New decathlon</button><a class="btn ghost" href="index.html">Arcade menu</a></div>';
-  show('card'); sfx('fanfare'); setTimeout(() => sfx('cheer'), 600);
-  $('fAgain').addEventListener('click', () => { slots = defaultSlots(); paintSetup(); show('setup'); });
+  show('card'); G.mode = 'card'; if (!V3()) { sfx('fanfare'); setTimeout(() => sfx('cheer'), 600); }
+  $('fAgain').addEventListener('click', () => { G.lobby = null; G.athletes = []; slots = defaultSlots(); paintSetup(); show('setup'); });
 }
 
 /* ---------- title buttons ---------- */
 function refreshTitle() { const s = loadSave(); $('bContinue').hidden = !s; if (s) $('bContinue').innerHTML = 'Continue<br><small style="font-size:12px;letter-spacing:.06em">Event ' + (s.evIdx + 1) + ': ' + esc(EVENTS[s.evIdx].name) + '</small>'; }
-$('bContinue').addEventListener('click', () => { audio(); const s = loadSave(); if (!s) return; G.athletes = s.athletes; G.diff = s.diff; G.evIdx = s.evIdx; G.seed = s.seed; G.mode = 'play'; startEvent(); });
+$('bContinue').addEventListener('click', () => { audio(); const s = loadSave(); if (!s) return; G.athletes = s.athletes; G.diff = s.diff; G.evIdx = s.evIdx; G.seed = s.seed; giveLooks(G.athletes, G.seed); G.mode = 'play'; startEvent(); });
 $('bRecords').addEventListener('click', () => {
   const recs = ls.get(REC_KEY) || [];
   $('cardBody').innerHTML = '<h2>Records</h2><p class="note">Best human decathlon totals on this device. The world record is 9,126 points.</p>' +
@@ -1002,14 +1028,23 @@ $('bRecords').addEventListener('click', () => {
 });
 $('pauseBtn').addEventListener('click', () => setPause(true));
 $('pResume').addEventListener('click', () => setPause(false));
-$('pQuit').addEventListener('click', () => { G.paused = false; G.ctl = null; G.mode = 'title'; $('pad').hidden = true; $('pauseBtn').hidden = true; $('hdec').hidden = true; refreshTitle(); show('title'); });
+$('pQuit').addEventListener('click', () => { G.paused = false; G.ctl = null; G.skip = null; G.athletes = []; G.lobby = null; G.mode = 'title'; $('pad').hidden = true; $('pauseBtn').hidden = true; $('hdec').hidden = true; refreshTitle(); show('title'); });
 const sndLbl = () => { $('pSound').textContent = 'Sound: ' + (G.muted ? 'off' : 'on'); };
 $('pSound').addEventListener('click', () => { G.muted = !G.muted; const pr = ls.get(PREF_KEY) || {}; pr.muted = G.muted; ls.set(PREF_KEY, pr); sndLbl(); }); sndLbl();
+const repLbl = () => { $('pReplay').textContent = 'Replays: ' + (G.replay ? 'on' : 'off'); };
+$('pReplay').addEventListener('click', () => { G.replay = !G.replay; const pr = ls.get(PREF_KEY) || {}; pr.replay = G.replay; ls.set(PREF_KEY, pr); repLbl(); }); repLbl();
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && G.ctl) setPause(true); });
 
 /* ================================================================
    Frame
    ================================================================ */
+/* behind the menus: the athletes waiting at the next event, or the podium */
+function backdrop() { const o = G.lobby || { kind: 'lobby', ev: G.athletes.length ? EVENTS[Math.min(9, G.evIdx)] : null, wave: 1 }; return Object.assign({ low: G.mode !== 'title' && !WIDE }, o); }
+let boardKey = '', boardVal = null;
+function standingsBoard() {
+  const e = Math.min(9, G.evIdx), ev = EVENTS[e], key = e + '|' + G.athletes.map(a => a.total + ',' + (a.res[e] ? (a.res[e].marks || []).length + '.' + a.res[e].perf + '.' + a.res[e].done : '')).join('|'); if (key === boardKey) return boardVal; boardKey = key;
+  return boardVal = { title: ev.name, head: 'EVENT ' + (e + 1) + ' OF 10', rows: G.athletes.slice().sort((x, y) => y.total - x.total).map(a => { const r = a.res[e] || {}, b = (r.marks || []).filter(m => m != null); return { name: a.name, color: a.color, total: a.total, mark: b.length ? fmt(ev, Math.max(...b)) : r.done ? (r.dq ? 'DQ' : fmt(ev, r.perf)) : '' }; }) };
+}
 let last = 0, idleX = 0, lastCtl = null;
 function frame(ts) {
   const dt = Math.min(.05, (ts - last) / 1000 || .016); last = ts; G.t += dt;
@@ -1019,7 +1054,9 @@ function frame(ts) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   let drawn = false;
   if (V3()) {
-    try { ctx.clearRect(0, 0, W, H); G.sc = null; if (G.ctl) G.ctl.draw(); window.Deca3D.render(G.ctl ? G.sc : null, dt, G.athletes, { W, H, GY }); drawn = true; }
+    try { ctx.clearRect(0, 0, W, H); G.sc = null; if (G.ctl) G.ctl.draw(); else G.sc = backdrop();
+      if (G.sc) { G.sc.cheer = G.cheerT; G.sc.table = G.athletes.length ? standingsBoard() : null; } if (G.ctl && !G.paused) record(G.sc, dt);
+      window.Deca3D.render(G.sc, G.paused ? 0 : dt * (G.ctl && G.ctl.slow || 1), G.athletes, { W, H, GY }); drawn = true; }
     catch (e) { console.error(e); window.Deca3D.ok = false; document.getElementById('c3').style.display = 'none'; }
   }
   if (!drawn) {

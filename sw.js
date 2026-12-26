@@ -1,5 +1,5 @@
 /* Retro Arcade service worker — caches the whole arcade for offline play. */
-const CACHE = 'arcade-v101';
+const CACHE = 'arcade-v102';
 const ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,20 @@ const ASSETS = [
   './decathlon.html',
   './decathlon-engine.js',
   './decathlon3d.js',
+  './deca-athletes.js',
+  './decathlon-stadium.js',
+  './deca/body.bin',
+  './deca/body.json',
+  './deca/faces.webp',
+  './deca/hairAfro.webp',
+  './deca/hairBun.webp',
+  './deca/scalp.bin',
+  './deca/skin-a.jpg',
+  './deca/skin-b.jpg',
+  './deca/skin-c.jpg',
+  './deca/skin-d.jpg',
+  './deca/skin-e.jpg',
+  './deca/skin-f.jpg',
   './winter.html',
   './winter-engine.js',
   './winter3d.js',
