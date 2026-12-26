@@ -150,8 +150,8 @@ window.Media = (function () {
     }).then(function (v) { return v || { total: 0, pts: [] }; });
   }
   /* ---- species search and current lineage (iNaturalist) ---- */
-  function searchSpecies(q) {
-    return getJSON('https://api.inaturalist.org/v1/taxa/autocomplete?rank=species&per_page=8&q=' + encodeURIComponent(q)).then(function (j) {
+  function searchSpecies(q, within) {
+    return getJSON('https://api.inaturalist.org/v1/taxa/autocomplete?rank=species&per_page=8&q=' + encodeURIComponent(q) + (within ? '&taxon_id=' + within : '')).then(function (j) {
       return (j.results || []).map(function (r) { return { id: r.id, sci: r.name, common: r.preferred_common_name || r.name, group: r.iconic_taxon_name || '', thumb: r.default_photo ? r.default_photo.square_url : '' }; });
     }).catch(function () { return []; });
   }
@@ -260,6 +260,7 @@ window.Media = (function () {
     return '<div class="photo ' + (opts.cls || '') + '" data-sci="' + esc(sci || '') + '"' + (opts.wiki ? ' data-wiki="' + esc(opts.wiki) + '"' : '') + (opts.alt ? ' data-alt="' + esc(opts.alt) + '"' : '') + (opts.nocredit ? ' data-nocredit' : '') + '><span class="ph">' + (opts.icon || '🔍') + '</span></div>';
   }
   function hydrate(root) {
+    if (window.Photos) Photos.hydrate(root);
     (root || document).querySelectorAll('.photo[data-sci], .photo[data-wiki]').forEach(function (el) {
       if (el.getAttribute('data-hydrated')) return; el.setAttribute('data-hydrated', '1');
       if (io) io.observe(el); else fill(el);

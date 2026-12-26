@@ -323,6 +323,10 @@
   App.register({
     id: 'dissect', title: 'Dissection Lab', icon: '🔬', blurb: 'Dissect ' + DX.list.length + ' classic lab specimens in 3D, step by step: trace the incisions, lift out the organs, pin and name every structure, then sit the practical.',
     render: function (el, args) { if (!args[0]) renderGallery(el); else if (args[0] === 'basics') renderBasics(el); else renderLab(el, args[0], args[1]); },
+    photos: function (args) {
+      var spec = DX.list.filter(function (s) { return s.id === args[0]; })[0]; if (!spec) return {};
+      return { key: 'dissect/' + spec.id, where: spec.name, title: 'My photos: ' + spec.name, hint: 'Working on a real one in class? Photograph each step, then pin the names on your own dissection. The names from this specimen are offered as you type.', pins: idParts(spec).map(function (p) { return p.n; }) };
+    },
     unmount: unmount
   });
 })();

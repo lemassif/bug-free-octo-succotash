@@ -143,5 +143,6 @@
       '<h2>For a zoologist-actor</h2><div class="card"><p>Roosevelt was also a performer: the speeches, the big stick, the charge up the hill, the cowboy hat. The dioramas Akeley built from his safaris are theatre, staged light and painted backdrops and a frozen moment. Museum halls, nature documentaries and zoo shows all descend from that marriage of specimen and stagecraft. It is one answer to the question of what a person who loves both zoology and the stage does for a living: she builds the exhibit, writes the script and runs the show.</p></div>';
   }
   App.register({ id: 'roosevelt', title: 'Roosevelt', icon: '🦁', blurb: 'The boy naturalist, the 1909 Smithsonian expedition on a month-by-month map, the 11,400 specimens, and the legacy.',
+    photos: function () { return { hint: 'Museum visits, dioramas, specimen labels, Sagamore Hill. Photograph the label as well as the animal: the label is the science.' }; },
     render: render, unmount: function () { clearInterval(timer); timer = null; if (map) { try { map.remove(); } catch (e) {} map = null; } } });
 })();
